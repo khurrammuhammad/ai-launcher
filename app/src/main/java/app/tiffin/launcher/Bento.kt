@@ -191,13 +191,16 @@ class TileView(ctx: Context, private var look: Look) : View(ctx) {
         when (m) {
             SMALL -> drawIcon(c, w / 2, h / 2, min(w, h) * 0.58f)
             MEDIUM, CENTRE -> {
-                val sz = if (m == CENTRE) context.dp(26f) else min(h * 0.46f, context.dp(40f))
-                val pad = context.dp(12f)
+                val sz = if (m == CENTRE) context.dp(26f) else min(min(h * 0.46f, w * 0.29f), context.dp(40f))
+                val pad = context.dp(if (m == MEDIUM && w < context.dp(120f)) 8f else 12f)
                 if (m == CENTRE && icon == null) drawPlus(c, pad + sz / 2, h / 2, sz) else drawIcon(c, pad + sz / 2, h / 2, sz)
                 val tx = pad + sz + context.dp(8f)
-                val size = 13f
+                var size = 13f
                 tp.typeface = Fonts.sansMedium; tp.textSize = sp(size)
                 val maxW = w - tx - pad * 0.6f
+                // A long name gets a little smaller before it is cut off.
+                val widest = label.split(' ').maxOf { tp.measureText(it) }
+                if (widest > maxW) { size = maxOf(10.5f, size * 0.97f * maxW / widest); tp.textSize = sp(size) }
                 val fm = tp.fontMetrics
                 val lh = fm.descent - fm.ascent
                 // wrap onto two lines at a word boundary instead of ellipsising ("Google Play")
@@ -257,6 +260,8 @@ class BentoView(ctx: Context) : ViewGroup(ctx) {
     var arranged = false
     /** Arranged only: this entry gets its place first, and the ones in its way move aside. */
     var first: String? = null
+    /** How tall a cell can get, as a share of its width. */
+    var tallest = 1.12f
     /** Shorter moves while something is being dragged. */
     var quick = false
     private var placed: Map<BentoEntry, FloatArray> = emptyMap()
@@ -401,7 +406,7 @@ class BentoView(ctx: Context) : ViewGroup(ctx) {
         val (pos, rows) = if (arranged) arrange(list) else pack(list)
         placed = pos; placedRows = rows
         val h = height.toFloat()
-        rowH = min(cellW * 1.12f, (h - gap * (rows - 1)) / rows)
+        rowH = min(cellW * tallest, (h - gap * (rows - 1)) / rows)
         val total = rows * rowH + (rows - 1) * gap
         val top = (h - total) / 2f
         topY = top

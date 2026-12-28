@@ -305,7 +305,14 @@ object IconCache {
         val c = Canvas(bmp)
         d.setBounds(0, 0, SIZE, SIZE)
         d.draw(c)
-        return if (d !is AdaptiveIconDrawable && squareCorners(bmp)) rounded(bmp) else bmp
+        return if ((d !is AdaptiveIconDrawable || square) && squareCorners(bmp)) rounded(bmp) else bmp
+    }
+
+    /** Some phones, such as Honor's, say icons are plain squares and round them later in their own launcher. */
+    private val square by lazy {
+        val b = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        AdaptiveIconDrawable(ColorDrawable(-1), null).apply { setBounds(0, 0, SIZE, SIZE) }.draw(Canvas(b))
+        squareCorners(b)
     }
 
     /** Old-style icons that fill their whole square, corners included. */
@@ -317,7 +324,8 @@ object IconCache {
 
     /** Cuts a square icon to the same shape as every other icon on the phone. */
     private fun rounded(b: Bitmap): Bitmap {
-        val shape = AdaptiveIconDrawable(ColorDrawable(0), null).apply { setBounds(0, 0, SIZE, SIZE) }.iconMask
+        val shape = if (square) android.graphics.Path().apply { val r = SIZE * 0.31f; addRoundRect(0f, 0f, SIZE.toFloat(), SIZE.toFloat(), r, r, android.graphics.Path.Direction.CW) }
+            else AdaptiveIconDrawable(ColorDrawable(0), null).apply { setBounds(0, 0, SIZE, SIZE) }.iconMask
         val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         Canvas(out).drawPath(shape, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
