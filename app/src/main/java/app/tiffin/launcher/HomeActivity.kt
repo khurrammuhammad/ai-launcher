@@ -629,6 +629,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         back.alpha = 0f; back.animate().alpha(1f).setDuration(220).start()
         // Seen here, not used: a screen reader stays in the studio.
         content.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        content.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         val v = Studio(this, object : Studio.Host {
             override fun stage(at: android.graphics.RectF?) = moveStage(at)
             override fun show(b: android.graphics.Bitmap, colours: android.app.WallpaperColors?, light: Boolean) {
@@ -688,6 +689,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         v.animate().alpha(0f).setDuration(140).withEndAction { overlay.removeView(v) }.start()
         moveStage(null)
         content.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        content.descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
         val back = stageBack; val wall = stageWall
         stageBack = null; stageWall = null
         // The real wallpaper is behind. If it was just set it looks the same, so nothing jumps.

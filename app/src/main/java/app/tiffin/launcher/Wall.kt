@@ -206,7 +206,8 @@ object Walls {
             }
             WallStyle.DUNES -> {
                 back(col[0], col[1], h * 0.62f)
-                val sx = (r.nextFloat() - 0.5f) * 0.26f * h; val sy = h * (0.45f + r.nextFloat() * 0.05f)
+                // Right of the middle: a folding phone has its cards left of it, and the text above.
+                val sx = (0.08f + r.nextFloat() * 0.07f) * h; val sy = h * (0.465f + r.nextFloat() * 0.03f)
                 glow(sx, sy, h * 0.42f, col[2], 170)
                 p.color = col[2]; c.drawCircle(sx, sy, h * 0.052f, p)
                 for (i in 0 until 6) {
@@ -276,7 +277,7 @@ object Walls {
                     p.color = withAlpha(mix(Color.WHITE, col[2], r.nextFloat()), ((1f - y) * (60 + 190 * s * s)).toInt())
                     c.drawCircle(x0 + r.nextFloat() * w, y * h * 0.8f, h * (0.0005f + 0.0013f * s * s * s), p)
                 }
-                val mx = (if (r.nextBoolean()) 1 else -1) * (0.08f + r.nextFloat() * 0.05f) * h; val my = h * (0.42f + r.nextFloat() * 0.08f); val m = h * 0.034f
+                val mx = (0.08f + r.nextFloat() * 0.08f) * h; val my = h * (0.46f + r.nextFloat() * 0.03f); val m = h * 0.034f
                 glow(mx, my, h * 0.17f, col[2], 90)
                 p.color = mix(col[2], Color.WHITE, 0.5f)
                 c.drawPath(Path().apply { addCircle(mx, my, m, Path.Direction.CW); op(Path().apply { addCircle(mx - m * 0.45f, my - m * 0.25f, m * 0.92f, Path.Direction.CW) }, Path.Op.DIFFERENCE) }, p)
