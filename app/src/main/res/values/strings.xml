@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Tiffin</string>
+    <string name="app_name">Tiffin 2</string>
     <string name="lock_service_desc">Used only to turn the screen off when you double tap an empty spot on the home screen, the same as pressing the power button. It does not read your screen.</string>
 </resources>

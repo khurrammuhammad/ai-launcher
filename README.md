@@ -28,9 +28,11 @@ There is a short setup the first time. You can skip every step and change everyt
 
 ## Install
 
+This is a fork of [Tiffin by Ha-roun](https://github.com/Ha-roun/tiffin-launcher). It installs as **Tiffin 2**, beside the original, and doesn't share its settings or updates.
+
 You need Android 14 or newer.
 
-1. On your phone, download the APK from [Releases](https://github.com/Ha-roun/tiffin-launcher/releases/latest).
+1. On your phone, download the APK from [Releases](https://github.com/khurrammuhammad/tiffin-launcher/releases/latest).
 2. Open the file. If Android asks, allow your browser to install unknown apps, then go back and tap Install.
 3. Open Tiffin, go through the setup, and set it as your default home app when it asks. You can also do this in Android's settings under Apps › Default apps › Home app.
 

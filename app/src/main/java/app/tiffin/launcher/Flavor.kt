@@ -23,7 +23,7 @@ object Flavor {
     /** Setup saves the real choice, starting with the dollar and the phone's own currency. */
     const val CURRENCIES = "USD"
     /** Apps with a fixed shelf on top of the general list. */
-    val APPS = listOf(Categories.PHONE to "app.tiffin.launcher")
+    val APPS = listOf(Categories.PHONE to "app.tiffin.launcher app.tiffin.launcher2")
 
     fun name(store: Store) = store.userName
 
