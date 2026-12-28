@@ -232,7 +232,10 @@ class Board(private val act: HomeActivity) : ScrollView(act) {
         isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; isFillViewport = false
         isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(act.dpi(16))
         addView(col, LayoutParams(-1, -2))
-        for (c in listOf(media, hours, recent, pairs)) col.addView(c, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = act.dpi(8) })
+        for ((k, c) in listOf("media" to media, "hours" to hours, "recent" to recent, "pairs" to pairs)) {
+            col.addView(c, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = act.dpi(8) })
+            c.setOnLongClickListener { act.panelMenu(k, c); true }
+        }
     }
 
     private fun card() = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(act.dpi(14), act.dpi(9), act.dpi(14), act.dpi(9)); visibility = GONE }
@@ -284,7 +287,7 @@ class Board(private val act: HomeActivity) : ScrollView(act) {
         val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
         for (e in list.take(5)) row.addView(cell(IconCache.forApp(act, e, act.pal, store.themed), e.label).apply {
             setOnClickListener { act.onDrawerApp(e, this, Rect(0, 0, width, height)) }
-            setOnLongClickListener { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); act.boardMenu(e, AppRepo.rectOf(this)); true }
+            setOnLongClickListener { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); act.boardMenu(e, this); true }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         repeat(5 - list.take(5).size) { row.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f)) }
         recent.addView(row)
@@ -313,7 +316,7 @@ class Board(private val act: HomeActivity) : ScrollView(act) {
             setOnLongClickListener { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); act.pairMenu(a, b, AppRepo.rectOf(this)); true }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         val plus = android.graphics.drawable.LayerDrawable(arrayOf(rect(withAlpha(look.text, 0x22), act.dp(14f)), android.graphics.drawable.InsetDrawable(Glyph("plus", look.text), 0.28f)))
-        row.addView(cell(plus, "New pair").apply { setOnClickListener { act.newPair() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(cell(plus, "New pair").apply { setOnClickListener { act.newPair() }; setOnLongClickListener { act.panelMenu("pairs", pairs); true } }, LinearLayout.LayoutParams(0, -2, 1f))
         repeat(4 - list.size) { row.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f)) }
         pairs.addView(row)
     }
@@ -371,7 +374,7 @@ class Board(private val act: HomeActivity) : ScrollView(act) {
         row.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
         fun button(glyph: String, name: String, turned: Boolean = false, go: () -> Unit) = row.addView(FrameLayout(act).apply {
             addView(ImageView(act).apply { setImageDrawable(Glyph(glyph, look.text)); if (turned) rotation = 180f }, FrameLayout.LayoutParams(act.dpi(26), act.dpi(26), Gravity.CENTER))
-            contentDescription = name; background = ripple(look.press, null, rect(-1, act.dp(21f))); setOnClickListener { go() }
+            contentDescription = name; background = ripple(look.press, null, rect(-1, act.dp(21f))); setOnClickListener { go() }; setOnLongClickListener { act.panelMenu("media", media); true }
         }, LinearLayout.LayoutParams(act.dpi(42), act.dpi(42)))
         val playing = c.playbackState?.state == PlaybackState.STATE_PLAYING
         button("next", "Previous", true) { c.transportControls.skipToPrevious() }

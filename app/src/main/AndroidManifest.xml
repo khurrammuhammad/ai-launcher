@@ -140,6 +140,15 @@
         <activity android:name=".SearchBarActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
         <activity android:name=".SyncActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
         <activity android:name=".BackupActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
+        <activity android:name=".IconsActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Tiffin.Settings" />
+        <!-- Makes cards and folders from a sentence, or from text shared by another app. Shared text is only shown until the user says so -->
+        <activity android:name=".MakerActivity" android:exported="true" android:label="Tiffin home screen" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Tiffin.Settings">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
         <activity android:name=".AboutActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
     </application>
 </manifest>

@@ -45,6 +45,17 @@ class TileView(ctx: Context, private var look: Look) : View(ctx) {
         set(v) { if (field != v) { field = v; invalidate() } }
     var pinned = false
         set(v) { if (field != v) { field = v; invalidate() } }
+    /** Small icons on a big tile that open on their own: what is in a folder, or an app's first shortcuts. */
+    var minis: List<Drawable> = emptyList()
+        set(v) { field = v; invalidate() }
+    var onMini: ((Int) -> Unit)? = null
+    var folder = false
+        set(v) { if (field != v) { field = v; invalidate() } }
+    /** Something is held over this tile and would go into it. */
+    var hot = false
+        set(v) { if (field != v) { field = v; animate().scaleX(if (v) 1.12f else 1f).scaleY(if (v) 1.12f else 1f).setDuration(140).start(); invalidate() } }
+    private var tapX = -1f
+    private var tapY = -1f
 
     private var mode = SMALL
     private var prevMode = SMALL
@@ -102,6 +113,43 @@ class TileView(ctx: Context, private var look: Look) : View(ctx) {
         val was = isPressed
         super.setPressed(pressed)
         if (was != pressed) pressShrink(pressed)
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { tapX = e.x; tapY = e.y }
+        return super.onTouchEvent(e)
+    }
+
+    override fun performClick(): Boolean {
+        val i = if (mode == BIG && tapX >= 0f) (0 until shownMinis).firstOrNull { miniAt(it).contains(tapX, tapY) } else null
+        tapX = -1f; tapY = -1f
+        val go = onMini
+        if (i != null && go != null) { playSoundEffect(android.view.SoundEffectConstants.CLICK); go(i); return true }
+        return super.performClick()
+    }
+
+    private val shownMinis get() = if (folder) min(minis.size, 4) else min(minis.size, 3)
+
+    /** The place of a small icon, with the space around it that belongs to it. */
+    private fun miniAt(i: Int): RectF {
+        val w = width.toFloat(); val h = height.toFloat()
+        if (folder) {
+            val s = min(w, h * 0.84f) * 0.4f; val x0 = w / 2 - s; val y0 = h * 0.07f
+            return RectF(x0 + (i % 2) * s, y0 + (i / 2) * s, x0 + (i % 2 + 1) * s, y0 + (i / 2 + 1) * s)
+        }
+        val n = shownMinis; val s = min((w - context.dp(12f)) / 3, h * 0.36f); val x0 = w / 2 - s * n / 2
+        return RectF(x0 + i * s, h * 0.61f, x0 + (i + 1) * s, h * 0.61f + s)
+    }
+
+    private fun drawMinis(c: Canvas) {
+        for (i in 0 until shownMinis) {
+            val r = miniAt(i); val half = r.width() * (if (folder) 0.42f else 0.40f)
+            if (!folder) { fill.color = withAlpha(look.text, 0x24); c.drawCircle(r.centerX(), r.centerY(), half, fill) }
+            val d = if (folder) half else half * 0.62f
+            minis[i].setBounds((r.centerX() - d).toInt(), (r.centerY() - d).toInt(), (r.centerX() + d).toInt(), (r.centerY() + d).toInt())
+            minis[i].draw(c)
+        }
     }
 
     private fun superR(th: Double, a: Float, b: Float, n: Double): Double {
@@ -164,6 +212,7 @@ class TileView(ctx: Context, private var look: Look) : View(ctx) {
             val m = c.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (contentT * 255).toInt())
             drawContent(c, mode); c.restoreToCount(m)
         } else drawContent(c, mode)
+        if (hot) { fill.color = withAlpha(ACCENT, 0x55); c.drawPath(path, fill) }
         if (pinned) {
             fill.color = look.text
             c.drawCircle(width - context.dp(14f), context.dp(14f), context.dp(3f), fill)
@@ -218,7 +267,15 @@ class TileView(ctx: Context, private var look: Look) : View(ctx) {
                     text(c, l2, tx, b1 + lh, size, look.text, Fonts.sansMedium, false, maxW)
                 }
             }
-            BIG -> {
+            BIG -> if (folder) {
+                drawMinis(c)
+                if (badge) { fill.color = Badges.COLOR; c.drawCircle(w - context.dp(20f), context.dp(20f), context.dp(4.5f), fill) }
+                text(c, label, w / 2, h * 0.94f, 13f, look.text, Fonts.sansMedium, true, w - context.dp(20f))
+            } else if (minis.isNotEmpty()) {
+                drawIcon(c, w / 2, h * 0.25f, min(w, h) * 0.32f)
+                text(c, label, w / 2, h * 0.545f, 13f, look.text, Fonts.sansMedium, true, w - context.dp(24f))
+                drawMinis(c)
+            } else {
                 val sz = min(w, h) * 0.42f
                 drawIcon(c, w / 2, h * 0.36f, sz)
                 text(c, label, w / 2, h * 0.70f, 14f, look.text, Fonts.sansMedium, true, w - context.dp(24f))
@@ -396,6 +453,14 @@ class BentoView(ctx: Context) : ViewGroup(ctx) {
         return false
     }
 
+    /** The thing under a point, and how far that point is from its middle as a share of its size. */
+    fun under(x: Float, y: Float): Pair<BentoEntry, Float>? = slots.firstOrNull { it.to.contains(x, y) }?.let { s ->
+        s.e to kotlin.math.hypot((x - s.to.centerX()) / s.to.width(), (y - s.to.centerY()) / s.to.height()) }
+
+    /** True when something other than [but] has one of these cells. */
+    fun taken(c: Int, r: Int, sx: Int, sy: Int, but: String): Boolean = placed.any { (e, p) ->
+        e.key != but && p[0] < c + sx && p[0] + e.sx > c && p[1] < r + sy && p[1] + e.sy > r }
+
     /** Size in pixels of something this many cells big. */
     fun sizeOf(sx: Int, sy: Int) = floatArrayOf(sx * cellW + (sx - 1) * gap, sy * rowH + (sy - 1) * gap)
 
@@ -406,9 +471,12 @@ class BentoView(ctx: Context) : ViewGroup(ctx) {
         val (pos, rows) = if (arranged) arrange(list) else pack(list)
         placed = pos; placedRows = rows
         val h = height.toFloat()
-        rowH = min(cellW * tallest, (h - gap * (rows - 1)) / rows)
-        val total = rows * rowH + (rows - 1) * gap
-        val top = (h - total) / 2f
+        // When it gets tight, free rows at the top move out of view before any tile is squeezed. They stay in the layout.
+        val lead = if (arranged) min(rows - roomRows, pos.values.minOfOrNull { it[1].toInt() } ?: 0).coerceAtLeast(0) else 0
+        val shown = rows - lead
+        rowH = min(cellW * tallest, (h - gap * (shown - 1)) / shown)
+        val total = shown * rowH + (shown - 1) * gap
+        val top = (h - total) / 2f - lead * (rowH + gap)
         topY = top
         val old = slots.associateBy { it.e.key }
         val next = ArrayList<Slot>()

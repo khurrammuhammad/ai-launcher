@@ -71,6 +71,9 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
     /** Call from a long press: if the same finger now moves, the held icon is dragged. */
     fun armDrag() { if (downTime >= 0 && vt != null) { armed = true; holdX = lastX; holdY = lastY } }
 
+    /** Call when something was held: until the finger is lifted it can't swipe any more. */
+    fun held() { if (vt != null) { fired = true; removeCallbacks(lp) } }
+
     /** Drops whatever is held, for example when the phone is locked in the middle of a drag. */
     fun cancelDrag() { if (dragging) { dragging = false; listener?.onDragEnd(lastX, lastY, true) }; armed = false }
 
@@ -80,7 +83,7 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
         if (!armed) return false
         when (ev.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
-                if (!dragging && (abs(ev.x - holdX) > slop || abs(ev.y - holdY) > slop)) { dragging = true; listener?.onDragStart(ev.x, ev.y) }
+                if (!dragging && (abs(ev.x - holdX) > slop || abs(ev.y - holdY) > slop)) { dragging = true; listener?.onDragStart(holdX, holdY) }
                 if (dragging) listener?.onDragMove(ev.x, ev.y)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {

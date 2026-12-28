@@ -15,7 +15,13 @@ A calm home screen for Android that sizes your apps by how much you use them.
 - **As many home pages as you like.** Pinch in to see them all, add or remove one, change their order, or get to widgets, wallpaper and settings. Drag a tile to the side of the screen to carry it to the next page. The first page has the clock, and only that one sorts itself by use.
 - **Pull to resize.** Hold a tile or a widget and drag its sides. Apps come in three sizes, and widgets take any size that fits.
 - **Made for phones that fold.** Unfolded, the home screen is a spread of two pages. The clock is on the left with a board under it: what is playing, the weather for the next hours, the apps you used last and pairs of apps. Your tiles are on the right, and the search bar sits next to the dock. The drawer shows shelves and all apps next to each other, and the AI page has two columns. Turned sideways and half open on a table, the clock fills the upper half. Fold the phone and everything is back on one page. On Honor phones, Honor's own dock stays at the bottom of the unfolded home screen as well; a switch in the settings takes it away.
-- **Two apps side by side.** Hold an app and choose Open beside to open it next to another one. Tiffin remembers the pair, and you can put it on the home screen as one tile.
+- **Create with Tiffin.** Type or say what you want, such as "countdown to my trip on 14 March", "packing list for a weekend away" or "folder for travel apps". You see it first, and it goes on your home screen when you say so. Plain requests are understood on the phone. With your own Claude API key you can ask for anything in your own words, and change a card by describing what should be different.
+- **Cards.** Countdown, checklist, world clock, habit, note, AI button, weather, exchange rate, progress, and a line-up of your day. Tick a list or a habit right on the home screen. Text shared from another app can become a card too, and so can an answer on the AI page.
+- **Folders.** Drop one app onto another. The apps in a big folder open with one tap, without opening the folder. A drawer shelf can be a folder as well, and keeps up with the shelf.
+- **Menus that do more.** Hold an app for its shortcuts, sizes, widgets and notification settings. Drag a shortcut out to put it on the home screen. Hold an empty spot for everything else.
+- **Undo.** Take back up to 25 changes to the home screen, or lock the layout so nothing moves by accident.
+- **Icon packs,** and your own icon and name for single apps.
+- **Two apps side by side.** Hold an app and choose Beside to open it next to another one. Tiffin remembers the pair, and you can put it on the home screen as one tile.
 - **A search bar you can change.** Choose its place, look, size, text and buttons, and whether a tap opens Google, Tiffin's own search or the AI page. You can also hold it and drag it up or down.
 - **A drawer with shelves.** Your apps are sorted into 16 shelves by what they're for, or shown as one list from A to Z. The ones you open most come first. You can rename shelves, add your own and move apps between them.
 - **An AI page.** Swipe left past the last page, write or say a prompt once, and send it to any AI app on your phone. It keeps your saved prompts and shows AI papers and news. The drawer's search can also ask your AI app.
@@ -28,7 +34,8 @@ A calm home screen for Android that sizes your apps by how much you use them.
 - **The top line.** Weather, air quality and exchange rates, in your own base currency, for the currencies you pick.
 - **Work hours.** Work apps come first during your hours, and step back after.
 - **Double tap to sleep.** Double-tap an empty spot to turn the screen off.
-- Widgets, search with contacts and a calculator, themed icons, and a dock.
+- **Search that does things.** Besides apps and contacts, it finds shortcuts inside apps and pages of the phone's settings. It works out sums, currencies, units, dates and the time elsewhere, and starts timers, alarms and calendar events.
+- Widgets, themed icons, and a dock.
 
 There is a short setup the first time. You can skip every step and change everything later in Launcher settings (hold an empty spot on the home screen).
 
@@ -79,12 +86,13 @@ Tiffin has no account, no ads and no tracking. It sends nothing anywhere except 
 | News, when you open the news page. Unused if the swipe opens Discover | The feeds and picture servers of BBC, The Guardian, ABC News, SBS News, The Times of India, The Hindu, The Verge, 9to5Google, Ars Technica, NASA and Variety, by topic and country. [Google News](https://news.google.com/) for your own topics, for languages other than English, and when the others don't answer | Which feeds and pictures you load. Google News gets the topic, your language and country |
 | AI papers and news, when you open the AI page. You can switch it off | [Hugging Face](https://huggingface.co/papers) and [Hacker News search](https://hn.algolia.com/) | Nothing about you |
 | Answers on the AI page, only if you add an API key and ask something | [Anthropic](https://platform.claude.com/docs) | Your question, the chat it belongs to and your API key |
+| Create with Tiffin, only if you add an API key and tap Ask Claude | Anthropic | What you typed, the card you are changing, the names of your shelves, the settings it can change, your time zone and language, and your API key. The names of your apps, without work apps, only if you switch that on |
 
 Your API key is stored encrypted, with a key held in your phone's Keystore, and is never part of a backup or sync file. If Claude declines a question for safety reasons, another Claude model may answer it instead.
 
 Sync works through Android's file picker. You choose the file, and the Drive app sends it to your own Drive. Tiffin never sees your Google account. The file holds your layout and settings, along with the name and city you entered.
 
-As with any request, those services can see your IP address. Your name, apps, usage, contacts and settings stay on your phone, unless you turn on sync.
+As with any request, those services can see your IP address. Your name, apps, usage, contacts and settings stay on your phone, unless you turn on sync or ask Claude to make something, as listed above.
 
 Some taps open another app, and what you do there is up to that app. A prompt you send to an AI app goes to that app. The search bar, the microphone, Lens, the weather and the rates open the Google app or your browser.
 

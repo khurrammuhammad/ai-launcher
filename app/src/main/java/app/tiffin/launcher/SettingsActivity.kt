@@ -50,7 +50,11 @@ class SettingsActivity : PageActivity() {
                 stepper("Medium tiles", "The next most used", store.medCount, 0..9) { store.medCount = it }
             }
             toggle("Themed icons", "One colour glyphs that match your wallpaper", store.themed) { store.themed = it; store.touchDrawer() }
+            link("Icons and names", Icons.packs(this@SettingsActivity).firstOrNull { it.first == Icons.chosen }?.second ?: "Icon packs, and single apps your own way") { startActivity(Intent(this@SettingsActivity, IconsActivity::class.java)) }
+            toggle("Shortcuts on big tiles", "What an app offers, such as a new message, right on its tile", store.tileActions) { store.tileActions = it; store.save() }
+            toggle("Lock the layout", "Nothing can be moved, resized or removed by accident", store.locked) { store.locked = it }
         }
+        card(col, "Make your own") { link("Create with Tiffin", "Cards, folders and changes, just by describing them") { startActivity(MakerActivity.of(this@SettingsActivity)) } }
         if (Fold.canFold(this)) card(col, "Unfolded") {
             toggle("Two pages side by side", "The clock and a board on the left, your tiles on the right", store.foldTwo) { store.foldTwo = it; build() }
             if (store.foldTwo) {
@@ -84,6 +88,7 @@ class SettingsActivity : PageActivity() {
         val shelves = !store.drawerByLetter
         card(col, "Style") {
             choice("Drawer style", listOf("Shelves", "Alphabetical"), if (shelves) 0 else 1) { changed { store.drawerByLetter = it == 1 }; build() }
+            toggle("Swipe up to type", "The keyboard opens with the drawer, so you can search at once", store.swipeTypes) { store.swipeTypes = it }
         }
         if (shelves) card(col, "Shelves") {
             choice("Apps on a shelf come in order of", listOf("Most opened", "Most time", "A to Z"), store.shelfSort) { changed { store.shelfSort = it } }

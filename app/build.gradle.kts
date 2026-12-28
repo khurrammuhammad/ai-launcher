@@ -59,4 +59,6 @@ dependencies {
     implementation("androidx.window:window-java:1.3.0")
     // Answers on the AI page, with the user's own Claude API key
     implementation("com.anthropic:anthropic-java:3.24.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

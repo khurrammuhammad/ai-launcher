@@ -76,7 +76,7 @@ class ResultRow(ctx: Context, private val look: Look) : LinearLayout(ctx) {
             }
             is Hit.ShelfHit -> {
                 title.text = h.ui.shelf.name
-                sub.text = "Shelf, ${h.ui.apps.size} apps"
+                sub.text = "Shelf, ${if (h.ui.apps.size == 1) "1 app" else "${h.ui.apps.size} apps"}"
                 icon.setImageResource(R.drawable.ic_launcher_mono)
                 icon.setColorFilter(look.text, PorterDuff.Mode.SRC_IN)
                 icon.background = rect(0x33FFFFFF, context.dp(21f))
@@ -95,12 +95,31 @@ class ResultRow(ctx: Context, private val look: Look) : LinearLayout(ctx) {
                 val i = context.dpi(9); icon.setPadding(i, i, i, i)
                 icon.background = rect(0x24A9CBFF, context.dp(21f))
             }
+            is Hit.Shortcut -> {
+                title.text = h.s.shortLabel ?: h.s.longLabel ?: h.app; sub.text = h.app
+                icon.setImageDrawable(null)
+                Photos.shortcut(context, h.s) { d -> if (hit === h) icon.setImageDrawable(d) }
+            }
+            is Hit.Setting -> { title.text = h.title; sub.text = h.sub; plate(h.glyph) }
+            is Hit.Make -> { title.text = h.title; sub.text = h.sub; plate(h.glyph) }
+            is Hit.Create -> { title.text = "Create with Tiffin"; sub.text = h.query; plate("spark") }
+            is Hit.Do -> { title.text = h.c.title; sub.text = h.c.sub; plate(h.c.glyph) }
             is Hit.Nothing, is Hit.Web -> {}
         }
         contentDescription = "${title.text}, ${sub.text}"
     }
 
+    private fun plate(glyph: String) {
+        icon.setImageDrawable(Glyph(glyph, ACCENT))
+        val i = context.dpi(9); icon.setPadding(i, i, i, i)
+        icon.background = rect(0x24A9CBFF, context.dp(21f))
+    }
+
     private object Photos {
+        fun shortcut(ctx: Context, s: android.content.pm.ShortcutInfo, done: (Drawable) -> Unit) {
+            val app = ctx.applicationContext
+            pool.execute { AppRepo.shortcutIcon(app, s)?.let { d -> main.post { done(d) } } }
+        }
         private val pool = Executors.newSingleThreadExecutor()
         private val main = Handler(Looper.getMainLooper())
         private val cache = LruCache<Uri, Drawable>(60)

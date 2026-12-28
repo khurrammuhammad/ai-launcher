@@ -81,6 +81,10 @@ val AI_MODELS = listOf(AiModel("claude-opus-5-6", "Opus 5.6"), AiModel("claude-s
 var Store.aiModel: String
     get() = sp.getString("aiModel", null)?.takeIf { m -> AI_MODELS.any { it.id == m } } ?: AI_MODELS[0].id
     set(v) = sp.edit().putString("aiModel", v).apply()
+/** Whether Claude may see the names of the apps on this phone when it makes something. Off until the user says so, and never copied to another phone. */
+var Store.aiApps: Boolean
+    get() = sp.getBoolean("aiApps", false)
+    set(v) = sp.edit().putBoolean("aiApps", v).apply()
 var Store.aiWeb: Boolean
     get() = sp.getBoolean("aiWeb", false)
     set(v) = sp.edit().putBoolean("aiWeb", v).apply()
@@ -282,6 +286,7 @@ class AnswersActivity : PageActivity() {
         card(col, "Answers") {
             choice("Model", AI_MODELS.map { it.name }, AI_MODELS.indexOfFirst { it.id == store.aiModel }) { store.aiModel = AI_MODELS[it].id }
             toggle("Search the web", "Claude looks things up when it helps. Searches cost extra", store.aiWeb) { store.aiWeb = it }
+            toggle("Share app names when creating", "So Claude can put your apps in folders on the Create with Tiffin page. Work apps are left out", store.aiApps) { store.aiApps = it }
         }
         note(col, "A change here applies from your next new chat. Opus is the most capable of these, and Haiku the cheapest. Your question and the chat it belongs to go to Anthropic when you ask. The chat isn't saved on this phone, but your last five prompts are, under Recent.")
     }

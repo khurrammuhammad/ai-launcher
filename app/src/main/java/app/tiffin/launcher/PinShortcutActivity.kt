@@ -18,7 +18,7 @@ class PinShortcutActivity : Activity() {
                 val store = Store.get(this)
                 val um = getSystemService(USER_SERVICE) as android.os.UserManager
                 val serial = um.getSerialNumberForUser(si.userHandle)
-                val dup = store.items.any { it.type == "shortcut" && it.pkg == si.`package` && it.sid == si.id }
+                val dup = store.items.any { it.type == "shortcut" && it.pkg == si.`package` && it.sid == si.id && it.user == serial }
                 if (dup) {
                     req.accept()
                     Toast.makeText(this, "Already on your home screen", Toast.LENGTH_SHORT).show()

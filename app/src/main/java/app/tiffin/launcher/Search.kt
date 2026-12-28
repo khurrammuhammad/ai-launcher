@@ -9,6 +9,7 @@ import java.text.Normalizer
 import java.util.Currency
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.pow
 
 /** One line in the drawer's search results. */
@@ -23,6 +24,16 @@ sealed class Hit {
     class Ask(val query: String, val name: String) : Hit()
     /** Hand the search over to Google or the Play Store. */
     class Web(val query: String, val play: Boolean) : Hit()
+    /** Something inside an app that it offers itself, such as a new message or a playlist. */
+    class Shortcut(val s: android.content.pm.ShortcutInfo, val app: String) : Hit()
+    /** A page of the phone's settings, or of Tiffin's. */
+    class Setting(val title: String, val sub: String, val glyph: String, val go: (HomeActivity) -> Unit) : Hit()
+    /** A sentence Tiffin understood: a card, a folder or a setting. */
+    class Make(val plan: Plan, val title: String, val sub: String, val glyph: String) : Hit()
+    /** A sentence about the home screen that needs a closer look. */
+    class Create(val query: String) : Hit()
+    /** A timer, an alarm, an event or a switch. */
+    class Do(val c: Say.Command) : Hit()
 }
 
 /** Works out sums such as "15% of 4500", "1,250 / 4" or "(3 + 4) x 2". */
@@ -141,7 +152,7 @@ object Money {
         return usd(code) / usd(base)
     }
 
-    private fun code(w: String, rates: JSONObject): String? {
+    fun code(w: String, rates: JSONObject): String? {
         words[w]?.let { return it }
         val up = w.uppercase()
         return if (up.length == 3 && (rates.has(up) || up == "USD")) up else null
@@ -173,6 +184,7 @@ object Money {
 }
 
 object Search {
+    private val ABOUT_HOME = Regex("^(add|make|create|build|set up|organi[sz]e|tidy|put|new)\\b.* |\\b(widget|card|home screen|folder|checklist|countdown)\\b")
     private val marks = Regex("\\p{Mn}+")
     fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(marks, "").lowercase().trim()
 
@@ -220,7 +232,10 @@ object Search {
         val money = Money.answers(store, query)
         out.addAll(money)
         if (money.isEmpty()) Maths.answer(query)?.let { out.add(Hit.Answer(Maths.format(it), query.trim().trimEnd('=').trim(), Maths.format(it))) }
-        val apps = AppRepo.visible(store).map { it to match(it.label, q) }.filter { it.second > 0 }
+        val h24 = android.text.format.DateFormat.is24HourFormat(store.ctx)
+        if (out.isEmpty()) try { (Say.convert(query) ?: Say.timeIn(query, h24) ?: Say.dayMaths(query))?.let { out.add(it) } } catch (_: Exception) {}
+        try { Say.command(query, h24)?.let { out.add(Hit.Do(it)) } } catch (_: Exception) {}
+        val apps = AppRepo.visible(store).map { it to max(match(it.label, q), if (it.own == it.label) 0 else match(it.own, q)) }.filter { it.second > 0 }
         val rows = shelves.map { it to match(it.shelf.name, q) }
         // Guesses at typos only show when nothing was spelled right.
         val sure = apps.any { it.second > 1 } || rows.any { it.second > 1 }
@@ -230,6 +245,12 @@ object Search {
             .take(12).forEach { out.add(Hit.App(it.first, model.shelf(model.shelfOf(it.first))?.name.let { s -> (if (it.first.work) "Work profile, " else "") + (s ?: "Utilities") })) }
         rows.filter { it.second > (if (sure) 1 else 0) }
             .sortedByDescending { it.second }.forEach { out.add(Hit.ShelfHit(it.first)) }
+        out.addAll(Found.shortcuts(store, q))
+        out.addAll(Found.settings(store.ctx, q))
+        val make = if (out.any { it is Hit.Do }) null else Found.make(store, model, query)
+        // An app that is called just that comes first, and so does an answer.
+        if (make != null) { if (sure) out.add(make) else out.add(out.count { it is Hit.Answer }, make) }
+        else if (ABOUT_HOME.containsMatchIn(q) && q.length >= 8 && out.none { it is Hit.Do || it is Hit.Answer }) out.add(Hit.Create(query.trim()))
         return out
     }
 

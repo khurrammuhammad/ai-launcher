@@ -18,11 +18,13 @@ import android.os.UserManager
 import android.view.View
 import java.util.Locale
 
-class AppEntry(val info: LauncherActivityInfo, val serial: Long, val label: String, val work: Boolean = false) {
+class AppEntry(val info: LauncherActivityInfo, val serial: Long, /** What the app calls itself. */ val own: String, val work: Boolean = false) {
     val pkg: String get() = info.componentName.packageName
     val cls: String get() = info.componentName.className
     val user: UserHandle get() = info.user
-    val key: String get() = "$pkg/$cls@$serial"
+    val key: String = "${info.componentName.packageName}/${info.componentName.className}@$serial"
+    /** What the user calls it. */
+    val label: String get() = Icons.names[key] ?: own
     /** What launches are counted under. The same app at work is counted apart. */
     val useKey: String get() = if (work) "$pkg@$serial" else pkg
     val component: ComponentName get() = info.componentName
@@ -55,6 +57,9 @@ object AppRepo {
         }
         if (!complete) apps = out.values.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
     }
+
+    /** Puts the list in order again after an app got another name. */
+    @Synchronized fun sort() { apps = apps.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label }) }
 
     /** Reads every app of every profile. */
     @Synchronized fun load(ctx: Context): List<AppEntry> {
@@ -184,6 +189,9 @@ object AppRepo {
     fun userByKey(ctx: Context, serial: Long): UserHandle =
         (ctx.getSystemService(Context.USER_SERVICE) as UserManager).getUserForSerialNumber(serial) ?: Process.myUserHandle()
 
+    /** The profile with this number, or null when it is gone. Unlike [userByKey] it never stands in the owner's own. */
+    fun exactUser(ctx: Context, serial: Long): UserHandle? = (ctx.getSystemService(Context.USER_SERVICE) as UserManager).getUserForSerialNumber(serial)
+
     fun serialOfMe(ctx: Context): Long =
         (ctx.getSystemService(Context.USER_SERVICE) as UserManager).getSerialNumberForUser(Process.myUserHandle())
 }
@@ -277,7 +285,10 @@ object IconCache {
     }
 
     private fun build(ctx: Context, e: AppEntry, pal: Pal, themed: Boolean): Bitmap =
-        render(ctx, rawIcon(ctx, e) ?: e.info.getIcon(0), pal, themed, e.label).let { if (e.work) Profiles.badged(it) else it }
+        (Icons.custom(ctx, e) { rawIcon(ctx, e) ?: e.info.getIcon(0) }?.let { plain(it) } ?: render(ctx, rawIcon(ctx, e) ?: e.info.getIcon(0), pal, Icons.themed(e, themed), e.own)).let { if (e.work) Profiles.badged(it) else it }
+
+    /** A picture from an icon pack, just as it is. */
+    private fun plain(d: Drawable): Bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888).also { d.setBounds(0, 0, SIZE, SIZE); d.draw(Canvas(it)) }
 
     /** One UI hands back an already-themed bitmap; the app's own icon keeps its layers for us to work from. */
     private fun rawIcon(ctx: Context, e: AppEntry): Drawable? = try {

@@ -20,12 +20,14 @@ class Item(var id: Long, var type: String, var container: String, var col: Int, 
     var tier = 0                 // home apps: 0 small, 1 medium, 2 big
     var base = 0                 // tier of the starting layout (restored by the morning reset)
     var pinned = false           // pinned tiles skip re-ranking and the morning reset
+    var data: String? = null     // cards: what is on it; folders: what is in it
 
     fun toJson() = JSONObject().apply {
         put("id", id); put("type", type); put("c", container); put("col", col); put("row", row); put("pg", page)
         put("sx", spanX); put("sy", spanY); put("user", user); put("wid", widgetId)
         put("tier", tier); put("base", base); put("pin", pinned)
         pkg?.let { put("pkg", it) }; cls?.let { put("cls", it) }; sid?.let { put("sid", it) }
+        data?.let { put("d", it) }
         label?.let { put("label", it) }; uri?.let { put("uri", it) }; icon?.let { put("icon", it) }
     }
 
@@ -33,6 +35,7 @@ class Item(var id: Long, var type: String, var container: String, var col: Int, 
         fun from(o: JSONObject) = Item(o.getLong("id"), o.getString("type"), o.getString("c"), o.getInt("col"), o.getInt("row")).apply {
             page = o.optInt("pg", 0); spanX = o.optInt("sx", 1); spanY = o.optInt("sy", 1); user = o.optLong("user", 0); widgetId = o.optInt("wid", -1)
             tier = o.optInt("tier", 0); base = o.optInt("base", 0); pinned = o.optBoolean("pin", false)
+            data = o.optString("d", "").ifEmpty { null }
             pkg = o.optString("pkg", "").ifEmpty { null }; cls = o.optString("cls", "").ifEmpty { null }
             sid = o.optString("sid", "").ifEmpty { null }; label = o.optString("label", "").ifEmpty { null }
             uri = o.optString("uri", "").ifEmpty { null }; icon = o.optString("icon", "").ifEmpty { null }
@@ -63,16 +66,24 @@ class Store private constructor(val ctx: Context) {
             for (i in 0 until arr.length()) items.add(Item.from(arr.getJSONObject(i)))
         } catch (_: Exception) {
         }
-        version++
+        seen()
+        Icons.read(sp)
+        version++; loads++
     }
+    /** Goes up when the items were read again, so views that hold on to the old ones are let go. */
+    @Volatile var loads = 0
+        private set
 
     @Synchronized fun save() {
-        val arr = JSONArray(); items.forEach { arr.put(it.toJson()) }
-        sp.edit().putString("items", arr.toString()).apply()
+        sp.edit().putString("items", itemsJson()).apply()
         version++
     }
 
-    fun nextId(): Long = (items.maxOfOrNull { it.id } ?: 0L) + 1
+    @Synchronized fun itemsJson(): String = JSONArray().also { a -> items.forEach { a.put(it.toJson()) } }.toString()
+
+    /** Never one that was used before, by something in the undo list or something just removed. */
+    @Synchronized fun nextId(): Long { seen(); return ++History.lastId }
+    private fun seen() { History.lastId = maxOf(History.lastId, items.maxOfOrNull { it.id } ?: 0L) }
 
     /** Which layout generation was seeded. The redesign is generation 2. */
     var layoutGen: Int
@@ -194,6 +205,21 @@ class Store private constructor(val ctx: Context) {
     var arranged: Boolean
         get() = sp.getBoolean("arranged", false)
         set(v) = sp.edit().putBoolean("arranged", v).apply()
+
+    /** Nothing on the home screen can be moved, resized or removed until this is off again. */
+    var locked: Boolean
+        get() = sp.getBoolean("locked", false)
+        set(v) = sp.edit().putBoolean("locked", v).apply()
+
+    /** Swiping up opens the drawer with the keyboard ready. */
+    var swipeTypes: Boolean
+        get() = sp.getBoolean("swipeTypes", false)
+        set(v) = sp.edit().putBoolean("swipeTypes", v).apply()
+
+    /** The first shortcuts of an app, on its big tile. */
+    var tileActions: Boolean
+        get() = sp.getBoolean("tileActions", false)
+        set(v) = sp.edit().putBoolean("tileActions", v).apply()
 
     /** Column, row and page of the quick action tile when the user arranges the home screen. */
     var qaCell: IntArray

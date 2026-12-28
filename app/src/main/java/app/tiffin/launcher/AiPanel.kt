@@ -175,6 +175,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         } else {
             if (answer.isNotEmpty()) {
                 add("Copy") { act.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Answer", answer)) }
+                add("Keep") { act.keepAnswer(q, answer) }
                 add("Share") { act.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, answer), null)) }
             }
             if (failed) add("Try again") { ask(q) }
