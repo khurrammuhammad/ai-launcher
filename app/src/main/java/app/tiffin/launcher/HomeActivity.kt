@@ -118,7 +118,7 @@ class ShrinkFrame(ctx: Context) : FrameLayout(ctx) {
     }
 }
 
-class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
+open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     companion object {
         const val REQ_BIND = 11
         const val REQ_CONFIG = 12
@@ -131,6 +131,14 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         const val CHROME = "com.android.chrome"
         const val TAG = "Tiffin"
         private const val AIR_RETRY = 3 * 60_000L
+        private const val TO_HOME = "toHome"
+        /** The copy of the home screen that receives widget updates and dots. There are two with [DeskActivity]. */
+        private var active: HomeActivity? = null
+        /** What the two copies share, so that nothing moves when one takes over from the other. */
+        private var deskBottom = 0
+        private var deskPage = 0
+        /** Long enough for Honor's own swipe home to end. Its dock stays hidden when an app opens before that. */
+        private const val SETTLE = 450L
     }
 
     lateinit var store: Store
@@ -263,7 +271,7 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE); addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
             addAction(Intent.ACTION_MANAGED_PROFILE_ADDED); addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED); addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
         }, RECEIVER_EXPORTED)
-        Badges.onChange = { ui.post { if (!isDestroyed) showBadges() } }
+        takeOver()
         if (late) worker.execute {
             AppRepo.load(applicationContext)
             ui.post { if (!isDestroyed) { if (dropUninstalled()) populate(false); drawer.refresh(); refreshBoard(); if (ai.isOpen) ai.showApps() } }
@@ -337,22 +345,50 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onStart() {
         super.onStart()
+        takeOver()
         try { host.startListening() } catch (_: Exception) {}
         fold.start()
+    }
+
+    private fun takeOver() {
+        active = this
+        Badges.onChange = { ui.post { if (!isDestroyed) showBadges() } }
+    }
+
+    private val desk get() = this is DeskActivity
+    private fun wantsDesk() = store.foldDock && Fold.hidesDock(this) && Fold.roomy(resources.configuration)
+    private fun yields() = !desk && wantsDesk()
+    /** Home was pressed, as opposed to coming back some other way. */
+    private var asked = false
+    private var stoppedAt = 0L
+
+    private val handLater = Runnable { if (resumed && gesturesEnabled()) handOver() }
+
+    /** Hands over between the real home screen and [DeskActivity]. True when the other one takes it from here. */
+    private fun handOver(): Boolean {
+        if (if (desk) wantsDesk() else !yields()) return false
+        val i = if (desk) Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClass(this, HomeActivity::class.java)
+            else Intent(this, DeskActivity::class.java).putExtra(TO_HOME, asked)
+        asked = false
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        // Back to 0 once the other copy is in front. After two misses in a row Honor's screen is left alone.
+        if (!desk) { if (store.dockMisses < 2) { store.dockMisses++; i.setClass(this, WakeActivity::class.java) } else store.dockMisses = 3 }
+        startActivity(i, Fold.still(this))
+        return true
     }
 
     override fun onDestroy() {
         super.onDestroy()
         try { AppRepo.launcherApps(this).unregisterCallback(packages) } catch (_: Exception) {}
         try { unregisterReceiver(profiles) } catch (_: Exception) {}
-        Badges.onChange = null
+        if (active === this) { active = null; Badges.onChange = null }
         ui.removeCallbacksAndMessages(null)
         worker.shutdown()
     }
 
     override fun onStop() {
         super.onStop()
-        try { host.stopListening() } catch (_: Exception) {}
+        if (active === this) try { host.stopListening() } catch (_: Exception) {}
         fold.stop()
         board.listen(false)
         root.cancelDrag()
@@ -361,6 +397,7 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         dismissMenu()
         Sync.flush()
         wasStopped = true
+        stoppedAt = android.os.SystemClock.uptimeMillis()
     }
 
     /** Tells pressing Home on the home screen from coming back out of an app. */
@@ -368,6 +405,14 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onResume() {
         super.onResume()
+        if (desk && handOver()) return
+        if (desk && store.dockMisses < 3) store.dockMisses = 0
+        if (yields()) {
+            pager.goTo(deskPage, false)
+            root.requestApplyInsets()
+            ui.removeCallbacks(handLater)
+            ui.postDelayed(handLater, SETTLE)
+        }
         wasStopped = false
         resumed = true
         keepDrawer = false
@@ -431,12 +476,18 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         resumed = false
         App.onReset = null
         ui.removeCallbacks(tick)
+        ui.removeCallbacks(handLater)
+        if (desk) deskPage = pager.page
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
-            val plain = !wasStopped && menuCard == null && frame == null && !drawer.isOpen && !ai.isOpen && pagesView == null
+        val home = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
+        if (home && yields()) asked = true
+        if (home || intent.getBooleanExtra(TO_HOME, false)) {
+            // The real home screen was in front for a moment, which doesn't count as having been in an app.
+            val away = wasStopped && !(desk && android.os.SystemClock.uptimeMillis() - stoppedAt < 1500)
+            val plain = !away && menuCard == null && frame == null && !drawer.isOpen && !ai.isOpen && pagesView == null
             dismissMenu()
             closePages()
             if (drawer.isOpen) drawer.close(true)
@@ -449,6 +500,7 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         reshape(newConfig, true)
+        if (resumed) { if (desk) handOver() else { ui.removeCallbacks(handLater); ui.postDelayed(handLater, SETTLE) } }
         if (isNight == wasNight) return
         wasNight = isNight
         pal = Pal(this)
@@ -636,7 +688,9 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
 
         root.setOnApplyWindowInsetsListener { _, ins ->
-            val bars = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            var bars = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            if (desk) deskBottom = bars.bottom
+            else if (yields() && deskBottom > bars.bottom) bars = android.graphics.Insets.of(bars.left, bars.top, bars.right, deskBottom)
             val ime = ins.getInsets(WindowInsets.Type.ime())
             sysTop = bars.top; sysBottom = bars.bottom
             content.setPadding(0, bars.top, 0, bars.bottom)

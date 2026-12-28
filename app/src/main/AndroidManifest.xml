@@ -43,6 +43,27 @@
             </intent-filter>
         </activity>
 
+        <!-- The unfolded home screen as an ordinary app, so that Honor leaves its dock on -->
+        <activity
+            android:name=".DeskActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:taskAffinity=".desk"
+            android:theme="@style/Theme.Tiffin.Home.Desk"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustNothing|stateHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|density|fontScale|layoutDirection|locale|uiMode|colorMode|touchscreen|mcc|mnc|fontWeightAdjustment|grammaticalGender" />
+
+        <!-- Wakes Honor's dock on the way to the screen above -->
+        <activity
+            android:name=".WakeActivity"
+            android:exported="false"
+            android:taskAffinity=".wake"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Tiffin.Home.Transparent" />
+
         <!-- Opens two apps side by side -->
         <activity
             android:name=".PairActivity"

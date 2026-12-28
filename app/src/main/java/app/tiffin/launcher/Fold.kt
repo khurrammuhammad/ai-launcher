@@ -54,6 +54,17 @@ var Store.foldStand: Boolean
 var Store.foldTurn: Boolean
     get() = sp.getBoolean("foldTurn", true)
     set(v) = sp.edit().putBoolean("foldTurn", v).apply()
+
+/** Honor hides its own dock on the home screen and shows it in apps. With this on, the unfolded home screen is an app. */
+var Store.foldDock: Boolean
+    get() = sp.getBoolean("honorDock", true)
+    set(v) = sp.edit().putBoolean("honorDock", v).remove("dockMisses").apply()
+
+/** Times in a row that Tiffin didn't come back after waking Honor's dock. At 3 it has given up on that. */
+var Store.dockMisses: Int
+    get() = sp.getInt("dockMisses", 0)
+    set(v) = sp.edit().putInt("dockMisses", v).apply()
+
 /** The cards on the board: media, hours, recent and pairs. */
 var Store.foldCards: Set<String>
     get() = sp.getString("foldCards", null)?.split(",")?.filterTo(LinkedHashSet()) { it.isNotEmpty() } ?: setOf("media", "hours", "recent", "pairs")
@@ -66,6 +77,17 @@ var Store.pairs: List<Pair<String, String>>
     set(v) = sp.edit().putString("pairs", v.take(8).joinToString("\n") { "${it.first}\t${it.second}" }).apply()
 
 object Fold {
+    /** Only Honor is known to hide its dock this way. */
+    fun hidesDock(ctx: Context) = canFold(ctx) && android.os.Build.MANUFACTURER.equals("HONOR", true) && honorHome(ctx) != null
+
+    fun still(act: Activity): android.os.Bundle = android.app.ActivityOptions.makeCustomAnimation(act, 0, 0).toBundle()
+
+    /** Honor's own home screen, which also draws the dock. */
+    fun honorHome(ctx: Context): Intent? {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage("com.hihonor.android.launcher")
+        val a = ctx.packageManager.resolveActivity(i, 0)?.activityInfo ?: return null
+        return Intent(i).setClassName(a.packageName, a.name)
+    }
     fun canFold(ctx: Context) = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
     /** Room for two pages next to each other. */
     fun roomy(c: Configuration) = c.screenWidthDp >= 600 && c.screenHeightDp >= 600
@@ -171,8 +193,32 @@ class PairActivity : Activity() {
     override fun onDestroy() { super.onDestroy(); ui.removeCallbacksAndMessages(null) }
 }
 
+/**
+ * The unfolded home screen in a task of its own, which the phone takes for an ordinary app and so leaves its dock on.
+ * The real home screen stays under it, empty, and brings it back whenever it is asked for.
+ */
+class DeskActivity : HomeActivity()
+
+/**
+ * After a swipe home Honor's dock takes it that Honor's own home screen is in front, and stays invisible, in apps too,
+ * until that screen goes away again. So this brings it to the front and covers it with [DeskActivity] before it is seen.
+ * It has no window. Android lets an app that has just opened a screen open another, which the home screen can't by then.
+ */
+class WakeActivity : Activity() {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        val desk = Intent(this, DeskActivity::class.java).putExtras(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        try { startActivity(Fold.honorHome(this)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION), Fold.still(this)) } catch (_: Exception) {}
+        // Any later than the next turn of the loop, and Honor's screen flashes up.
+        android.os.Handler(mainLooper).post { startActivity(desk, Fold.still(this)); finish() }
+    }
+}
+
 /** The left page of an unfolded phone, under the clock: what is playing, the next hours, where you left off and pairs of apps. */
 class Board(private val act: HomeActivity) : ScrollView(act) {
+    /** What was shown last, so that a new board starts out filled in. */
+    companion object { private var last: List<AppEntry> = emptyList() }
+
     private val store = act.store
     private var look = Look(false)
     private val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
@@ -180,7 +226,7 @@ class Board(private val act: HomeActivity) : ScrollView(act) {
     private val hours = card()
     private val recent = card()
     private val pairs = card()
-    private var recents: List<AppEntry> = emptyList()
+    private var recents = last
 
     init {
         isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; isFillViewport = false
@@ -229,7 +275,7 @@ class Board(private val act: HomeActivity) : ScrollView(act) {
     // ---- where you left off
 
     fun showRecent(list: List<AppEntry>) {
-        recents = list
+        recents = list; last = list
         val on = on("recent") && list.size >= 2
         recent.visibility = if (on) VISIBLE else GONE
         recent.removeAllViews()

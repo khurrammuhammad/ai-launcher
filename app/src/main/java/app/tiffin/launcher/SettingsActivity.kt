@@ -58,6 +58,7 @@ class SettingsActivity : PageActivity() {
                 for ((k, name, sub) in listOf(Triple("media", "Now playing", "Needs notification access"), Triple("hours", "Weather for the next hours", null), Triple("recent", "Where you left off", "Needs usage access"), Triple("pairs", "Side by side", "Pairs of apps that open together")))
                     toggle(name, sub, k in store.foldCards) { on -> store.foldCards = if (on) store.foldCards + k else store.foldCards - k }
             }
+            if (Fold.hidesDock(this@SettingsActivity)) toggle("Show Honor's dock", "Under Tiffin's own dock, and in your apps", store.foldDock) { store.foldDock = it }
             toggle("Turn with the phone", "Only while it is unfolded and auto-rotate is on", store.foldTurn) { store.foldTurn = it }
         }
         card(col, "Weather") {

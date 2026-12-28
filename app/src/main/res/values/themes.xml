@@ -9,6 +9,10 @@
         <item name="android:enforceStatusBarContrast">false</item>
         <item name="android:windowTranslucentNavigation">false</item>
     </style>
+    <!-- It takes over from the real home screen, which looks the same, so there is no splash screen in between -->
+    <style name="Theme.Tiffin.Home.Desk" parent="Theme.Tiffin.Home">
+        <item name="android:windowDisablePreview">true</item>
+    </style>
     <style name="Theme.Tiffin.Home.Transparent" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
