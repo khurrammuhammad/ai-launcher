@@ -14,6 +14,8 @@ A calm home screen for Android that sizes your apps by how much you use them.
 - **Or a layout of your own.** Hold a tile, an app in the dock or an app in the drawer and drag it. From then on tiles stay where you put them. Launcher settings › Layout goes back to sizing by use.
 - **As many home pages as you like.** Pinch in to see them all, add or remove one, change their order, or get to widgets, wallpaper and settings. Drag a tile to the side of the screen to carry it to the next page. The first page has the clock, and only that one sorts itself by use.
 - **Pull to resize.** Hold a tile or a widget and drag its sides. Apps come in three sizes, and widgets take any size that fits.
+- **Made for phones that fold.** Unfolded, the home screen is a spread of two pages. The clock is on the left with a board under it: what is playing, the weather for the next hours, the apps you used last and pairs of apps. Your tiles are on the right, and the search bar sits next to the dock. The drawer shows shelves and all apps next to each other, and the AI page has two columns. Turned sideways and half open on a table, the clock fills the upper half. Fold the phone and everything is back on one page.
+- **Two apps side by side.** Hold an app and choose Open beside to open it next to another one. Tiffin remembers the pair, and you can put it on the home screen as one tile.
 - **A search bar you can change.** Choose its place, look, size, text and buttons, and whether a tap opens Google, Tiffin's own search or the AI page. You can also hold it and drag it up or down.
 - **A drawer with shelves.** Your apps are sorted into 16 shelves by what they're for, or shown as one list from A to Z. The ones you open most come first. You can rename shelves, add your own and move apps between them.
 - **An AI page.** Swipe left past the last page, write or say a prompt once, and send it to any AI app on your phone. It keeps your saved prompts and shows AI papers and news. The drawer's search can also ask your AI app.
@@ -56,7 +58,7 @@ The first five are optional, and Tiffin explains each one before Android asks.
 | Approximate location | Weather and air quality where you are. You can type a city instead |
 | Contacts | Showing people in the drawer's search |
 | Accessibility service | Double tap to sleep. It only turns the screen off, and can't read your screen |
-| Notification access | Dots on apps that have something waiting. Tiffin only looks at which app a notification is from and when it came |
+| Notification access | Dots on apps that have something waiting. Tiffin only looks at which app a notification is from and when it came. On an unfolded phone, it also shows what is playing, with buttons to control it |
 | See all apps | Listing your apps. A launcher can't work without it |
 | Internet | Weather, air quality, city search, exchange rates, the AI news list, and Claude if you add an API key |
 | Set alarms | Opening your clock app from the time |

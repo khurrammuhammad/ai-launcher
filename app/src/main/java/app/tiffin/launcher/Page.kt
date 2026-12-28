@@ -82,7 +82,9 @@ abstract class PageActivity : Activity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val sv = ScrollView(this).apply { clipToPadding = false; overScrollMode = View.OVER_SCROLL_NEVER; setPadding(dpi(14), dpi(4), dpi(14), 0); addView(col) }
         scroller = sv
-        body.addView(sv, FrameLayout.LayoutParams(-1, -1))
+        // On an unfolded phone the cards stay as wide as a page is comfortable to read.
+        val room = resources.configuration.screenWidthDp
+        body.addView(sv, FrameLayout.LayoutParams(if (room > 620) dpi(560) else -1, -1, Gravity.CENTER_HORIZONTAL))
         fill(col)
         pad()
         if (y > 0) sv.post { sv.scrollTo(0, y) }

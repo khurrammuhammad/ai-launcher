@@ -117,6 +117,40 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
     private val resultLayout = LinearLayoutManager(act)
     private val resultList = list(resultLayout)
 
+    /** Unfolded: the shelves are on the left half, and all apps on the right one. */
+    private var wide = false
+    private val split get() = wide && !byLetter
+    private fun styleNow() = DrawerStyle(act, store, pal, split, wide)
+
+    fun setSplit(on: Boolean) {
+        wide = on
+        endSlide()
+        style = styleNow()
+        allLayout.spanCount = style.cols
+        shapePages()
+        shelfPlace.read(); letterPlace.read()
+        signature = ""
+        rebuild()
+    }
+
+    /** Gives each list its half, or the whole width. */
+    private fun shapePages() {
+        val half = if (split) resources.displayMetrics.widthPixels / 2 else -1
+        for ((v, side) in listOf(shelfList to Gravity.START, resultList to Gravity.START, allPage to Gravity.END)) v.layoutParams = LayoutParams(half, -1, side)
+        // The tabs go next to the search bar, over the half that lists all apps.
+        (tabs.parent as? ViewGroup)?.removeView(tabs)
+        val m = act.dpi(14)
+        if (wide) bar.addView(tabs, 1, LinearLayout.LayoutParams(0, act.dpi(50), 1f).apply { marginStart = m * 2 })
+        else header.addView(tabs, LinearLayout.LayoutParams(-1, -2).apply { setMargins(m, act.dpi(10), m, 0) })
+        if (split && page == ALL) { basePage = SHELVES; page = SHELVES }
+        if (byLetter && page == SHELVES) { basePage = ALL; page = ALL }
+        showStyle()
+        for (i in SHELVES..RESULTS) viewOf(i).visibility = if (seen(i)) VISIBLE else INVISIBLE
+    }
+
+    private fun seen(i: Int) = i == page || (split && i == ALL)
+    private val bar = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+
     private var bottomInset = 0
     private var imeInset = 0
 
@@ -168,7 +202,7 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
 
     /** Settings may have changed on another screen. */
     fun syncSettings() {
-        val now = DrawerStyle(act, store, pal)
+        val now = styleNow()
         if (seenVersion == store.drawerVersion && now.same(style)) return
         shelfPlace.read(); letterPlace.read()
         seenVersion = store.drawerVersion
@@ -179,6 +213,8 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
             showStyle()
             basePage = if (byLetter) ALL else SHELVES
             if (page != RESULTS) show(basePage, false)
+            style = styleNow(); allLayout.spanCount = style.cols
+            shapePages()
         }
         if (!now.same(style)) {
             style = now
@@ -192,7 +228,7 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
 
     fun setPalette(p: Pal) {
         pal = p
-        style = DrawerStyle(act, store, p)
+        style = styleNow()
         signature = ""
         rebuild()
     }
@@ -361,7 +397,7 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
             out.add(Row.Shelves(a, b))
         }
         out.add(Row.New)
-        out.add(Row.All)
+        if (!split) out.add(Row.All)
         return out
     }
 
@@ -467,9 +503,10 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
         o.optJSONArray("open")?.let { a -> for (i in 0 until a.length()) open.add(a.getString(i)) }
         shelfPlace.load(o, "shelf"); letterPlace.load(o, "app")
         basePage = if (byLetter) ALL else o.optInt("page").coerceIn(SHELVES, ALL)
+        if (split) basePage = SHELVES
         page = basePage
-        shelfList.visibility = if (page == SHELVES) VISIBLE else INVISIBLE
-        allPage.visibility = if (page == ALL) VISIBLE else INVISIBLE
+        shelfList.visibility = if (seen(SHELVES)) VISIBLE else INVISIBLE
+        allPage.visibility = if (seen(ALL)) VISIBLE else INVISIBLE
     }
 
     // ---- pages
@@ -482,13 +519,14 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
     private var byLetter = store.drawerByLetter
 
     private fun showStyle() {
-        toShelves.visibility = if (byLetter) GONE else VISIBLE
-        allTitle.setPadding(act.dpi(if (byLetter) 12 else 0), 0, 0, 0)
+        toShelves.visibility = if (byLetter || wide) GONE else VISIBLE
+        allTitle.setPadding(act.dpi(if (byLetter || wide) 12 else 0), 0, 0, 0)
     }
 
     private fun viewOf(p: Int): View = when (p) { SHELVES -> shelfList; ALL -> allPage; else -> resultList }
 
-    private fun show(to: Int, animate: Boolean = true) {
+    private fun show(where: Int, animate: Boolean = true) {
+        val to = if (split && where == ALL) SHELVES else where
         if (to != RESULTS) basePage = to
         if (to == page) return
         if (to != RESULTS) saveSpot()
@@ -499,7 +537,7 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
         turn?.cancel(); turn = null
         fun rest() {
             for (i in SHELVES..RESULTS) viewOf(i).let { v ->
-                v.visibility = if (i == page) VISIBLE else INVISIBLE
+                v.visibility = if (seen(i)) VISIBLE else INVISIBLE
                 v.alpha = 1f; v.translationY = 0f
                 v.setLayerType(LAYER_TYPE_NONE, null)
             }
@@ -806,7 +844,7 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
 
     private fun atTop(y: Float): Boolean {
         if (y < sheet.translationY + header.bottom) return true
-        val l = when (page) { SHELVES -> shelfList; ALL -> allList; else -> resultList }
+        val l = if (split && downX > width / 2f) allList else when (page) { SHELVES -> shelfList; ALL -> allList; else -> resultList }
         return !l.canScrollVertically(-1)
     }
 
@@ -820,7 +858,7 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
                 fromTop = atTop(ev.y)
                 // Not from the letters at the side: a finger there runs through the alphabet.
                 canSlide = tabs.visibility == VISIBLE && page != RESULTS && opening && anim == null && sliding == null && leaving == null &&
-                    !(page == ALL && ev.x > width - act.dp(44f))
+                    !(seen(ALL) && ev.x > width - act.dp(44f))
                 if (anim != null && !opening) return false
             }
             MotionEvent.ACTION_MOVE -> {
@@ -910,7 +948,6 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
             LayoutParams(act.dpi(20), act.dpi(20), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = act.dpi(16) })
         pill.addView(field, LayoutParams(-1, -1))
         pill.addView(clear, LayoutParams(act.dpi(44), act.dpi(44), Gravity.CENTER_VERTICAL or Gravity.END))
-        val bar = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
         bar.addView(pill, LinearLayout.LayoutParams(0, act.dpi(50), 1f))
         bar.addView(gear, LinearLayout.LayoutParams(act.dpi(50), act.dpi(50)).apply { marginStart = act.dpi(10) })
         header.addView(workLabel, LinearLayout.LayoutParams(-2, -2))

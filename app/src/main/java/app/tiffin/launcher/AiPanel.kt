@@ -23,6 +23,9 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     private val apps = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val saved = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val reading = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+    /** Unfolded: saved prompts and news have the page on the right. */
+    private val side = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+    private val sideScroll = ScrollView(act).apply { overScrollMode = OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false; clipToPadding = false; visibility = GONE; addView(side) }
     private var target: AppEntry? = null
     private var loading = false
     private val chat = Chat(store)
@@ -44,7 +47,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     }
     private val sendLabel = text(act, "Send", 15f, ON_ACCENT, true).apply {
         gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-        setPadding(act.dpi(18), 0, act.dpi(18), 0)
+        setPadding(act.dpi(14), 0, act.dpi(14), 0)
         background = ripple(0x33000000, rect(ACCENT, act.dp(21f)))
         setOnClickListener { if (ApiKey.isSet(store)) ask(input.text.toString()) else target?.let { send(it) } }
     }
@@ -52,6 +55,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     init {
         setBackgroundColor(0xD60B0E15.toInt())
         addView(scroll, LayoutParams(-1, -1))
+        addView(sideScroll, LayoutParams(-1, -1, Gravity.END))
         // Keeps the keyboard away until the box is tapped.
         isFocusableInTouchMode = true
         col.addView(text(act, "Ask AI", 28f, look.text, true).apply { setPadding(act.dpi(8), act.dpi(14), 0, act.dpi(14)); isAccessibilityHeading = true })
@@ -78,10 +82,21 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         contentDescription = label
         background = ripple(look.press, null, rect(-1, act.dp(21f)))
         setOnClickListener { tap() }
-        layoutParams = LinearLayout.LayoutParams(act.dpi(42), act.dpi(42))
+        layoutParams = LinearLayout.LayoutParams(act.dpi(40), act.dpi(42))
+    }
+
+    fun setSplit(on: Boolean) {
+        val half = if (on) resources.displayMetrics.widthPixels / 2 else -1
+        (scroll.layoutParams as LayoutParams).width = half
+        (sideScroll.layoutParams as LayoutParams).width = half
+        sideScroll.visibility = if (on) VISIBLE else GONE
+        for (v in listOf(saved, reading)) { (v.parent as LinearLayout).removeView(v); (if (on) side else col).addView(v, LinearLayout.LayoutParams(-1, -2)) }
+        requestLayout()
     }
 
     fun setInsets(top: Int, bottom: Int, ime: Int) {
+        (sideScroll.layoutParams as LayoutParams).topMargin = top
+        sideScroll.setPadding(act.dpi(14), 0, act.dpi(14), max(bottom, ime) + act.dpi(24))
         // The list ends below the status bar, so nothing slides under the clock.
         (scroll.layoutParams as LayoutParams).topMargin = top
         scroll.setPadding(act.dpi(14), 0, act.dpi(14), max(bottom, ime) + act.dpi(24))
@@ -194,7 +209,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         val own = ApiKey.isSet(store)
         sendLabel.visibility = if (target == null && !own) GONE else VISIBLE
         sendLabel.text = if (own) "Ask Claude" else "Send to ${target?.label}"
-        sendLabel.maxWidth = act.dpi(170)
+        sendLabel.maxWidth = act.dpi(154)
         apps.addView(head(if (list.isEmpty()) "No AI apps found. Move one to the AI shelf in the app drawer" else "Tap an app to send it there. Hold to make it the first choice"))
         val style = DrawerStyle(act, store, act.pal)
         for (part in list.take(12).chunked(4)) {

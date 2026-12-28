@@ -46,6 +46,8 @@ class Glyph(private val name: String, color: Int) : Drawable() {
             "book" to "M18,2H6c-1.1,0 -2,0.9 -2,2v16c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM6,4h5v8l-2.5,-1.5L6,12V4z",
             "music" to "M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z",
             "play" to "M8,5v14l11,-7z",
+            "pause" to "M6,19h4L10,5L6,5v14zM14,5v14h4L18,5h-4z",
+            "next" to "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z",
             "chart" to "M5,9.2h3V19H5zM10.6,5h2.8v14h-2.8zM16.2,13H19v6h-2.8z",
             "moon" to "M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9 9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36 -0.98,1.37 -2.58,2.26 -4.4,2.26 -2.98,0 -5.4,-2.42 -5.4,-5.4 0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3z",
             "plus" to "M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
@@ -60,6 +62,6 @@ class Glyph(private val name: String, color: Int) : Drawable() {
             "grid" to "M4,11h5V5H4v6zM4,18h5v-6H4v6zM10,18h5v-6h-5v6zM16,18h5v-6h-5v6zM10,11h5V5h-5v6zM16,5v6h5V5h-5z",
         )
         /** The ones offered for the Quick action tile. The rest are for the setup pages. */
-        val ACTIONS = PATHS.keys.take(20) + listOf("spark", "mic", "light")
+        val ACTIONS = PATHS.keys.filter { it != "pause" && it != "next" }.take(20) + listOf("spark", "mic", "light")
     }
 }

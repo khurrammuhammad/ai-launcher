@@ -106,6 +106,19 @@ object Rank {
         return out
     }
 
+    /** The apps used last today, the newest first. Call it off the main thread. */
+    fun recent(ctx: Context, but: Set<String>, count: Int): List<String> {
+        val at = HashMap<String, Long>()
+        if (!hasUsageAccess(ctx)) return emptyList()
+        try {
+            val now = System.currentTimeMillis()
+            val ev = (ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager).queryEvents(now - 24 * HOUR, now)
+            val e = UsageEvents.Event()
+            while (ev.hasNextEvent()) { ev.getNextEvent(e); if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) at[e.packageName ?: continue] = e.timeStamp }
+        } catch (_: Exception) {}
+        return at.entries.filter { it.key !in but }.sortedByDescending { it.value }.take(count).map { it.key }
+    }
+
     /** Drops the cached usage so the next read asks Android again. */
     @Synchronized fun invalidate() { cacheSince = -1L }
 

@@ -128,7 +128,7 @@ enum class Ask(val glyph: String, val short: String, val title: String, val why:
         "chat", "Notification dots", "See which apps want your attention",
         "With notification access, Tiffin puts a small orange dot on apps that have a notification waiting.",
         listOf(
-            "check" to "Tiffin only looks at which app a notification is from. It never reads or keeps the text.",
+            "check" to "Tiffin only looks at which app a notification is from. It never reads or keeps the text. On an unfolded phone, the same access shows what is playing.",
             "home" to "It stays on this phone.",
             "list" to "Without it, everything else works the same.",
         ),

@@ -43,6 +43,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Opens two apps side by side -->
+        <activity
+            android:name=".PairActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:taskAffinity=".pair"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density"
+            android:theme="@style/Theme.Tiffin.Settings" />
+
         <activity
             android:name=".SettingsActivity"
             android:exported="false"

@@ -49,25 +49,64 @@ class HomePager(ctx: Context) : FrameLayout(ctx) {
     var onMove: (Float) -> Unit = {}
     private var anim: TimeAnimator? = null
 
+    /** How many pages are next to each other: two on an unfolded phone. Then [pos] and [page] count pairs of them. */
+    var across = 1
+        set(v) { if (field != v) { field = v; anim?.cancel(); anim = null; pos = 0f; page = 0; requestLayout() } }
+    /** How far the phone is open: under 1 the two pages lean towards the crease like those of a book. */
+    var open = 1f
+        set(v) { if (field != v) { field = v; if (across == 2) set(pos) } }
+    val stops get() = if (across == 1) childCount else maxOf(1, (childCount + 1) / 2)
+
     init { clipChildren = false }
+
+    /** The first child on screen at a stop. The last stop never shows an empty half. */
+    fun firstAt(stop: Int) = if (across == 1) stop else minOf(stop * 2, childCount - 2).coerceAtLeast(0)
+    /** Where a child is once the pages rest, from the left of this view. */
+    fun restX(child: Int) = (child - firstAt(page)) * width / across
+    fun stopOf(child: Int) = (0 until stops).firstOrNull { child - firstAt(it) in 0 until across } ?: 0
+
+    private fun offset(v: Float): Float {
+        if (across == 1) return v
+        val end = stops - 1
+        if (v <= 0f) return v * 2
+        if (v >= end) return firstAt(end) + (v - end) * 2
+        val i = v.toInt()
+        return firstAt(i) + (firstAt(i + 1) - firstAt(i)) * (v - i)
+    }
 
     private fun set(v: Float) {
         pos = v
+        val o = offset(v)
+        val one = width / across.toFloat()
         for (i in 0 until childCount) getChildAt(i).let { c ->
-            c.translationX = (i - v) * width
-            val vis = if (abs(i - v) < 0.999f) VISIBLE else INVISIBLE
+            val x = i - o
+            c.translationX = x * one
+            val lean = if (across == 2) 1f - open else 0f
+            if (lean > 0f || c.rotationY != 0f) {
+                val left = x < 0.5f
+                c.pivotX = if (left) one else 0f; c.pivotY = height / 2f
+                c.cameraDistance = 24000f * resources.displayMetrics.density / 3f
+                c.rotationY = (if (left) 1 else -1) * 46f * lean
+                c.alpha = 1f - 0.75f * lean
+            }
+            val vis = if (x > -0.999f && x < across - 0.001f) VISIBLE else INVISIBLE
             if (c.visibility != vis) c.visibility = vis
         }
         onMove(v)
     }
 
+    override fun measureChildWithMargins(c: View, w: Int, uw: Int, h: Int, uh: Int) =
+        super.measureChildWithMargins(c, if (across == 1) w else MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w) / across, MeasureSpec.EXACTLY), uw, h, uh)
+
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); if (anim == null) set(pos) }
 
     fun drag(from: Int, dx: Float) {
         anim?.cancel(); anim = null
-        val x = from - dx / maxOf(1, width)
+        // The last pair can be only one page further on.
+        val step = if (across == 1) 1f else (abs(firstAt((from + if (dx < 0) 1 else -1).coerceIn(0, stops - 1)) - firstAt(from)) / 2f).let { if (it == 0f) 1f else it }
+        val x = from - dx / (maxOf(1, width) * step)
         // Past the ends it only gives a little.
-        val end = childCount - 1f
+        val end = stops - 1f
         set(if (x < 0) x * 0.25f else if (x > end) end + (x - end) * 0.25f else x)
     }
 
@@ -79,7 +118,7 @@ class HomePager(ctx: Context) : FrameLayout(ctx) {
 
     fun goTo(to: Int, animate: Boolean, vx: Float = 0f) {
         anim?.cancel(); anim = null
-        val end = to.coerceIn(0, maxOf(0, childCount - 1))
+        val end = to.coerceIn(0, maxOf(0, stops - 1))
         page = end
         if (!animate || width == 0) { set(end.toFloat()); return }
         val a = (pos - end).toDouble()

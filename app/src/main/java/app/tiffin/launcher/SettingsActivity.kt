@@ -51,6 +51,15 @@ class SettingsActivity : PageActivity() {
             }
             toggle("Themed icons", "One colour glyphs that match your wallpaper", store.themed) { store.themed = it; store.touchDrawer() }
         }
+        if (Fold.canFold(this)) card(col, "Unfolded") {
+            toggle("Two pages side by side", "The clock and a board on the left, your tiles on the right", store.foldTwo) { store.foldTwo = it; build() }
+            if (store.foldTwo) {
+                toggle("Clock stand", "Turned sideways and half open on a table, the clock fills the upper half", store.foldStand) { store.foldStand = it }
+                for ((k, name, sub) in listOf(Triple("media", "Now playing", "Needs notification access"), Triple("hours", "Weather for the next hours", null), Triple("recent", "Where you left off", "Needs usage access"), Triple("pairs", "Side by side", "Pairs of apps that open together")))
+                    toggle(name, sub, k in store.foldCards) { on -> store.foldCards = if (on) store.foldCards + k else store.foldCards - k }
+            }
+            toggle("Turn with the phone", "Only while it is unfolded and auto-rotate is on", store.foldTurn) { store.foldTurn = it }
+        }
         card(col, "Weather") {
             toggle("Unhealthy for sensitive groups", "Show air quality under the weather from 101. When this is off, it shows from 151", store.aqiSensitive) { store.aqiSensitive = it; build() }
             airPreview()

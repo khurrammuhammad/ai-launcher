@@ -14,10 +14,20 @@ class Weather(
     /** Wind gusts in km/h. */
     val gusts: Double = 0.0,
     /** Start of the hour the air quality reading is for, or 0. */
-    val aqiTime: Long = 0L
+    val aqiTime: Long = 0L,
+    /** The hours ahead: start, temperature, weather code, chance of rain and 1 for daylight, with commas between them and a semicolon after each hour. */
+    val hours: String = ""
 ) {
+    class Hour(val at: Long, val temp: Double, val rain: Int, val emoji: String)
+
+    fun ahead(now: Long): List<Hour> = hours.split(';').mapNotNull { h ->
+        val v = h.split(','); val at = v[0].toLongOrNull()
+        if (v.size < 5 || at == null || at < now - HOUR / 2) null
+        else Hour(at, v[1].toDoubleOrNull() ?: return@mapNotNull null, v[3].toIntOrNull() ?: 0, Weather(0.0, 0.0, v[2].toIntOrNull() ?: 0, v[4] == "1", "", 0L).emoji())
+    }
+
     fun toJson() = JSONObject().apply {
-        put("t", temp); put("f", feels); put("c", code); put("d", day); put("p", place); put("ts", ts); put("aqi", aqi); put("g", gusts); put("at", aqiTime)
+        put("t", temp); put("f", feels); put("c", code); put("d", day); put("p", place); put("ts", ts); put("aqi", aqi); put("g", gusts); put("at", aqiTime); put("h", hours)
     }.toString()
 
     fun condition(): String = when (code) {
@@ -72,7 +82,7 @@ class Weather(
     /** The air quality warning, or null while the air is fine or the reading is not from this hour. */
     fun airWarning(sensitive: Boolean, now: Long): Notice? = airLine(aqiAt(now), sensitive)
 
-    fun withAir(a: Air) = Weather(temp, feels, code, day, place, ts, a.aqi, gusts, a.time)
+    fun withAir(a: Air) = Weather(temp, feels, code, day, place, ts, a.aqi, gusts, a.time, hours)
 
     companion object {
         /** The US index levels that get a line: the first and last reading of each. The top one is open ended. */
@@ -99,7 +109,7 @@ class Weather(
 
         fun from(json: String?): Weather? = try {
             val o = JSONObject(json ?: return null)
-            Weather(o.getDouble("t"), o.getDouble("f"), o.getInt("c"), o.getBoolean("d"), o.getString("p"), o.getLong("ts"), o.optInt("aqi", -1), o.optDouble("g", 0.0), o.optLong("at", 0L))
+            Weather(o.getDouble("t"), o.getDouble("f"), o.getInt("c"), o.getBoolean("d"), o.getString("p"), o.getLong("ts"), o.optInt("aqi", -1), o.optDouble("g", 0.0), o.optLong("at", 0L), o.optString("h"))
         } catch (_: Exception) {
             null
         }
@@ -131,12 +141,18 @@ object Net {
     /** Current weather from Open-Meteo (no API key). */
     fun weather(lat: Double, lon: Double, place: String, air: Air): Weather {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_gusts_10m&timezone=auto"
-        val cur = JSONObject(get(url)).getJSONObject("current")
+            "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_gusts_10m" +
+            "&hourly=temperature_2m,weather_code,precipitation_probability,is_day&forecast_hours=12&timeformat=unixtime&timezone=auto"
+        val all = JSONObject(get(url))
+        val cur = all.getJSONObject("current")
+        val hours = all.optJSONObject("hourly")?.let { h ->
+            fun col(k: String) = h.getJSONArray(k)
+            (0 until col("time").length()).joinToString(";") { i -> "${col("time").getLong(i) * 1000},${col("temperature_2m").optDouble(i, 0.0)},${col("weather_code").optInt(i)},${col("precipitation_probability").optInt(i)},${col("is_day").optInt(i)}" }
+        } ?: ""
         return Weather(
             cur.getDouble("temperature_2m"), cur.getDouble("apparent_temperature"),
             cur.getInt("weather_code"), cur.getInt("is_day") == 1, place, System.currentTimeMillis(),
-            air.aqi, cur.optDouble("wind_gusts_10m", 0.0), air.time
+            air.aqi, cur.optDouble("wind_gusts_10m", 0.0), air.time, hours
         )
     }
 

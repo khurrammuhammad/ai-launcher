@@ -31,12 +31,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** The drawer settings that change how shelves and cells are drawn. */
-class DrawerStyle(ctx: Context, store: Store, val pal: Pal) {
+class DrawerStyle(ctx: Context, store: Store, val pal: Pal, /** The drawer has two halves: the shelves and all apps. */ split: Boolean = false, wide: Boolean = split) {
     val shelfCols = store.shelfCols
     val shelfRows = store.shelfRows
     /** Columns on a half-width shelf: as many as fit without making a tap target narrower than 48dp. */
     val halfCols = run {
-        val inner = (ctx.resources.displayMetrics.widthPixels - 2 * ctx.dpi(ShelfRow.SIDE) - ctx.dpi(ShelfRow.GAP)) / 2 - 2 * ctx.dp(ShelfView.HALF_PAD)
+        val inner = (ctx.resources.displayMetrics.widthPixels / (if (split) 2 else 1) - 2 * ctx.dpi(ShelfRow.SIDE) - ctx.dpi(ShelfRow.GAP)) / 2 - 2 * ctx.dp(ShelfView.HALF_PAD)
         (inner / ctx.dp(ShelfView.TAP)).toInt().coerceIn(1, shelfCols)
     }
     /** A small shelf only sits next to another one when it has no more apps than this, so all its icons show. */
@@ -44,7 +44,7 @@ class DrawerStyle(ctx: Context, store: Store, val pal: Pal) {
     val icons = store.iconSize
     val labels = store.drawerLabels
     val themed = store.themed
-    val cols = store.drawerCols
+    val cols = if (wide && !split) store.drawerCols * 2 else store.drawerCols
     fun same(o: DrawerStyle) = shelfCols == o.shelfCols && shelfRows == o.shelfRows && halfCols == o.halfCols && icons == o.icons && labels == o.labels && themed == o.themed && cols == o.cols
 }
 
