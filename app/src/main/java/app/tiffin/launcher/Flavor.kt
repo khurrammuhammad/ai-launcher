@@ -31,9 +31,9 @@ object Flavor {
     fun place(store: Store): Place? = store.city
     fun weatherSearch(store: Store) =
         if (locationWorks(store.ctx)) "weather" else store.city?.name?.let { "weather $it" } ?: "weather"
-    fun ratesSearch(store: Store) = lineCurrencies(store).firstOrNull()?.let { "usd to ${it.lowercase()}" } ?: "usd exchange rate"
-    /** Everything is shown against the dollar, so the dollar itself is left out of the line. */
-    fun lineCurrencies(store: Store) = store.currencies.filter { it != "USD" }
+    fun ratesSearch(store: Store) = store.baseCurrency.lowercase().let { b -> lineCurrencies(store).firstOrNull()?.let { "$b to ${it.lowercase()}" } ?: "$b exchange rate" }
+    /** Everything is shown against the base currency, so that one is left out of the line. */
+    fun lineCurrencies(store: Store) = store.currencies.filter { it != store.baseCurrency }
 
     fun resumed(act: HomeActivity) {
         if (!act.store.setupDone) act.startActivity(Intent(act, SetupActivity::class.java))

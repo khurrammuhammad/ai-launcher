@@ -165,16 +165,18 @@ class ShelfModel(private val store: Store) {
 }
 
 /** Usage read off the main thread; everything the shelves are sorted by. */
-class UsageSnapshot(val today: Map<String, Long>, val week: Map<String, Long>) {
+class UsageSnapshot(val today: Map<String, Long>, val week: Map<String, Long>, private val opens: Map<String, Double> = emptyMap()) {
     fun rank(pkg: String) = (week[pkg] ?: 0L)
+    fun opens(e: AppEntry) = opens[e.useKey] ?: 0.0
 
     companion object {
         val EMPTY = UsageSnapshot(emptyMap(), emptyMap())
 
         fun read(ctx: Context, store: Store): UsageSnapshot {
-            if (Rank.hasUsageAccess(ctx)) return UsageSnapshot(Rank.usage(ctx, Rank.windowStart(store)), Rank.week(ctx))
+            // Android counts the opens of the owner's apps. For work apps there is only what was opened from here.
+            if (Rank.hasUsageAccess(ctx)) return UsageSnapshot(Rank.usage(ctx, Rank.windowStart(store)), Rank.week(ctx), store.opens() + Rank.weekOpens(ctx).mapValues { it.value.toDouble() })
             val opens = AppRepo.apps.map { it.pkg }.distinct().associateWith { store.launchCount(it).toLong() }
-            return UsageSnapshot(opens, opens)
+            return UsageSnapshot(opens, opens, store.opens())
         }
     }
 }
@@ -199,8 +201,10 @@ object ShelfBuilder {
     fun build(store: Store, model: ShelfModel, usage: UsageSnapshot, work: Boolean, apps: List<AppEntry>): List<ShelfUi> {
         // Android only tells an app how long the apps of its own profile were used.
         val workApps = apps.isNotEmpty() && apps.all { it.work }
-        val byUse = compareByDescending<AppEntry> { if (it.work) store.launchCount(it.useKey).toLong() else usage.rank(it.pkg) }.thenByDescending { if (it.work) 0L else usage.today[it.pkg] ?: 0L }
-            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
+        val name = compareBy<AppEntry, String>(String.CASE_INSENSITIVE_ORDER) { it.label }
+        val often = compareByDescending<AppEntry> { usage.opens(it) }
+        val long = compareByDescending<AppEntry> { if (it.work) 0L else usage.rank(it.pkg) }
+        val byUse = when (store.shelfSort) { 0 -> often.then(long).then(name); 1 -> long.then(often).then(name); else -> name }
         val on = apps.groupBy { model.shelfOf(it) }
         fun ui(s: Shelf): ShelfUi {
             val list = if (s.id == ShelfModel.MOST) if (workApps) emptyList() else mostUsed(apps, usage, store.shelfCols * 2) else (on[s.id] ?: emptyList()).sortedWith(byUse)

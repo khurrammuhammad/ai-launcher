@@ -116,6 +116,7 @@ object AppRepo {
     fun launcherApps(ctx: Context) = ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
 
     fun launch(ctx: Context, e: AppEntry, v: View?, at: Rect? = null) {
+        Badges.opened(ctx.applicationContext, e.pkg, e.serial)
         try {
             launcherApps(ctx).startMainActivity(e.component, e.user, v?.let { onScreen(it, at) }, v?.let { scaleUp(it, at) })
         } catch (_: Exception) {

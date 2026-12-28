@@ -61,6 +61,51 @@ object Rank {
         return out
     }
 
+    private var opensAt = 0L
+    private var opensCache: Map<String, Int> = emptyMap()
+
+    /** How many times each app was brought to the front in the past week, from anywhere on the phone. Call it off the main thread. */
+    @Synchronized fun weekOpens(ctx: Context): Map<String, Int> {
+        val now = System.currentTimeMillis()
+        if (now - opensAt < 10 * 60_000L) return opensCache
+        val out = HashMap<String, Int>()
+        try {
+            val ev = (ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager).queryEvents(now - 7 * 24 * HOUR, now)
+            val e = UsageEvents.Event()
+            var front: String? = null
+            var since = 0L
+            // Something that only flashed by, such as an assistant behind a button, wasn't opened by the user.
+            // Coming back within a minute, say after a permission question or a glance at a message, is still the same visit.
+            val gone = HashMap<String, Long>()
+            fun left(at: Long) { front?.let { if (at - since > 3_000 && since - (gone[it] ?: 0L) > 60_000) out[it] = (out[it] ?: 0) + 1; gone[it] = at } }
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e)
+                if (e.eventType == UsageEvents.Event.SCREEN_NON_INTERACTIVE) { left(e.timeStamp); front = null }
+                if (e.eventType != UsageEvents.Event.ACTIVITY_RESUMED) continue
+                val p = e.packageName ?: continue
+                if (p != front) { left(e.timeStamp); front = p; since = e.timeStamp }
+            }
+            left(now)
+        } catch (_: Exception) {}
+        opensAt = now; opensCache = out
+        return out
+    }
+
+    /** When each of these apps was last on screen, if that was after [since]. */
+    fun lastOpened(ctx: Context, pkgs: Set<String>, since: Long): Map<String, Long> {
+        val out = HashMap<String, Long>()
+        if (pkgs.isEmpty() || !hasUsageAccess(ctx)) return out
+        try {
+            val ev = (ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager).queryEvents(since, System.currentTimeMillis())
+            val e = UsageEvents.Event()
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e)
+                if ((e.eventType == UsageEvents.Event.ACTIVITY_RESUMED || e.eventType == UsageEvents.Event.ACTIVITY_PAUSED) && e.packageName in pkgs) out[e.packageName] = e.timeStamp
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
     /** Drops the cached usage so the next read asks Android again. */
     @Synchronized fun invalidate() { cacheSince = -1L }
 
@@ -169,6 +214,7 @@ object Rank {
         if (key == store.resetDay) return false
         val changed = assign(store, compareByDescending<Item> { it.base }.thenByDescending { it.tier }.thenBy { it.id })
         store.clearLaunchCounts()
+        store.fadeOpens()
         store.resetTs = now; store.rankTs = now; store.resetDay = key
         invalidate()
         if (changed) store.save()

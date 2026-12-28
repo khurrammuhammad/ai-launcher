@@ -56,6 +56,7 @@ class SettingsActivity : PageActivity() {
             airPreview()
         }
         card(col, "More") {
+            link("Base currency", store.baseCurrency + ", " + Money.name(store.baseCurrency)) { pickBase() }
             link("Currencies", store.currencies.joinToString(", ").ifEmpty { "None" }) { open(CURRENCIES) }
             link("App drawer", "Shelves, layout, work hours and hidden apps") { open(DRAWER) }
         }
@@ -70,6 +71,7 @@ class SettingsActivity : PageActivity() {
             choice("Drawer style", listOf("Shelves", "Alphabetical"), if (shelves) 0 else 1) { changed { store.drawerByLetter = it == 1 }; build() }
         }
         if (shelves) card(col, "Shelves") {
+            choice("Apps on a shelf come in order of", listOf("Most opened", "Most time", "A to Z"), store.shelfSort) { changed { store.shelfSort = it } }
             choice("Rows when folded", listOf("One", "Two"), store.shelfRows - 1) { changed { store.shelfRows = it + 1 } }
             val off = ShelfModel(store).shelves.count { it.hidden }
             link("Hidden shelves", if (off == 0) "None" else "$off hidden") { open(SHELVES) }
@@ -117,6 +119,15 @@ class SettingsActivity : PageActivity() {
         }
     }
 
+    private fun pickBase() {
+        val every = Money.codes(store).ifEmpty { (store.currencies + store.baseCurrency + "USD" + localCurrency(this)).distinct() }
+        // The ones already in use come first.
+        val first = (listOf(store.baseCurrency, localCurrency(this)) + store.currencies).distinct().filter { it in every }
+        showPicker(this, pal, "Base currency", (first + every.filter { it !in first }).map { PickRow(it, Money.name(it), it) }, false, setOf(store.baseCurrency)) { k ->
+            k.firstOrNull()?.let { store.baseCurrency = it; body.removeAllViews(); build() }
+        }
+    }
+
     // ---- currencies
 
     private val chosen = ArrayList<String>()
@@ -135,6 +146,9 @@ class SettingsActivity : PageActivity() {
         box.addView(find, FrameLayout.LayoutParams(-1, -1))
         box.addView(ImageView(this).apply { setImageResource(R.drawable.ic_search); setColorFilter(look.sub, PorterDuff.Mode.SRC_IN) },
             FrameLayout.LayoutParams(dpi(20), dpi(20), Gravity.CENTER_VERTICAL).apply { marginStart = dpi(16) })
+        val base = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        card(base, null) { link("Base currency", store.baseCurrency + ", " + Money.name(store.baseCurrency)) { pickBase() } }
+        col.addView(base, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dpi(14), 0, dpi(14), 0) })
         col.addView(box, LinearLayout.LayoutParams(-1, dpi(48)).apply { setMargins(dpi(14), dpi(4), dpi(14), dpi(10)) })
         val rv = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(this@SettingsActivity)

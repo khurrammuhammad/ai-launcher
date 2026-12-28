@@ -235,7 +235,7 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         Rank.trimPins(store)
         Rank.fillCounts(this, store)
         shownThemed = store.themed
-        shownCurrencies = store.currencies
+        shownCurrencies = store.currencies + store.baseCurrency
         shownSensitive = store.aqiSensitive
         populate(false)
         applyLook()
@@ -371,6 +371,7 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         updateTime()
         ui.removeCallbacks(tick)
         ui.postDelayed(tick, untilTick())
+        worker.execute { Badges.catchUp(applicationContext) }
         refreshRates(false)
         refreshWeather(false)
         drawer.syncSettings()
@@ -389,8 +390,8 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             refreshIcons(null)
             drawer.iconChanged()
         }
-        if (store.currencies != shownCurrencies) {
-            shownCurrencies = store.currencies
+        if (store.currencies + store.baseCurrency != shownCurrencies) {
+            shownCurrencies = store.currencies + store.baseCurrency
             renderRates()
         }
         if (store.aqiSensitive != shownSensitive) {
@@ -1651,6 +1652,10 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         })
         if (e != null) {
             entries.add(MenuEntry("Hide") { hideApp(e, item) })
+            // Android only lets the owner's own profile be opened this way.
+            if (!e.work) entries.add(MenuEntry("Notification settings") {
+                launchFirst(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, e.pkg))
+            })
             entries.add(MenuEntry("App info") { AppRepo.appInfo(this, e) })
         }
         hold(item, null, v)
@@ -1883,19 +1888,18 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     // ------------------------------------------------------------------ exchange rates
 
-    private val symbols = mapOf("USD" to "$", "EUR" to "€", "GBP" to "£", "JPY" to "¥", "NGN" to "₦", "INR" to "₹", "KRW" to "₩", "CNY" to "¥", "GHS" to "₵", "KES" to "KSh ")
-
     private fun renderRates() {
         val rates = try { store.ratesJson?.let { JSONObject(it) } } catch (_: Exception) { null }
         val codes = Flavor.lineCurrencies(store)
         if (codes.isEmpty()) { ratesLine.text = "Hold to choose currencies"; return }
-        val sb = StringBuilder("$1 → ")
+        val base = store.baseCurrency
+        val sb = StringBuilder(Money.symbols[base] ?: "$base ").append("1 → ")
         var first = true
         for (code in codes) {
-            val v = rates?.optDouble(code, Double.NaN) ?: Double.NaN
+            val v = rates?.let { Money.rate(it, base, code) } ?: Double.NaN
             if (!first) sb.append("  ")
             first = false
-            sb.append(symbols[code] ?: "$code ").append(if (v.isNaN()) "—" else fmtRate(v))
+            sb.append(Money.symbols[code] ?: "$code ").append(if (v.isNaN()) "—" else fmtRate(v))
         }
         if (first) sb.append("…")
         ratesLine.text = sb.toString()

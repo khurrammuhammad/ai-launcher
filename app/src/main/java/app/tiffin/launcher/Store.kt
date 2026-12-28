@@ -90,6 +90,16 @@ class Store private constructor(val ctx: Context) {
         get() = (sp.getString("currencies", Flavor.CURRENCIES) ?: "").split(",").filter { it.isNotBlank() }
         set(v) = sp.edit().putString("currencies", v.joinToString(",")).apply()
 
+    /** The currency the others are shown against. The old one joins the list, so its rate stays in sight. */
+    var baseCurrency: String
+        get() = sp.getString("baseCurrency", "USD") ?: "USD"
+        set(v) {
+            val old = baseCurrency
+            if (v == old) return
+            if (old !in currencies) currencies = listOf(old) + currencies
+            sp.edit().putString("baseCurrency", v).apply()
+        }
+
     /** Small one-time upgrades applied to an existing layout. What each number means is up to the flavor. */
     var migrated: Int
         get() = sp.getInt("migrated", 0)
@@ -144,7 +154,22 @@ class Store private constructor(val ctx: Context) {
         val o = counts()
         o.put(pkg, o.optInt(pkg, 0) + 1)
         sp.edit().putString("counts", o.toString()).apply()
+        saveOpens(opens().toMutableMap().also { it[pkg] = (it[pkg] ?: 0.0) + 1.0 })
     }
+
+    /** How often each app was opened from here lately. Unlike [launchCount] it isn't cleared each morning, only faded a little. */
+    @Volatile private var opened: Map<String, Double>? = null
+    fun opens(): Map<String, Double> = opened ?: try {
+        JSONObject(sp.getString("opens", "{}") ?: "{}").let { o -> o.keys().asSequence().associateWith { o.optDouble(it, 0.0) } }
+    } catch (_: Exception) { emptyMap() }.also { opened = it }
+
+    private fun saveOpens(m: Map<String, Double>) { opened = m; sp.edit().putString("opens", JSONObject(m).toString()).apply() }
+    @Synchronized fun fadeOpens() = saveOpens(opens().mapValues { Math.round(it.value * 900) / 1000.0 }.filterValues { it > 0.05 })
+
+    /** What the apps on a shelf are sorted by: 0 how often they were opened, 1 how long they were used, 2 the alphabet. */
+    var shelfSort: Int
+        get() = sp.getInt("shelfSort", 0).coerceIn(0, 2)
+        set(v) = sp.edit().putInt("shelfSort", v).apply()
 
     fun launchCount(pkg: String): Int = counts().optInt(pkg, 0)
 

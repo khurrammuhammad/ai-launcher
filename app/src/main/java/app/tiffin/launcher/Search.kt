@@ -103,7 +103,8 @@ object Maths {
 /** Currency names, symbols and conversion with the launcher's own exchange rates (per US dollar). */
 object Money {
     val symbols = mapOf("USD" to "$", "EUR" to "€", "GBP" to "£", "JPY" to "¥", "NGN" to "₦", "INR" to "₹", "KRW" to "₩", "CNY" to "¥",
-        "GHS" to "₵", "KES" to "KSh ", "TRY" to "₺", "ILS" to "₪", "VND" to "₫", "PHP" to "₱", "UAH" to "₴", "RUB" to "₽")
+        "GHS" to "₵", "KES" to "KSh ", "TRY" to "₺", "ILS" to "₪", "VND" to "₫", "PHP" to "₱", "UAH" to "₴", "RUB" to "₽",
+        "AUD" to "A$", "NZD" to "NZ$", "CAD" to "C$", "HKD" to "HK$", "SGD" to "S$")
 
     private val words = mapOf("naira" to "NGN", "nairas" to "NGN", "dollar" to "USD", "dollars" to "USD", "bucks" to "USD", "euro" to "EUR", "euros" to "EUR",
         "pound" to "GBP", "pounds" to "GBP", "quid" to "GBP", "yen" to "JPY", "yuan" to "CNY", "rmb" to "CNY", "rupee" to "INR", "rupees" to "INR",
@@ -134,6 +135,12 @@ object Money {
 
     fun show(code: String, v: Double) = (symbols[code] ?: "$code ") + amount(v)
 
+    /** How much of [code] one unit of [base] buys. */
+    fun rate(rates: JSONObject, base: String, code: String): Double {
+        fun usd(c: String) = if (c == "USD") rates.optDouble("USD", 1.0) else rates.optDouble(c, Double.NaN)
+        return usd(code) / usd(base)
+    }
+
     private fun code(w: String, rates: JSONObject): String? {
         words[w]?.let { return it }
         val up = w.uppercase()
@@ -156,7 +163,7 @@ object Money {
         val base = rate(from)
         if (base.isNaN() || base == 0.0) return emptyList()
         val to = if (target.isNotEmpty()) code(target, rates) else null
-        val list = if (to != null) listOf(to) else (store.currencies.filter { it != from } + (if (from != "USD" && "USD" !in store.currencies) listOf("USD") else emptyList()))
+        val list = if (to != null) listOf(to) else (listOf(store.baseCurrency) + store.currencies).distinct().filter { it != from }.ifEmpty { listOf(if (from == "USD") "EUR" else "USD") }
         return list.mapNotNull { c ->
             val r = rate(c); if (r.isNaN()) return@mapNotNull null
             val v = n / base * r
