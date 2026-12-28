@@ -137,7 +137,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         /** What the two copies share, so that nothing moves when one takes over from the other. */
         private var deskBottom = 0
         private var deskPage = 0
-        /** Long enough for Honor's own swipe home to end. Its dock stays hidden when an app opens before that. */
+        /** Lets the screen settle after it was unfolded or turned. */
         private const val SETTLE = 450L
     }
 
@@ -411,7 +411,8 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             pager.goTo(deskPage, false)
             root.requestApplyInsets()
             ui.removeCallbacks(handLater)
-            ui.postDelayed(handLater, SETTLE)
+            // At once, while the app is still on its way out, which hides the switch. A little later and Honor's own screen flashes up.
+            ui.post(handLater)
         }
         wasStopped = false
         resumed = true
