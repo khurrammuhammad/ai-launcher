@@ -249,7 +249,7 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
         text(act, s, 14f, look.text, true).apply {
             gravity = Gravity.CENTER
             setPadding(act.dpi(18), 0, act.dpi(18), 0)
-            setOnClickListener { pickTab(i == 1) }
+            setOnClickListener { if ((i == 1) != workTab) { beginSlide(); if (leaving != null) settleSlide(true, 0f) else pickTab(i == 1) } }
         }
     }
     private val pauseWork = text(act, "", 13f, ACCENT, true).apply {
@@ -262,24 +262,82 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
     private fun showTabs(on: Boolean) {
         tabs.visibility = if (on) VISIBLE else GONE
         if (!on) return
-        tabNames.forEachIndexed { i, t ->
-            val sel = (i == 1) == workTab
-            t.background = if (sel) rect(ACCENT, act.dp(18f)) else null
-            t.setTextColor(if (sel) ON_ACCENT else look.sub)
-            t.isSelected = sel
-        }
+        if (leaving == null) markTabs(if (workTab) 1f else 0f)
         pauseWork.visibility = if (workTab) VISIBLE else GONE
         pauseWork.text = if (Profiles.paused(act)) "Turn on" else "Pause"
         pauseWork.contentDescription = if (Profiles.paused(act)) "Turn work apps on" else "Pause work apps"
     }
 
+    /** 0 is personal, 1 is work, and the highlight fades from one to the other in between. */
+    private fun markTabs(at: Float) = tabNames.forEachIndexed { i, t ->
+        val on = if (i == 1) at else 1f - at
+        t.background = if (on > 0.01f) rect(withAlpha(ACCENT, (255 * on).toInt()), act.dp(18f)) else null
+        t.setTextColor(androidx.core.graphics.ColorUtils.blendARGB(look.sub or (0xFF shl 24), ON_ACCENT, on))
+        t.isSelected = on > 0.5f
+    }
+
+    /** A picture of the page that is on its way out, while the other one comes in beside it. */
+    private var leaving: ImageView? = null
+    private var slide = 0f
+    private var sliding: TimeAnimator? = null
+
+    /** Starts going to the other tab: its page is made ready just off the screen. */
+    private fun beginSlide() {
+        endSlide()
+        val shot = pictureOf(pages) ?: return
+        leaving = ImageView(act).apply { setImageBitmap(shot); scaleType = ImageView.ScaleType.FIT_XY }.also {
+            addView(it, LayoutParams(pages.width, pages.height).apply { topMargin = pages.top })
+        }
+        pickTab(!workTab)
+        setSlide(0f)
+    }
+
+    private fun setSlide(v: Float) {
+        slide = v
+        val old = leaving ?: return
+        val dir = if (workTab) 1 else -1
+        old.translationX = -dir * v * width
+        pages.translationX = dir * (1f - v) * width
+        markTabs(if (workTab) v else 1f - v)
+    }
+
+    private fun endSlide() {
+        sliding?.cancel(); sliding = null
+        leaving?.let { removeView(it) }
+        leaving = null
+        pages.translationX = 0f
+        markTabs(if (workTab) 1f else 0f)
+    }
+
+    /** Finishes the slide, or takes it back. [speed] is in widths a second, towards the new page. */
+    private fun settleSlide(on: Boolean, speed: Float) {
+        if (leaving == null) return
+        val end = if (on) 1.0 else 0.0
+        val w = 18.0
+        val a = slide - end
+        val b = speed.toDouble().coerceIn(-9.0, 9.0) + w * a
+        val an = TimeAnimator()
+        an.setTimeListener { _, total, _ ->
+            if (sliding !== an) return@setTimeListener
+            val t = total / 1000.0
+            val x = (a + b * t) * exp(-w * t)
+            if (t > 0.8 || (abs(x) < 0.002 && t > 0.05)) { if (!on) pickTab(!workTab); endSlide() } else setSlide((end + x).toFloat().coerceIn(0f, 1f))
+        }
+        sliding?.cancel()
+        sliding = an
+        an.start()
+    }
+
+    /** Where the work tab was left, for when a swipe is taken back. */
+    private var workSpot = JSONObject()
+
     private fun pickTab(work: Boolean) {
         if (work == workTab) return
-        if (!workTab) saveSpot()
+        if (!workTab) saveSpot() else { shelfPlace.read(); letterPlace.read(); workSpot = JSONObject().also { shelfPlace.save(it, "shelf"); letterPlace.save(it, "app") } }
         workTab = work
         holdStill()
         rebuild()
-        if (work) { shelfPlace.goTo(); letterPlace.goTo() } else loadPlaces()
+        if (work) { shelfPlace.load(workSpot, "shelf"); letterPlace.load(workSpot, "app"); shelfPlace.refilled(); letterPlace.refilled() } else loadPlaces()
     }
 
     /** Work was paused, woken, added or removed. */
@@ -701,6 +759,8 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
         field.reset()
         show(basePage, false)
         focus = null
+        endSlide()
+        workSpot = JSONObject()
         if (workTab) pickTab(false)
         host.onDrawerClosed()
         if (stale) rebuild()
@@ -738,6 +798,8 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
     private var downY = 0f
     private var fromTop = false
     private var pulling = false
+    private var canSlide = false
+    private var slideFrom = 0f
     private var pullStart = 0f
     private var tracker: VelocityTracker? = null
     private val slop = ViewConfiguration.get(act).scaledTouchSlop
@@ -756,11 +818,20 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
                 downX = ev.x; downY = ev.y
                 pulling = false
                 fromTop = atTop(ev.y)
+                // Not from the letters at the side: a finger there runs through the alphabet.
+                canSlide = tabs.visibility == VISIBLE && page != RESULTS && opening && anim == null && sliding == null && leaving == null &&
+                    !(page == ALL && ev.x > width - act.dp(44f))
                 if (anim != null && !opening) return false
             }
             MotionEvent.ACTION_MOVE -> {
                 tracker?.addMovement(ev)
                 val dy = ev.y - downY
+                val dx = ev.x - downX
+                // Left goes to work, right goes back to personal.
+                if (canSlide && abs(dx) > slop * 1.5f && abs(dx) > abs(dy) * 1.3f && (dx < 0) == !workTab) {
+                    beginSlide()
+                    if (leaving != null) { slideFrom = ev.x; field.hideKeyboard(); return true }
+                }
                 if (fromTop && dy > slop && dy > abs(ev.x - downX) * 1.2f) { beginPull(ev.y); return true }
             }
         }
@@ -777,6 +848,18 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         tracker?.addMovement(ev)
+        if (leaving != null && sliding == null) {
+            val dir = if (workTab) -1 else 1
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> setSlide((dir * (ev.x - slideFrom) / max(1, width)).coerceIn(0f, 1f))
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    tracker?.computeCurrentVelocity(1000)
+                    val v = dir * (tracker?.xVelocity ?: 0f)
+                    settleSlide(ev.actionMasked == MotionEvent.ACTION_UP && (if (abs(v) > act.dp(300f)) v > 0 else slide > 0.4f), v / max(1, width))
+                }
+            }
+            return true
+        }
         when (ev.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
                 if (!pulling && fromTop && ev.y - downY > slop) beginPull(ev.y)

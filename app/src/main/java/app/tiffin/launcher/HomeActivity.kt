@@ -953,7 +953,8 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     }
 
     private fun widgetView(item: Item): View? {
-        val info = awm.getAppWidgetInfo(item.widgetId) ?: return null
+        val info = awm.getAppWidgetInfo(item.widgetId) ?: return missingWidget(item)
+        if (item.pkg == null) { item.pkg = info.provider.packageName; item.cls = info.provider.className; item.user = getSystemService(android.os.UserManager::class.java).getSerialNumberForUser(info.profile) }
         val hv = widgetViews.getOrPut(item.widgetId) {
             (host.createView(this, item.widgetId, info) as WidgetHostView).also { v ->
                 v.outlineProvider = object : ViewOutlineProvider() {
@@ -974,6 +975,28 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         hv.onLong = { widgetMenu(item, hv) }
         return hv
     }
+
+    private val missing = HashMap<Long, View>()
+
+    /** Android ties widgets to one install, so after a restore each one is put back with a tap, in the place it had. */
+    private fun missingWidget(item: Item): View? {
+        val pkg = item.pkg ?: return null
+        return missing.getOrPut(item.id) {
+            val user = AppRepo.userByKey(this, item.user)
+            val name = try { packageManager.getApplicationLabel(AppRepo.launcherApps(this).getApplicationInfo(pkg, 0, user)).toString() } catch (_: Exception) { null }
+            text(this, if (name == null) "Install the app for this widget, then tap" else "Tap to put back the $name widget", 14f, look.text).apply {
+                gravity = Gravity.CENTER; setPadding(dpi(12), dpi(8), dpi(12), dpi(8)); background = GlassDrawable(look, dp(22f))
+                setOnClickListener {
+                    val p = try { awm.getInstalledProvidersForPackage(pkg, user).firstOrNull { it.provider.className == item.cls } } catch (_: Exception) { null }
+                    if (p == null) toast("That widget isn't on this phone") else { pendingItem = item; addWidget(p) }
+                }
+                setOnLongClickListener { widgetMenu(item, it); true }
+            }
+        }
+    }
+
+    /** The place waiting for the widget that is being put back. */
+    private var pendingItem: Item? = null
 
     /** `tier` null hands the size back to the launcher. */
     private fun pinSize(item: Item, tier: Int?) {
@@ -2014,6 +2037,7 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             val (cw, ch) = widgetCells(this, p)
             pendingSx = cw.coerceIn(1, 6); pendingSy = ch.coerceIn(1, 4)
             if (drawer.isOpen) drawer.close(true)
+            pendingItem = null
             addWidget(p)
         }
     }
@@ -2040,6 +2064,12 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     }
 
     private fun placeWidget(id: Int) {
+        val back = pendingItem
+        pendingItem = null
+        if (back != null) {
+            missing.remove(back.id)
+            if (back in store.items) { back.widgetId = id; commitRebuild(); return }
+        }
         val it = Item(store.nextId(), "widget", "home", -1, -1).apply { spanX = pendingSx; spanY = pendingSy; widgetId = id; page = pageFor(spanX, spanY) }
         store.items.add(it)
         commitRebuild()

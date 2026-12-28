@@ -43,7 +43,7 @@ fun showWidgetPicker(act: Activity, pal: Pal, awm: AppWidgetManager, only: Strin
     val groups = every.filter { (only == null || it.provider.packageName == only) && (user == null || it.profile == user) }
         .groupBy { it.provider.packageName to it.profile }.map { (who, list) ->
         val (pkg, u) = who
-        val label = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
+        val label = try { pm.getApplicationLabel(act.getSystemService(android.content.pm.LauncherApps::class.java).getApplicationInfo(pkg, 0, u)).toString() } catch (_: Exception) { pkg }
         Group("$pkg@$u", pkg, if (u == me) label else "$label (work)", list.sortedBy { it.loadLabel(pm).lowercase() })
     }.sortedBy { it.label.lowercase() }
 
@@ -76,6 +76,12 @@ fun showWidgetPicker(act: Activity, pal: Pal, awm: AppWidgetManager, only: Strin
     box.addView(holder, LinearLayout.LayoutParams(-1, act.dpi(48)).apply { bottomMargin = act.dpi(8) })
     val lv = ListView(act).apply { divider = null; isVerticalScrollBarEnabled = false; selector = android.graphics.drawable.ColorDrawable(0) }
     val h = (act.resources.displayMetrics.heightPixels * 0.62f).toInt()
+    // Android only lists work widgets that the app in charge of the work profile has allowed.
+    if (only == null && Profiles.work(act) != null && every.none { it.profile != me }) box.addView(text(act,
+        if (try { pm.getPackageInfo("net.typeblog.shelter", 0); true } catch (_: Exception) { false })
+            "To add work widgets, open Shelter, tap the work app and turn on Allow Widgets in Main Profile. They show up here after that."
+        else "Work widgets show up here once the app or company that manages your work profile allows them.",
+        13f, pal.onSurfaceVariant).apply { setPadding(act.dpi(4), act.dpi(2), act.dpi(4), act.dpi(10)) })
     box.addView(lv, LinearLayout.LayoutParams(-1, h))
 
     val previews = HashMap<String, Drawable?>()
