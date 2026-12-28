@@ -23,6 +23,7 @@ class App : Application() {
                 if (Rank.morningReset(store)) Handler(Looper.getMainLooper()).post { onReset?.invoke() }
             }
         }
+        Sync.start(this)
         registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_NOT_EXPORTED)
     }
 }

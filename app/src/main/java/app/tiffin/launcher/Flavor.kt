@@ -69,6 +69,7 @@ object Flavor {
         }
         act.card(col, "Tiffin") {
             link("Permissions", "${Ask.entries.count { it.on(act) }} of ${Ask.entries.size} on") { go(PermissionsActivity::class.java) }
+            link("Sync with Google Drive", "Carry your layout over to other phones") { go(SyncActivity::class.java) }
             link("Backup", "Save or restore your layout and settings") { go(BackupActivity::class.java) }
             link("About", "Version ${versionOf(act)}") { go(AboutActivity::class.java) }
         }

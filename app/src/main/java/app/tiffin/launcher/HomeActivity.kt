@@ -344,6 +344,7 @@ class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         // coming back from Drawer settings lands in the drawer again; from an app, on the home screen
         if (drawer.isOpen && !keepDrawer) drawer.close(false)
         dismissMenu()
+        Sync.flush()
         wasStopped = true
     }
 

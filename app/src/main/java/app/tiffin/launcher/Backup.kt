@@ -4,15 +4,25 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Everything Tiffin remembers, as one file the user keeps. Widgets are left out: Android ties them to one install. */
+/** Everything Tiffin remembers, as one file the user keeps. */
 object Backup {
-    private val skip = setOf("weather", "rates", "ratesTs", "drawerSpot", "counts", "feed", "feedTs", "recentPrompts", ApiKey.PREF)
+    private val skip = setOf("weather", "rates", "ratesTs", "drawerSpot", "counts", "feed", "feedTs", "recentPrompts", ApiKey.PREF,
+        "opens", "seen", "resetTs", "resetDay", "rankTs", "bigCount", "medCount")
+    /** False for what only means something on this phone, or changes all the time. */
+    fun keeps(key: String) = key !in skip && !key.startsWith("asked") && !key.startsWith("refused") && key != "contactsAsked" && key != "usageAsked"
 
-    fun write(ctx: Context): String {
+    /** Work apps are known by a number that differs between phones, so the file says which number was whose. */
+    private fun serials(ctx: Context) = JSONArray().put(AppRepo.serialOfMe(ctx)).put(work(ctx))
+    private fun work(ctx: Context) = Profiles.work(ctx)?.let { ctx.getSystemService(android.os.UserManager::class.java).getSerialNumberForUser(it) } ?: -1L
+
+    fun write(ctx: Context): String = JSONObject().put("tiffin", 1).put("settings", settings(ctx)).toString(2)
+
+    fun settings(ctx: Context): JSONObject {
         val out = JSONObject()
-        for ((k, v) in Store.get(ctx).sp.all) {
-            if (k in skip || v == null) continue
-            if (k == "items") { out.put(k, JSONArray().put("t").put(noWidgets(v.toString()))); continue }
+        out.put("#serials", JSONArray().put("t").put(serials(ctx).toString()))
+        out.put("#install", JSONArray().put("t").put(Sync.id(ctx)))
+        for ((k, v) in Store.get(ctx).sp.all.toSortedMap()) {
+            if (!keeps(k) || v == null) continue
             val (t, x) = when (v) {
                 is Boolean -> "b" to v
                 is Int -> "i" to v
@@ -23,31 +33,43 @@ object Backup {
             }
             out.put(k, JSONArray().put(t).put(x))
         }
-        return JSONObject().put("tiffin", 1).put("settings", out).toString(2)
+        return out
     }
 
-    private fun noWidgets(s: String): String = JSONArray(s).let { a ->
-        JSONArray((0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("type") != "widget" }).toString()
+    /** Turns the other phone's profile numbers into this one's. Without a work profile here, work apps keep a number nobody has. */
+    private fun renumber(ctx: Context, s: JSONObject): (Long) -> Long {
+        val was = try { JSONArray(s.getJSONArray("#serials").getString(1)) } catch (_: Exception) { return { it } }
+        val me = AppRepo.serialOfMe(ctx); val work = work(ctx)
+        val me0 = was.getLong(0); val work0 = was.getLong(1)
+        return { n -> if (n == me0) me else if (n == work0 && n >= 0) (if (work >= 0) work else 9_000L) else n }
     }
+    private val tail = Regex("@(\\d+)(?=$|[\"\\n])")
 
     /** Returns false, and changes nothing, when the text is not a Tiffin backup. */
     fun read(ctx: Context, text: String): Boolean {
+        val s = try { JSONObject(text).also { if (it.optInt("tiffin") != 1) return false }.getJSONObject("settings") } catch (_: Exception) { return false }
+        return apply(ctx, s)
+    }
+
+    fun apply(ctx: Context, s: JSONObject): Boolean {
         val store = Store.get(ctx)
         val e = store.sp.edit()
         try {
-            val o = JSONObject(text)
-            if (o.optInt("tiffin") != 1) return false
-            val s = o.getJSONObject("settings")
+            if (!s.has("items")) return false
+            val num = renumber(ctx, s)
+            fun fix(t: String) = tail.replace(t) { "@" + num(it.groupValues[1].toLong()) }
+            val same = s.optJSONArray("#install")?.optString(1) == Sync.id(ctx)
+            for (k in store.sp.all.keys) if (keeps(k) && !s.has(k)) e.remove(k)
             for (k in s.keys()) {
-                if (k in skip) continue
+                if (!keeps(k) || k.startsWith("#")) continue
                 val a = s.getJSONArray(k)
                 when (a.getString(0)) {
                     "b" -> e.putBoolean(k, a.getBoolean(1))
                     "i" -> e.putInt(k, a.getInt(1))
                     "l" -> e.putLong(k, a.getLong(1))
                     "f" -> e.putFloat(k, a.getDouble(1).toFloat())
-                    "s" -> e.putStringSet(k, a.getJSONArray(1).let { j -> List(j.length()) { j.getString(it) }.toHashSet() })
-                    "t" -> e.putString(k, a.getString(1))
+                    "s" -> e.putStringSet(k, a.getJSONArray(1).let { j -> List(j.length()) { fix(j.getString(it)) }.toHashSet() })
+                    "t" -> e.putString(k, if (k == "items") things(a.getString(1), same, num) else fix(a.getString(1)))
                     else -> return false
                 }
             }
@@ -55,6 +77,19 @@ object Backup {
         e.commit()
         store.reload()
         return true
+    }
+
+    /** Widgets keep their place, but another phone's widget numbers mean nothing here. */
+    private fun things(s: String, same: Boolean, num: (Long) -> Long): String {
+        val a = JSONArray(s)
+        val out = JSONArray()
+        for (i in 0 until a.length()) {
+            val o = Item.from(a.getJSONObject(i))
+            o.user = num(o.user)
+            if (o.type == "widget" && !same) { if (o.pkg == null) continue; o.widgetId = -1 }
+            out.put(o.toJson())
+        }
+        return out.toString()
     }
 }
 
@@ -71,7 +106,8 @@ class BackupActivity : PageActivity() {
                 startActivityForResult(android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(android.content.Intent.CATEGORY_OPENABLE), OPEN)
             }
         }
-        note(col, "Widgets have to be added again after a restore. Android ties them to one install.")
+        card(col, null) { link("Sync with Google Drive", "Saves by itself, and carries over to a new phone") { startActivity(android.content.Intent(this@BackupActivity, SyncActivity::class.java)) } }
+        note(col, "On another phone each widget comes back in its place and needs one tap, because Android asks again on every phone.")
     }
 
     @Deprecated("Deprecated in Java")
