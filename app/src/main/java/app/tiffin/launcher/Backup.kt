@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /** Everything Tiffin remembers, as one file the user keeps. */
 object Backup {
-    private val skip = setOf("weather", "rates", "ratesTs", "drawerSpot", "counts", "feed", "feedTs", "recentPrompts", ApiKey.PREF,
+    private val skip = setOf("weather", "rates", "ratesTs", "drawerSpot", "counts", "feed", "feedTs", "news", "recentPrompts", ApiKey.PREF,
         "opens", "seen", "resetTs", "resetDay", "rankTs", "bigCount", "medCount")
     /** False for what only means something on this phone, or changes all the time. */
     fun keeps(key: String) = key !in skip && !key.startsWith("asked") && !key.startsWith("refused") && key != "contactsAsked" && key != "usageAsked"

@@ -61,6 +61,10 @@ class SettingsActivity : PageActivity() {
             if (Fold.hidesDock(this@SettingsActivity)) toggle("Show Honor's dock", "Under Tiffin's own dock, and in your apps", store.foldDock) { store.foldDock = it }
             toggle("Turn with the phone", "Only while it is unfolded and auto-rotate is on", store.foldTurn) { store.foldTurn = it }
         }
+        card(col, "News, a swipe to the right") {
+            toggle("Open Google's Discover instead", "Your own feed, in the Google app. Go back with Android's Back", store.googleDiscover) { store.googleDiscover = it; build() }
+            if (!store.googleDiscover) link("Topics", store.newsTopics.joinToString(", ") { News.name(it) }) { News.pickTopics(this@SettingsActivity, store) { build() } }
+        }
         card(col, "Weather") {
             toggle("Unhealthy for sensitive groups", "Show air quality under the weather from 101. When this is off, it shows from 151", store.aqiSensitive) { store.aqiSensitive = it; build() }
             airPreview()

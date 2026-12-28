@@ -182,6 +182,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     private lateinit var searchPill: SearchPill
     private var shownSearch = ""
     private lateinit var curtain: FeedCurtain
+    private lateinit var news: NewsPanel
     private lateinit var ai: AiPanel
     private lateinit var centre: CentreTile
     private lateinit var awm: AppWidgetManager
@@ -488,11 +489,12 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (home || intent.getBooleanExtra(TO_HOME, false)) {
             // The real home screen was in front for a moment, which doesn't count as having been in an app.
             val away = wasStopped && !(desk && android.os.SystemClock.uptimeMillis() - stoppedAt < 1500)
-            val plain = !away && menuCard == null && frame == null && !drawer.isOpen && !ai.isOpen && pagesView == null
+            val plain = !away && menuCard == null && frame == null && !drawer.isOpen && !ai.isOpen && !news.isOpen && pagesView == null
             dismissMenu()
             closePages()
             if (drawer.isOpen) drawer.close(true)
             if (ai.isOpen) { ai.hideKeyboard(); ai.settle(false, 0f) }
+            if (news.isOpen) news.settle(false, 0f)
             if (plain && pager.page != 0) pager.goTo(0, true)
         }
     }
@@ -523,6 +525,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (menuCard != null || frame != null) dismissMenu()
         else if (pagesView != null) closePages()
         else if (ai.isOpen) { ai.hideKeyboard(); ai.settle(false, 0f) }
+        else if (news.isOpen) news.settle(false, 0f)
         else if (drawer.isOpen || pager.page == 0) drawer.back()
         else pager.goTo(0, true)
     }
@@ -544,7 +547,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     private fun applyBars() {
         // the drawer is dark glass in every theme, so its status bar icons are always light
-        val light = if (curtain.isOpen) !isNight else lightWallpaper && !drawer.isOpen && !ai.isOpen && pagesView == null
+        val light = if (curtain.isOpen) !isNight else lightWallpaper && !drawer.isOpen && !ai.isOpen && !news.isOpen && pagesView == null
         val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
     }
@@ -681,6 +684,10 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         curtain.onProgress = { p -> besideHome(p, 1) }
         curtain.onRest = { open -> applyBars(); if (open && !feed.openDiscoverApp()) { toast("Google app not found"); curtain.settle(false, 0f) } }
         root.addView(curtain, FrameLayout.LayoutParams(-1, -1))
+        news = NewsPanel(this)
+        news.onProgress = { p -> besideHome(p, 1) }
+        news.onRest = { applyBars() }
+        root.addView(news, FrameLayout.LayoutParams(-1, -1))
         ai = AiPanel(this)
         ai.onProgress = { p -> besideHome(p, -1) }
         ai.onRest = { applyBars() }
@@ -697,6 +704,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             content.setPadding(0, bars.top, 0, bars.bottom)
             drawer.setInsets(bars.top, bars.bottom, ime.bottom)
             ai.setInsets(bars.top, bars.bottom, ime.bottom)
+            news.setInsets(bars.top, bars.bottom)
             ins
         }
         drawer.setPalette(pal)
@@ -741,7 +749,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         placeSearch()
         dots.count = pager.stops
         pager.goTo(stopOf(was), false)
-        if (turned) { drawer.setSplit(w); ai.setSplit(w) }
+        if (turned) { drawer.setSplit(w); ai.setSplit(w); news.setSplit(w) }
         if (w) refreshBoard() else board.listen(false)
         opening?.cancel(); opening = null
         pager.open = 1f
@@ -1352,7 +1360,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     // ------------------------------------------------------------------ HomeRoot.Listener
 
     override fun onTouchStart() = drawer.finishClosing()
-    override fun gesturesEnabled() = menuCard == null && frame == null && pagesView == null && !drawer.isOpen && !curtain.isOpen && !ai.isOpen
+    override fun gesturesEnabled() = menuCard == null && frame == null && pagesView == null && !drawer.isOpen && !curtain.isOpen && !news.isOpen && !ai.isOpen
     override fun onSwipeUpStart() { drawer.dragFromHome(0f) }
     override fun onSwipeUpMove(dy: Float) { drawer.dragFromHome(dy) }
     override fun onSwipeUpEnd(dy: Float, vy: Float) {
@@ -1362,21 +1370,24 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     }
     override fun onSwipeDown() { expandNotifications() }
 
-    // ---- the pages beside the home screen: Discover on the left, the AI page on the right
+    // ---- the pages beside the home screen: news on the left, the AI page on the right
 
     private var side: SidePanel? = null
 
     override fun onSideStart(right: Boolean): Boolean {
         fromPage = pager.page
-        // The pages come first. Discover is before the first one, and the AI page after the last.
+        // The pages come first. News is before the first one, and the AI page after the last.
         turning = if (right) fromPage > 0 else fromPage < pager.stops - 1
         if (turning) return true
-        side = if (right) curtain.also { it.night = isNight } else ai.also { it.refresh() }
+        side = if (right) left() else ai.also { it.refresh() }
         return true
     }
+    /** The page a swipe to the right brings in, ready to be shown. */
+    private fun left(): SidePanel = if (store.googleDiscover) curtain.also { it.night = isNight } else news.also { it.refresh() }
+    fun openDiscover() { if (!feed.openDiscoverApp()) toast("Google app not found") }
     private var turning = false
     private var fromPage = 0
-    override fun onSideMove(dx: Float) { if (turning) { pager.drag(fromPage, dx); return }; side?.let { it.drag((if (it === curtain) dx else -dx) / max(1, root.width)) } }
+    override fun onSideMove(dx: Float) { if (turning) { pager.drag(fromPage, dx); return }; side?.let { it.drag((if (it === ai) -dx else dx) / max(1, root.width)) } }
     override fun onSideEnd(dx: Float, vx: Float) { if (turning) { turning = false; pager.release(fromPage, vx); return }; side?.release(vx); side = null }
 
     /** The home screen makes room for the page coming in: it moves along, slower, and fades. */
@@ -1452,7 +1463,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             "do:ai" -> openAi()
             "do:voice" -> { openAi(); speakPrompt() }
             "do:lens" -> openLens()
-            "do:discover" -> { curtain.night = isNight; curtain.settle(true, 0f) }
+            "do:discover" -> left().settle(true, 0f)
             "do:timer" -> if (!launchFirst(Intent(AlarmClock.ACTION_SET_TIMER), Intent(AlarmClock.ACTION_SHOW_TIMERS))) toast("Clock app not found")
             "do:event" -> if (!launchFirst(Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI))) toast("No calendar app found")
             "do:torch" -> try {
@@ -2019,7 +2030,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     private fun showMenu(anchor: Rect, entries: List<MenuEntry>, title: String? = null) {
         dismissMenu()
         // over the drawer the menu is always dark glass, whatever the wallpaper
-        val look = if (drawer.isOpen || ai.isOpen) Look(false) else this.look
+        val look = if (drawer.isOpen || ai.isOpen || news.isOpen) Look(false) else this.look
         val rl = IntArray(2); root.getLocationOnScreen(rl)
         val scrim = View(this).apply { isClickable = true; setOnClickListener { dismissMenu() } }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dpi(8), 0, dpi(8)) }

@@ -13,6 +13,7 @@ class AboutActivity : PageActivity() {
         col.addView(text(this, "Version ${versionOf(this)}", 15f, look.sub).apply { gravity = Gravity.CENTER; setPadding(0, dpi(4), 0, dpi(14)) }, LinearLayout.LayoutParams(-1, -2))
         card(col, "Data") {
             link("Rates by Exchange Rate API", "exchangerate-api.com") { web("https://www.exchangerate-api.com") }
+            link("News", "Headlines from Google News") { web("https://news.google.com/") }
             link("AI papers and news", "Hugging Face daily papers, and Hacker News search by Algolia") { web("https://huggingface.co/papers") }
             link("Weather and air quality data by Open-Meteo", "open-meteo.com, under CC BY 4.0") { web("https://open-meteo.com/") }
         }
