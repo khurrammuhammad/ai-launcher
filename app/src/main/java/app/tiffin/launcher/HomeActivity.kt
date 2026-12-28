@@ -507,6 +507,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (isNight == wasNight) return
         wasNight = isNight
         pal = Pal(this)
+        if (news.isOpen) news.refresh()
         drawer.setPalette(pal)
         if (store.themed && IconCache.bgOverride == null) {
             IconCache.clear()
@@ -547,7 +548,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     private fun applyBars() {
         // the drawer is dark glass in every theme, so its status bar icons are always light
-        val light = if (curtain.isOpen) !isNight else lightWallpaper && !drawer.isOpen && !ai.isOpen && !news.isOpen && pagesView == null
+        val light = if (curtain.isOpen || news.isOpen) !isNight else lightWallpaper && !drawer.isOpen && !ai.isOpen && pagesView == null
         val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
     }
@@ -1384,6 +1385,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     }
     /** The page a swipe to the right brings in, ready to be shown. */
     private fun left(): SidePanel = if (store.googleDiscover) curtain.also { it.night = isNight } else news.also { it.refresh() }
+    val nightNow get() = isNight
     fun openDiscover() { if (!feed.openDiscoverApp()) toast("Google app not found") }
     private var turning = false
     private var fromPage = 0
