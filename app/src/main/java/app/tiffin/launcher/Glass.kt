@@ -21,9 +21,10 @@ class Look(val light: Boolean) {
     val sub = withAlpha(text, 0xD0)
     val faint = withAlpha(text, 0x33)
     val shadow = if (light) 0x66FFFFFF else 0x99000000.toInt()
-    val fill = if (light) 0x5CFFFFFF else 0x2BFFFFFF
-    val strongFill = if (light) 0xE6FFFFFF.toInt() else 0xF0222226.toInt()
-    val stroke = if (light) 0xA0FFFFFF.toInt() else 0x44FFFFFF
+    private val seed = Tone.seed
+    val fill = if (seed != null) (if (light) withAlpha(Tone.of(seed, 0.8f, 0.9f), 0x8C) else withAlpha(Tone.of(seed, 0.7f, 0.68f), 0x3C)) else if (light) 0x5CFFFFFF else 0x2BFFFFFF
+    val strongFill = if (seed != null) (if (light) withAlpha(Tone.of(seed, 0.6f, 0.95f), 0xE8) else withAlpha(Tone.of(seed, 0.34f, 0.135f), 0xF2)) else if (light) 0xE6FFFFFF.toInt() else 0xF0222226.toInt()
+    val stroke = if (seed != null && !light) withAlpha(Tone.of(seed, 0.8f, 0.84f), 0x50) else if (light) 0xA0FFFFFF.toInt() else 0x44FFFFFF
     val press = if (light) 0x22000000 else 0x33FFFFFF
 }
 

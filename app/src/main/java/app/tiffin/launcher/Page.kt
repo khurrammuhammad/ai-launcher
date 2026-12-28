@@ -19,7 +19,8 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import java.util.Calendar
 import kotlin.math.max
 
-const val ACCENT = 0xFFA9CBFF.toInt()
+/** Tiffin's light blue, or the wallpaper's own colour when it is matched. Always light, so dark text reads on it. */
+val ACCENT get() = Tone.accent
 
 /** A full page in the dark settings style: a bar with a back arrow and a title, and cards of rows under it. */
 abstract class PageActivity : Activity() {

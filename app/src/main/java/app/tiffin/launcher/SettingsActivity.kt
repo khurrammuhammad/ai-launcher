@@ -49,6 +49,8 @@ class SettingsActivity : PageActivity() {
                 stepper("Big tiles", "Your most used apps", store.bigCount, 0..4) { store.bigCount = it }
                 stepper("Medium tiles", "The next most used", store.medCount, 0..9) { store.medCount = it }
             }
+            link("Wallpaper studio", "Make a wallpaper and match Tiffin's colours to it") { HomeActivity.wantsStudio = true; startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
+            toggle("Colours from the wallpaper", "Glass, icons and buttons take on its main colour", store.tone.isNotEmpty()) { store.tone = if (it) "auto" else "" }
             toggle("Themed icons", "One colour glyphs that match your wallpaper", store.themed) { store.themed = it; store.touchDrawer() }
             link("Icons and names", Icons.packs(this@SettingsActivity).firstOrNull { it.first == Icons.chosen }?.second ?: "Icon packs, and single apps your own way") { startActivity(Intent(this@SettingsActivity, IconsActivity::class.java)) }
             toggle("Shortcuts on big tiles", "What an app offers, such as a new message, right on its tile", store.tileActions) { store.tileActions = it; store.save() }

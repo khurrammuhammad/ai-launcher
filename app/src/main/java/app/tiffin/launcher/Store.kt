@@ -56,7 +56,7 @@ class Store private constructor(val ctx: Context) {
     val items = ArrayList<Item>()
     @Volatile var version = 0
 
-    init { reload() }
+    init { reload(); Tone.set(if (tone.isEmpty()) null else toneSeed) }
 
     /** Reads the layout again, for example after a backup was put back. */
     @Synchronized fun reload() {
@@ -93,6 +93,43 @@ class Store private constructor(val ctx: Context) {
     var themed: Boolean
         get() = sp.getBoolean("themed", true)
         set(v) = sp.edit().putBoolean("themed", v).apply()
+
+    /** The colour of glass, icons and buttons: "" is Tiffin's own, "auto" follows the wallpaper, else a colour. */
+    var tone: String
+        get() = sp.getString("tone", "") ?: ""
+        set(v) = sp.edit().putString("tone", v).apply()
+
+    /** What [tone] came to last, so pages opened before the home screen have it too. */
+    var toneSeed: Int?
+        get() = if (sp.contains("toneSeed")) sp.getInt("toneSeed", 0) else null
+        set(v) = sp.edit().apply { if (v == null) remove("toneSeed") else putInt("toneSeed", v) }.apply()
+
+    /** The wallpaper Tiffin set last, the number Android gave it, and whether its dark version is on. */
+    var wall: String
+        get() = sp.getString("wall", "") ?: ""
+        set(v) = sp.edit().putString("wall", v).apply()
+    var wallId: Int
+        get() = sp.getInt("wallId", -1)
+        set(v) = sp.edit().putInt("wallId", v).apply()
+    var wallNight: Boolean
+        get() = sp.getBoolean("wallNight", false)
+        set(v) = sp.edit().putBoolean("wallNight", v).apply()
+    /** Whether dark text goes with it. */
+    var wallLight: Boolean
+        get() = sp.getBoolean("wallLight", false)
+        set(v) = sp.edit().putBoolean("wallLight", v).apply()
+    /** Its main colour. */
+    var wallSeed: Int?
+        get() = if (sp.contains("wallSeed")) sp.getInt("wallSeed", 0) else null
+        set(v) = sp.edit().apply { if (v == null) remove("wallSeed") else putInt("wallSeed", v) }.apply()
+    /** Every wallpaper the user made and set, newest first. */
+    var walls: String
+        get() = sp.getString("walls", "[]") ?: "[]"
+        set(v) = sp.edit().putString("walls", v).apply()
+    /** The widest and the tallest screen seen on this phone. */
+    var wallCanvas: IntArray
+        get() = intArrayOf(sp.getInt("wallW", 0), sp.getInt("wallH", 0))
+        set(v) = sp.edit().putInt("wallW", v[0]).putInt("wallH", v[1]).apply()
 
     var hidden: Set<String>
         get() = sp.getStringSet("hidden", emptySet()) ?: emptySet()

@@ -125,6 +125,13 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         const val REQ_CONTACTS = 15
         const val REQ_SPEAK = 16
         const val REQ_AGAIN = 17
+        const val REQ_PHOTO = 18
+        /** Another page asked for the wallpaper studio, which only the home screen can show. */
+        var wantsStudio = false
+        fun refreshWallpaper() { active?.wallpaperBack() }
+        /** What to say once the home screen has been drawn again in new colours, and how to take it back. */
+        private var afterwards: Pair<String, (() -> Unit)?>? = null
+        private var redrawn = 0L
         const val GSA = "com.google.android.googlequicksearchbox"
         const val LENS = "com.google.ar.lens"
         const val CHROME = "com.android.chrome"
@@ -163,6 +170,15 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     private lateinit var fold: FoldWatch
     private var opening: android.animation.ValueAnimator? = null
     private var pagesView: PagesView? = null
+    private var studio: Studio? = null
+    private var stageBack: View? = null
+    private var stageWall: ImageView? = null
+    /** The colours of the wallpaper being made, while the studio is open. */
+    private var trial: android.app.WallpaperColors? = null
+    private var trialLight: Boolean? = null
+    private var shownTone: Int? = null
+    private var shownChip: Pair<Int?, Int?>? = null
+    private val wallColours = WallpaperManager.OnColorsChangedListener { _, which -> if (which and WallpaperManager.FLAG_SYSTEM != 0 && studio == null && resumed) freshColours() }
     private lateinit var dock: LinearLayout
     private lateinit var drawer: ShelfDrawer
     private lateinit var overlay: FrameLayout
@@ -277,6 +293,8 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             addAction(Intent.ACTION_MANAGED_PROFILE_ADDED); addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED); addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
         }, RECEIVER_EXPORTED)
         takeOver()
+        try { WallpaperManager.getInstance(this).addOnColorsChangedListener(wallColours, ui) } catch (_: Exception) {}
+        afterwards?.let { (s, back) -> afterwards = null; root.post { say(s, back) } }
         if (late) worker.execute {
             AppRepo.load(applicationContext)
             ui.post { if (!isDestroyed) { if (dropUninstalled()) populate(false); drawer.refresh(); refreshBoard(); if (ai.isOpen) ai.showApps() } }
@@ -388,6 +406,8 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         super.onDestroy()
         try { AppRepo.launcherApps(this).unregisterCallback(packages) } catch (_: Exception) {}
         try { unregisterReceiver(profiles) } catch (_: Exception) {}
+        try { WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallColours) } catch (_: Exception) {}
+        studio?.close(); studio = null
         if (active === this) { active = null; Badges.onChange = null }
         ui.removeCallbacksAndMessages(null)
         worker.shutdown()
@@ -429,10 +449,11 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         // Back from Discover: the page it opened on slides away again.
         if (curtain.isOpen) root.post { curtain.settle(false, 0f) }
         App.onReset = { ui.post { if (resumed) rebuildForChange() } }
-        computeWallpaperColors()
-        if (look.light != lightWallpaper) applyLook()
+        freshColours()
         applyBars()
         applySettings()
+        followNight()
+        if (wantsStudio && !yields()) { wantsStudio = false; root.post { openStudio() } }
         // New sizes are applied only now, before the first frame, as the user comes back to the home screen.
         // Usage access is checked on every return home; the moment it is on, today's screen time is read and tiles re-rank.
         Rank.invalidate()
@@ -468,6 +489,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     /** Picks up what was changed in Launcher settings, touching only what depends on it. */
     private fun applySettings() {
+        if (store.tone.isEmpty() != (shownTone == null)) freshColours()
         Rank.trimPins(store)
         Rank.fillCounts(this, store)
         if (store.themed != shownThemed) {
@@ -504,9 +526,9 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (home || intent.getBooleanExtra(TO_HOME, false)) {
             // The real home screen was in front for a moment, which doesn't count as having been in an app.
             val away = wasStopped && !(desk && android.os.SystemClock.uptimeMillis() - stoppedAt < 1500)
-            val plain = !away && menuCard == null && frame == null && folderView == null && !drawer.isOpen && !ai.isOpen && !news.isOpen && pagesView == null
+            val plain = !away && menuCard == null && frame == null && folderView == null && !drawer.isOpen && !ai.isOpen && !news.isOpen && pagesView == null && studio == null
             dismissMenu(); closeFolder()
-            closePages()
+            closePages(); closeStudio()
             if (drawer.isOpen) drawer.close(true)
             if (ai.isOpen) { ai.hideKeyboard(); ai.settle(false, 0f) }
             if (news.isOpen) news.settle(false, 0f)
@@ -522,6 +544,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (isNight == wasNight) return
         wasNight = isNight
         pal = Pal(this)
+        followNight()
         if (news.isOpen) news.refresh()
         drawer.setPalette(pal)
         if (store.themed && IconCache.bgOverride == null) {
@@ -541,6 +564,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (menuCard != null || frame != null) dismissMenu()
         else if (folderView != null) closeFolder()
         else if (pagesView != null) closePages()
+        else if (studio != null) { if (studio?.back() == false) closeStudio() }
         else if (ai.isOpen) { ai.hideKeyboard(); ai.settle(false, 0f) }
         else if (news.isOpen) news.settle(false, 0f)
         else if (drawer.isOpen || pager.page == 0) drawer.back()
@@ -555,36 +579,158 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     private fun computeWallpaperColors() {
         lightWallpaper = try {
-            val wc = WallpaperManager.getInstance(this).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
-            wc != null && (wc.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
+            val wc = trial ?: WallpaperManager.getInstance(this).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+            // Right after a change there may be no colours for a moment. The old ones stay until then.
+            val ours = trial == null && Walls.ours(this, store)
+            val mine = if (ours && store.tone == "auto") store.wallSeed else null
+            if (mine != null || wc != null || store.tone != "auto") { if (Tone.set(mine ?: Tone.want(store, wc)) && trial == null) store.toneSeed = Tone.seed }
+            trialLight ?: if (ours) store.wallLight else wc != null && (wc.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
         } catch (_: Exception) {
             !isNight
         }
     }
 
+    /** Looks at the wallpaper again and takes over what is different. */
+    private fun freshColours() {
+        if (Walls.setting) return
+        computeWallpaperColors()
+        if (Tone.seed != shownTone && trial == null) {
+            // Every page takes its colours when it is made, so all of them are made again. Never twice in a row.
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - redrawn > 3000) { redrawn = now; root.post { recreate() }; return }
+        }
+        if (look.light != lightWallpaper || Tone.seed != shownTone) { applyLook(); applyBars() }
+    }
+
+    /** The dark or light version of a wallpaper that has both. */
+    private fun followNight() {
+        if (!store.wall.contains("\"pair\":true") || studio != null) return
+        val night = isNight
+        worker.execute { if (Walls.follow(applicationContext, store, night)) ui.post { if (!isDestroyed && resumed) freshColours() } }
+    }
+
+    private fun say(s: String, back: (() -> Unit)?) { if (back == null) toast(s) else snack(s, "Undo", back) }
+
+    /** A wallpaper from before has been put back. */
+    private fun wallpaperBack() { if (!isDestroyed) { redrawn = 0; shownThemed = !store.themed; freshColours(); applySettings() } }
+
+    // ------------------------------------------------------------------ the wallpaper studio
+
+    fun openStudio() {
+        if (studio != null) return
+        dismissMenu(true); closeFolder(true); closePages()
+        if (drawer.isOpen) drawer.close(false)
+        // The page with the clock, which is what has to stay readable.
+        if (pager.page != 0) pager.goTo(0, false)
+        val back = View(this).apply { setBackgroundColor(0xFF0B0E14.toInt()) }
+        val wall = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.INVISIBLE }
+        root.addView(back, 0, FrameLayout.LayoutParams(-1, -1)); root.addView(wall, 1, FrameLayout.LayoutParams(-1, -1))
+        stageBack = back; stageWall = wall
+        back.alpha = 0f; back.animate().alpha(1f).setDuration(220).start()
+        // Seen here, not used: a screen reader stays in the studio.
+        content.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        val v = Studio(this, object : Studio.Host {
+            override fun stage(at: android.graphics.RectF?) = moveStage(at)
+            override fun show(b: android.graphics.Bitmap, colours: android.app.WallpaperColors?, light: Boolean) {
+                wall.setImageBitmap(b)
+                if (wall.visibility != View.VISIBLE) { wall.visibility = View.VISIBLE; wall.alpha = 0f; wall.animate().alpha(1f).setDuration(220).start() }
+                val was = lightWallpaper; val tone = Tone.seed
+                trial = colours; trialLight = light; computeWallpaperColors()
+                if (was != lightWallpaper || tone != Tone.seed) applyLook()
+            }
+            override fun restyle() { computeWallpaperColors(); val i = store.themed != shownThemed; if (i) { shownThemed = store.themed; IconCache.clear() }; applyLook(); if (i) refreshIcons(null) }
+            override fun words(): Pair<Rect, Int> {
+                val r = Rect()
+                // Where it is on the full screen, however small it is shown now.
+                if (head.width > 0) { r.set(0, 0, head.width, head.height); try { content.offsetDescendantRectToMyCoords(head, r) } catch (_: Exception) { r.setEmpty() } }
+                return r to look.text
+            }
+            override fun pickPhoto() {
+                val i = Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+                try { startActivityForResult(i, REQ_PHOTO) } catch (_: Exception) {
+                    try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQ_PHOTO) } catch (_: Exception) { toast("Can't open your photos") }
+                }
+            }
+            override fun systemWallpapers() { closeStudio(); openWallpaper() }
+            override fun leave() = closeStudio()
+            override fun done(what: String, back: (() -> Unit)?) {
+                afterwards = what to back
+                closeStudio(true)
+            }
+        })
+        studio = v
+        overlay.addView(v, FrameLayout.LayoutParams(-1, -1))
+        v.setInsets(sysTop, sysBottom, 0)
+        v.alpha = 0f; v.animate().alpha(1f).setDuration(220).start()
+        applyBars()
+    }
+
+    private fun moveStage(at: android.graphics.RectF?) {
+        val s = if (at == null) 1f else at.height() / root.height
+        val glide = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+        stageWall?.let { w ->
+            w.outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, if (at == null) 0f else dp(26f) / s) } }
+            w.clipToOutline = true
+        }
+        for (v in listOfNotNull(content, stageWall)) {
+            v.pivotX = 0f; v.pivotY = 0f
+            v.animate().cancel()
+            v.animate().alpha(1f).scaleX(s).scaleY(s).translationX(at?.left ?: 0f).translationY(at?.top ?: 0f).setDuration(280).setInterpolator(glide).start()
+        }
+    }
+
+    private fun closeStudio(kept: Boolean = false) {
+        val v = studio ?: return
+        // Half set, it would forget what belongs to the new wallpaper. It closes by itself in a moment.
+        if (v.working && !kept) return
+        studio = null; trial = null; trialLight = null
+        v.close()
+        v.animate().alpha(0f).setDuration(140).withEndAction { overlay.removeView(v) }.start()
+        moveStage(null)
+        content.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        val back = stageBack; val wall = stageWall
+        stageBack = null; stageWall = null
+        // The real wallpaper is behind. If it was just set it looks the same, so nothing jumps.
+        for (x in listOfNotNull(back, wall)) x.animate().alpha(0f).setStartDelay(if (kept) 450 else 120).setDuration(200).withEndAction { root.removeView(x) }.start()
+        if (!kept) { computeWallpaperColors(); val i = store.themed != shownThemed; if (i) { shownThemed = store.themed; IconCache.clear() }; applyLook(); if (i) refreshIcons(null) }
+        else {
+            ui.postDelayed({
+                if (isDestroyed) return@postDelayed
+                // The drawer and the pages beside this one were drawn in the old colours.
+                store.toneSeed = Tone.seed; redrawn = android.os.SystemClock.uptimeMillis()
+                recreate()
+            }, 700)
+        }
+        applyBars()
+        ui.removeCallbacks(handLater); if (!kept) ui.postDelayed(handLater, 400)
+    }
+
     private fun applyBars() {
         // the drawer is dark glass in every theme, so its status bar icons are always light
-        val light = if (curtain.isOpen || news.isOpen) !isNight else lightWallpaper && !drawer.isOpen && !ai.isOpen && pagesView == null
+        val light = if (curtain.isOpen || news.isOpen) !isNight else lightWallpaper && !drawer.isOpen && !ai.isOpen && pagesView == null && studio == null
         val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
     }
 
     /** Themed icons: light glyph on a dark chip over dark wallpapers so they stay legible. True if the colours changed. */
     private fun chipColours(): Boolean {
-        val dark = !lightWallpaper
-        if ((IconCache.bgOverride != null) == dark) return false
-        IconCache.bgOverride = if (dark) 0xFF3A3A44.toInt() else null
-        IconCache.fgOverride = if (dark) 0xFFF2F2F7.toInt() else null
-        return true
+        val dark = !lightWallpaper; val seed = Tone.seed
+        val bg = if (seed != null) (if (dark) Tone.of(seed, 0.55f, 0.24f) else Tone.of(seed, 0.8f, 0.87f)) else if (dark) 0xFF3A3A44.toInt() else null
+        val fg = if (seed != null) (if (dark) Tone.of(seed, 0.9f, 0.88f) else Tone.of(seed, 0.75f, 0.22f)) else if (dark) 0xFFF2F2F7.toInt() else null
+        if (IconCache.bgOverride != bg || IconCache.fgOverride != fg) { IconCache.bgOverride = bg; IconCache.fgOverride = fg; IconCache.clear() }
+        val new = shownChip != (bg to fg)
+        shownChip = bg to fg
+        return new
     }
 
     private fun applyLook() {
         look = Look(lightWallpaper)
+        shownTone = Tone.seed
         restyleTaps()
         if (chipColours() && store.themed) {
-            IconCache.clear()
             refreshIcons(null)
-            drawer.iconChanged()
+            // In the studio only the home screen is on show.
+            if (studio == null) drawer.iconChanged()
         }
         for (t in listOf(greeting, dateText, clock, weatherLine, dayPct, ratesLine)) {
             t.setTextColor(if (t === clock || t === dateText) look.text else look.sub)
@@ -726,6 +872,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             drawer.setInsets(bars.top, bars.bottom, ime.bottom)
             ai.setInsets(bars.top, bars.bottom, ime.bottom)
             news.setInsets(bars.top, bars.bottom)
+            studio?.setInsets(bars.top, bars.bottom, ime.bottom)
             ins
         }
         drawer.setPalette(pal)
@@ -1002,7 +1149,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             }
             override fun tools() = listOf<Triple<String, String, () -> Unit>>(
                 Triple("grid", "Widgets") { leavePages(); pickWidget() },
-                Triple("image", "Wallpaper") { leavePages(); openWallpaper() },
+                Triple("image", "Wallpaper") { leavePages(); openStudio() },
                 Triple("search", "Search bar") { leavePages(); startActivity(Intent(this@HomeActivity, SearchBarActivity::class.java)) },
                 Triple("tune", "Settings") { leavePages(); openSettings(SettingsActivity.MAIN) })
             override fun leavePages() = closePages()
@@ -1478,7 +1625,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     // ------------------------------------------------------------------ HomeRoot.Listener
 
     override fun onTouchStart() = drawer.finishClosing()
-    override fun gesturesEnabled() = menuCard == null && frame == null && folderView == null && pagesView == null && !drawer.isOpen && !curtain.isOpen && !news.isOpen && !ai.isOpen
+    override fun gesturesEnabled() = menuCard == null && frame == null && folderView == null && pagesView == null && studio == null && !drawer.isOpen && !curtain.isOpen && !news.isOpen && !ai.isOpen
     override fun onSwipeUpStart() { drawer.dragFromHome(0f) }
     override fun onSwipeUpMove(dy: Float) { drawer.dragFromHome(dy) }
     override fun onSwipeUpEnd(dy: Float, vy: Float) {
@@ -2031,7 +2178,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             t("Cards", "note") { startActivity(MakerActivity.of(this)) },
             t("Add app", "plus") { pickApp("Add to home screen") { e -> addToHome(e) } },
             t("Folder", "folder") { newFolder() },
-            t("Wallpaper", "image", false) { openWallpaper() },
+            t("Wallpaper", "image", false) { openStudio() },
             t("Icons", "palette", false) { startActivity(Intent(this, IconsActivity::class.java)) },
             t("Pages", "pages", false) { openPages() },
             t("Settings", "tune", false) { openSettings(SettingsActivity.MAIN) },
@@ -2858,6 +3005,11 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             return
         }
         if (requestCode == REQ_AGAIN) return
+        if (requestCode == REQ_PHOTO) {
+            val uri = data?.data?.takeIf { resultCode == RESULT_OK } ?: return
+            worker.execute { val name = Walls.take(applicationContext, uri); ui.post { val s = studio; if (name == null) toast("Couldn't open that photo") else if (s != null) s.photo(name) else Walls.sweep(this, store) } }
+            return
+        }
         if (requestCode == REQ_WALL) {
             val uri = data?.data
             if (resultCode == RESULT_OK && uri != null) {
