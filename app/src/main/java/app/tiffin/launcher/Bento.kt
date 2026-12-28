@@ -277,7 +277,8 @@ class BentoView(ctx: Context) : ViewGroup(ctx) {
     private fun syncChildren(list: List<BentoEntry>) {
         val keep = list.map { it.view }.toSet()
         for (i in childCount - 1 downTo 0) if (getChildAt(i) !in keep) removeViewAt(i)
-        for (e in list) if (e.view.parent == null) addView(e.view)
+        // A tile can come from another page.
+        for (e in list) if (e.view.parent !== this) { (e.view.parent as? ViewGroup)?.removeView(e.view); addView(e.view) }
     }
 
     /**
@@ -374,6 +375,21 @@ class BentoView(ctx: Context) : ViewGroup(ctx) {
 
     /** Where an entry is, or is heading, in this view's own pixels. */
     fun spotOf(key: String): RectF? = slots.firstOrNull { it.e.key == key }?.to
+
+    /** How far apart columns and rows are, and how many rows there are to work with. */
+    val pitchX get() = cellW + gap
+    val pitchY get() = rowH + gap
+    val rows get() = maxOf(placedRows, roomRows)
+
+    /** True when something of this size fits without squeezing what is here. */
+    fun hasRoom(sx: Int, sy: Int): Boolean {
+        if (!arranged || width == 0) return true
+        val used = Array(rows) { BooleanArray(COLS) }
+        for ((e, p) in placed) for (y in 0 until e.sy) for (x in 0 until e.sx) used.getOrNull(p[1].toInt() + y)?.let { r -> if (p[0].toInt() + x < COLS) r[p[0].toInt() + x] = true }
+        for (r in 0..rows - sy) for (c in 0..COLS - sx.coerceAtMost(COLS))
+            if ((0 until sy).all { y -> (0 until sx.coerceAtMost(COLS)).all { x -> !used[r + y][c + x] } }) return true
+        return false
+    }
 
     /** Size in pixels of something this many cells big. */
     fun sizeOf(sx: Int, sy: Int) = floatArrayOf(sx * cellW + (sx - 1) * gap, sy * rowH + (sy - 1) * gap)

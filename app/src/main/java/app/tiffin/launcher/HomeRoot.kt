@@ -31,6 +31,8 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
         fun onDragStart(x: Float, y: Float)
         fun onDragMove(x: Float, y: Float)
         fun onDragEnd(x: Float, y: Float, cancelled: Boolean)
+        /** Two fingers moved together. */
+        fun onPinch()
         fun onEmptyLongPress(x: Float, y: Float)
         fun onEmptyDoubleTap()
         fun placing(): Boolean
@@ -88,6 +90,22 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
             }
         }
         return dragging
+    }
+
+    private var span = 0f
+
+    /** Watches for two fingers. True from the second finger on, so nothing under them reacts any more. */
+    private fun pinch(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) span = 0f
+        fun wide() = kotlin.math.hypot(ev.getX(0) - ev.getX(1), ev.getY(0) - ev.getY(1))
+        if (ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN && ev.pointerCount == 2 && span == 0f && !swiping && !dragging && !armed && listener?.gesturesEnabled() == true) {
+            span = wide(); end(); lastTapUp = 0L
+        }
+        if (span > 0f && ev.actionMasked == MotionEvent.ACTION_MOVE && ev.pointerCount >= 2 && wide() < span - maxOf(context.dp(36f), span * 0.18f)) {
+            span = -1f
+            listener?.onPinch()
+        }
+        return span != 0f
     }
 
     private val lp = Runnable {
@@ -188,6 +206,7 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (pinch(ev)) return true
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             begin(ev)
             if (placeDown) return true
@@ -199,6 +218,7 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
     }
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
+        if (pinch(ev)) return true
         begin(ev)
         if (dragTrack(ev) || armed) return true
         if (placeDown) {

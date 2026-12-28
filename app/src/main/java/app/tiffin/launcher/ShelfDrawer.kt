@@ -715,6 +715,9 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
 
     fun open() { settle(true, 0f) }
 
+    /** Opens with the keyboard up, ready to type. */
+    fun openSearch() { open(); field.begin() }
+
     /** Back clears a search first, then closes the drawer. */
     fun back() {
         if (!isShown0) return

@@ -101,16 +101,16 @@ class SearchField(ctx: Context, pal: Pal, hint: String) : EditText(ctx) {
         isCursorVisible = true
         // Tapping the field is what finally gives it focus and shows the keyboard.
         setOnTouchListener { v, e ->
-            if (e.actionMasked == MotionEvent.ACTION_UP && !v.isFocusable) {
-                v.isFocusable = true
-                v.isFocusableInTouchMode = true
-                v.requestFocus()
-                (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-                    .showSoftInput(v, InputMethodManager.SHOW_IMPLICIT)
-                v.performClick()
-            }
+            if (e.actionMasked == MotionEvent.ACTION_UP && !v.isFocusable) { begin(); v.performClick() }
             false
         }
+    }
+
+    fun begin() {
+        isFocusable = true
+        isFocusableInTouchMode = true
+        requestFocus()
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
     }
 
     fun reset() {

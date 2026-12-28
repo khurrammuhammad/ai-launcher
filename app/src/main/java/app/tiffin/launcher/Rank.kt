@@ -161,7 +161,7 @@ object Rank {
      */
     private fun assign(store: Store, order: Comparator<Item>): Boolean {
         if (store.arranged) return false
-        val apps = store.homeItems().filter { it.type == "app" }
+        val apps = store.rankedApps()
         val pinned = apps.filter { it.pinned }
         val bigSlots = max(0, store.bigCount - pinned.count { it.tier == 2 })
         val medSlots = max(0, store.medCount - pinned.count { it.tier == 1 })
@@ -179,7 +179,7 @@ object Rank {
 
     /** Ranks the tiles by today's use. Returns true if any tile changed size. */
     fun rerank(ctx: Context, store: Store): Boolean {
-        val scores = store.homeItems().filter { it.type == "app" }.associateWith { score(ctx, store, it) }
+        val scores = store.rankedApps().associateWith { score(ctx, store, it) }
         val changed = assign(store, compareByDescending<Item> { scores[it] ?: 0L }.thenByDescending { it.tier }.thenBy { it.id })
         store.rankTs = System.currentTimeMillis()
         if (changed) store.save()
@@ -191,14 +191,14 @@ object Rank {
         if (store.arranged) return
         var changed = false
         for ((tier, count) in listOf(2 to store.bigCount, 1 to store.medCount)) {
-            for (it in store.homeItems().filter { it.type == "app" && it.pinned && it.tier == tier }.drop(count)) { it.pinned = false; changed = true }
+            for (it in store.rankedApps().filter { it.pinned && it.tier == tier }.drop(count)) { it.pinned = false; changed = true }
         }
         if (changed) store.save()
     }
 
     /** Fills the configured number of big and medium tiles while keeping the current sizes where it can. */
     fun fillCounts(ctx: Context, store: Store): Boolean {
-        val scores = store.homeItems().filter { it.type == "app" }.associateWith { score(ctx, store, it) }
+        val scores = store.rankedApps().associateWith { score(ctx, store, it) }
         val changed = assign(store, compareByDescending<Item> { it.tier }.thenByDescending { scores[it] ?: 0L }.thenBy { it.id })
         if (changed) store.save()
         return changed

@@ -6,6 +6,7 @@ import org.json.JSONObject
 
 /** One thing placed on the home screen or in the dock. */
 class Item(var id: Long, var type: String, var container: String, var col: Int, var row: Int) {
+    var page = 0            // home only: which page it is on
     var spanX = 1           // widgets only: size in grid columns (6 per row)
     var spanY = 1
     var pkg: String? = null
@@ -21,7 +22,7 @@ class Item(var id: Long, var type: String, var container: String, var col: Int, 
     var pinned = false           // pinned tiles skip re-ranking and the morning reset
 
     fun toJson() = JSONObject().apply {
-        put("id", id); put("type", type); put("c", container); put("col", col); put("row", row)
+        put("id", id); put("type", type); put("c", container); put("col", col); put("row", row); put("pg", page)
         put("sx", spanX); put("sy", spanY); put("user", user); put("wid", widgetId)
         put("tier", tier); put("base", base); put("pin", pinned)
         pkg?.let { put("pkg", it) }; cls?.let { put("cls", it) }; sid?.let { put("sid", it) }
@@ -30,7 +31,7 @@ class Item(var id: Long, var type: String, var container: String, var col: Int, 
 
     companion object {
         fun from(o: JSONObject) = Item(o.getLong("id"), o.getString("type"), o.getString("c"), o.getInt("col"), o.getInt("row")).apply {
-            spanX = o.optInt("sx", 1); spanY = o.optInt("sy", 1); user = o.optLong("user", 0); widgetId = o.optInt("wid", -1)
+            page = o.optInt("pg", 0); spanX = o.optInt("sx", 1); spanY = o.optInt("sy", 1); user = o.optLong("user", 0); widgetId = o.optInt("wid", -1)
             tier = o.optInt("tier", 0); base = o.optInt("base", 0); pinned = o.optBoolean("pin", false)
             pkg = o.optString("pkg", "").ifEmpty { null }; cls = o.optString("cls", "").ifEmpty { null }
             sid = o.optString("sid", "").ifEmpty { null }; label = o.optString("label", "").ifEmpty { null }
@@ -194,10 +195,17 @@ class Store private constructor(val ctx: Context) {
         get() = sp.getBoolean("arranged", false)
         set(v) = sp.edit().putBoolean("arranged", v).apply()
 
-    /** Column and row of the quick action tile when the user arranges the home screen. */
+    /** Column, row and page of the quick action tile when the user arranges the home screen. */
     var qaCell: IntArray
-        get() = intArrayOf(sp.getInt("qaCol", -1), sp.getInt("qaRow", -1))
-        set(v) = sp.edit().putInt("qaCol", v[0]).putInt("qaRow", v[1]).apply()
+        get() = intArrayOf(sp.getInt("qaCol", -1), sp.getInt("qaRow", -1), sp.getInt("qaPage", 0))
+        set(v) = sp.edit().putInt("qaCol", v[0]).putInt("qaRow", v[1]).putInt("qaPage", v[2]).apply()
+
+    /** How many home pages there are. The first one has the clock, and is the only one that can sort itself by use. */
+    var pages: Int
+        get() = maxOf(sp.getInt("pages", 1), (homeItems().maxOfOrNull { it.page } ?: 0) + 1)
+        set(v) = sp.edit().putInt("pages", v).apply()
+    /** True when things on this page stay where the user puts them. */
+    fun own(page: Int) = arranged || page > 0
 
     // ---- App drawer ----
     /** Bumped whenever a drawer setting, shelf or hidden app changes, so the drawer knows to refresh. */
@@ -273,6 +281,8 @@ class Store private constructor(val ctx: Context) {
 
     // ---- layout helpers ----
     fun homeItems() = items.filter { it.container == "home" }
+    /** The apps that are sized by use: the ones on the first page. */
+    fun rankedApps() = items.filter { it.container == "home" && it.type == "app" && it.page == 0 }
     fun dockItem(slot: Int) = items.firstOrNull { it.container == "dock" && it.col == slot }
 
     /** Adds a pinned or legacy shortcut to the home screen as a small tile. */
