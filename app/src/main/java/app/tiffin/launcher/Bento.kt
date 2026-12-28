@@ -443,9 +443,18 @@ class BentoView(ctx: Context) : ViewGroup(ctx) {
     val pitchY get() = rowH + gap
     val rows get() = maxOf(placedRows, roomRows)
 
-    /** True when something of this size fits without squeezing what is here. */
+    /** True when something of this size fits without squeezing what is here too much. */
     fun hasRoom(sx: Int, sy: Int): Boolean {
-        if (!arranged || width == 0) return true
+        if (width == 0) return true
+        // The rows may get a little lower for it, but not so low that text gets cut off.
+        val low = ((height + gap) / (cellW * 0.78f + gap)).toInt().coerceAtLeast(3)
+        if (!arranged) {
+            // Small tiles always fit in.
+            if (sx * sy <= 2) return true
+            return pack(slots.map { it.e } + BentoEntry("new", this, sx, sy, widget = true)).second <= low
+        }
+        // Free rows at the top can move out of view, see apply.
+        val rows = if (sx * sy <= 2) rows else maxOf(rows, low + (placed.values.minOfOrNull { it[1].toInt() } ?: 0))
         val used = Array(rows) { BooleanArray(COLS) }
         for ((e, p) in placed) for (y in 0 until e.sy) for (x in 0 until e.sx) used.getOrNull(p[1].toInt() + y)?.let { r -> if (p[0].toInt() + x < COLS) r[p[0].toInt() + x] = true }
         for (r in 0..rows - sy) for (c in 0..COLS - sx.coerceAtMost(COLS))

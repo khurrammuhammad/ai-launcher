@@ -59,7 +59,7 @@ object History {
     private fun step(ctx: Context, store: Store, from: ArrayDeque<Snap>, to: ArrayDeque<Snap>): String? {
         val s = from.removeLastOrNull() ?: return null
         to.addLast(now(store, s.what, Options.read(store, s.options.keys)))
-        lastId = maxOf(lastId, store.items.maxOfOrNull { it.id } ?: 0L)
+        lastId = maxOf(lastId, store.all().maxOfOrNull { it.id } ?: 0L)
         store.sp.edit().putString("items", s.items).putInt("pages", s.pages).putBoolean("arranged", s.arranged).commit()
         store.qaCell = s.qa; store.qaHidden = s.qaHidden; store.foldCards = s.panels
         for ((k, v) in s.options) Options.find(k)?.set?.invoke(store, v)
@@ -69,11 +69,12 @@ object History {
         return s.what
     }
 
-    private fun <T> ids(items: String, f: (org.json.JSONObject) -> T?): List<T> = try { JSONArray(items).let { a -> (0 until a.length()).mapNotNull { f(a.getJSONObject(it)) } } } catch (_: Exception) { emptyList() }
+    /** Reads something from everything in a kept layout, stacks included. */
+    private fun <T> ids(items: String, f: (org.json.JSONObject) -> T?): List<T> = try { JSONArray(items).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.flatMap { o -> listOf(o) + (o.optJSONArray("kids")?.let { k -> List(k.length()) { k.getJSONObject(it) } } ?: emptyList()) }.mapNotNull(f) } } catch (_: Exception) { emptyList() }
 
     /** Lets go of widgets that are neither on a page nor in a layout that can still come back. */
     fun sweep(store: Store, host: AppWidgetHost, but: Int = -1) {
-        val keep = store.items.mapTo(HashSet()) { it.widgetId }
+        val keep = store.all().mapTo(HashSet()) { it.widgetId }
         for (s in back + forth) keep.addAll(ids(s.items) { it.optInt("wid", -1) })
         try { for (id in host.appWidgetIds) if (id !in keep && id != but) host.deleteAppWidgetId(id) } catch (_: Exception) {}
     }

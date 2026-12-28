@@ -10,7 +10,7 @@ import android.provider.MediaStore
 object Seed {
     fun run(store: Store, deleteWidgetId: (Int) -> Unit) {
         if (AppRepo.apps.isEmpty()) return
-        for (it in store.items) if (it.type == "widget") deleteWidgetId(it.widgetId)
+        for (it in store.all()) if (it.type == "widget") deleteWidgetId(it.widgetId)
         store.items.clear()
         var slot = 0
         for (e in defaults(store.ctx)) store.items.add(Item(store.nextId(), "app", "dock", slot++, 0).apply { pkg = e.pkg; cls = e.cls; user = e.serial })

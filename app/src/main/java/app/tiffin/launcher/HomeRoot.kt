@@ -50,6 +50,8 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
     private var tracking = false
     private var hTrack = false
     private var sideOk = true
+    /** The stack under the finger. It has the swipe while there is a card on that side. */
+    private var stack: StackView? = null
     private var swiping = false
     private var swipeUp = false
     private var side = false
@@ -129,7 +131,7 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
         l?.onTouchStart()
         tracking = l != null && l.gesturesEnabled() && !l.placing() && !scrollerAt(ev.rawX, ev.rawY)
         hTrack = l != null && l.gesturesEnabled() && !l.placing()
-        sideOk = !scrollerAt(ev.rawX, ev.rawY, true)
+        stack = null; sideOk = !scrollerAt(ev.rawX, ev.rawY, true)
         placeDown = l?.placing() == true
     }
 
@@ -148,7 +150,8 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
         v.getLocationOnScreen(loc)
         r.set(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height)
         if (!r.contains(x, y)) return false
-        if (v !== this && (if (across) v.canScrollHorizontally(1) || v.canScrollHorizontally(-1) else v.canScrollVertically(1))) return true
+        if (across && v is StackView) stack = v
+        else if (v !== this && (if (across) v.canScrollHorizontally(1) || v.canScrollHorizontally(-1) else v.canScrollVertically(1))) return true
         if (v is ViewGroup) for (i in v.childCount - 1 downTo 0) if (scrollerIn(v.getChildAt(i), x, y, across)) return true
         return false
     }
@@ -167,7 +170,7 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
                         swiping = true
                         swipeUp = dy < 0
                         if (swipeUp) listener?.onSwipeUpStart()
-                    } else if (sideOk && abs(dx) > 1.5f * slop && abs(dx) > 1.2f * abs(dy)) {
+                    } else if (sideOk && stack?.canScrollHorizontally(if (dx < 0) 1 else -1) != true && abs(dx) > 1.5f * slop && abs(dx) > 1.2f * abs(dy)) {
                         hTrack = false; tracking = false
                         if (listener?.onSideStart(dx > 0) == true) { swiping = true; side = true; downX = ev.x }
                     }

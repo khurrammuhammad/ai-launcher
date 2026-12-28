@@ -33,6 +33,8 @@ class MakerActivity : PageActivity() {
     companion object {
         const val SPEAK = "speak"; const val TYPE = "type"
         private const val WORDS = "words"; private const val ITEM = "item"; private const val HEARD = 1
+        /** The number of the stack, or of what becomes one, that new cards go into. */
+        const val INTO = "into"
         fun of(c: Context, words: String = ""): Intent = Intent(c, MakerActivity::class.java).putExtra(WORDS, words)
         fun edit(c: Context, id: Long): Intent = Intent(c, MakerActivity::class.java).putExtra(ITEM, id)
         private val SIZES = listOf(2 to 1, 3 to 1, 6 to 1, 2 to 2, 3 to 2, 6 to 2, 3 to 3)
@@ -54,6 +56,10 @@ class MakerActivity : PageActivity() {
     private var stop: (() -> Unit)? = null
     private var problem: String? = null
     private var item: Item? = null
+    /** The stack the card is in. Its size is the stack's. */
+    private var home: Item? = null
+    private var stacked = false
+    private val into get() = intent.getLongExtra(INTO, -1)
 
     override fun title() = if (intent.getLongExtra(ITEM, -1) >= 0) "Edit card" else "Create with Tiffin"
     override fun stale() = body.childCount == 0
@@ -63,10 +69,11 @@ class MakerActivity : PageActivity() {
         if (!AppRepo.complete) AppRepo.load(this)
         val id = intent.getLongExtra(ITEM, -1)
         if (id >= 0) {
-            item = store.items.firstOrNull { it.id == id && it.type == "card" }
+            item = store.all().firstOrNull { it.id == id && it.type == "card" }
+            home = store.items.firstOrNull { item in it.kids }
             val s = CardSpec.from(item?.data)
             if (s == null) { finish(); return }
-            choose(s, item!!.spanX, item!!.spanY)
+            (home ?: item!!).let { choose(s, it.spanX, it.spanY) }
         }
         build()
         // Text shared from another app is only ever shown here. It goes nowhere until the user says so.
@@ -203,7 +210,7 @@ class MakerActivity : PageActivity() {
     }
 
     private fun show(p: Plan) {
-        live = false
+        live = false; stacked = p.stacked
         val c = p.steps.singleOrNull() as? Step.Card
         if (c != null) choose(c.spec, c.sx, c.sy) else { spec = null; steps = p.steps }
         said = p.say
@@ -334,7 +341,7 @@ class MakerActivity : PageActivity() {
                 else -> {}
             }
             val sizes = (if (s.kind.sy == 1) SIZES.take(4) else SIZES.drop(1)).let { l -> if ((sx to sy) in l) l else l + (sx to sy) }
-            choice("Size", sizes.map { "${it.first}×${it.second}" }, sizes.indexOf(sx to sy)) { i -> sx = sizes[i].first; sy = sizes[i].second; size() }
+            if (home == null) choice("Size", sizes.map { "${it.first}×${it.second}" }, sizes.indexOf(sx to sy)) { i -> sx = sizes[i].first; sy = sizes[i].second; size() }
             val dots = LinearLayout(this@MakerActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dpi(10), dpi(4), dpi(10), dpi(8)) }
             CARD_COLOURS.forEachIndexed { i, (c, n) ->
                 val hold = FrameLayout(this@MakerActivity).apply { contentDescription = n; isSelected = s.colour == i }
@@ -344,7 +351,7 @@ class MakerActivity : PageActivity() {
             }
             box.addView(dots, LinearLayout.LayoutParams(-1, -2))
         }
-        main(if (item != null) "Save" else "Add to home screen") { if (item != null) save() else carry(Plan(listOf(Step.Card(s, sx, sy)))) }
+        main(if (item != null) "Save" else if (into >= 0) "Add to the stack" else "Add to home screen") { if (item != null) save() else carry(Plan(listOf(Step.Card(s, sx, sy)))) }
         if (item == null) result.addView(pill("Start over") { input.setText(""); clear(); state() }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dpi(12) })
         ready()
     }
@@ -372,11 +379,12 @@ class MakerActivity : PageActivity() {
                 val r = row(t, sub, android.graphics.drawable.InsetDrawable(Glyph(g, ACCENT), dpi(6)))
                 if (steps.size > 1) r.addView(ImageView(this@MakerActivity).apply {
                     setImageDrawable(Glyph("remove", look.sub)); setPadding(dpi(12), dpi(12), dpi(12), dpi(12)); contentDescription = "Leave out $t"
-                    background = ripple(look.press, null, rect(-1, dp(24f))); setOnClickListener { steps = steps - st; if (steps.size == 1) show(Plan(steps, said)) else draw() }
+                    background = ripple(look.press, null, rect(-1, dp(24f))); setOnClickListener { steps = steps - st; if (steps.size == 1) show(Plan(steps, said, stacked = stacked)) else draw() }
                 }, LinearLayout.LayoutParams(dpi(48), dpi(48)))
             }
         }
-        main(if (steps.size == 1) "Do it" else "Do all ${steps.size}") { carry(Plan(steps)) }
+        if (into < 0 && steps.count { it is Step.Card } > 1) card(result, null) { toggle("One stack", "All cards in the same spot, to swipe through", stacked) { stacked = it } }
+        main(if (steps.size == 1) "Do it" else "Do all ${steps.size}") { carry(Plan(steps, stacked = stacked)) }
         result.addView(pill("Start over") { input.setText(""); clear(); state() }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dpi(12) })
         ready()
     }
@@ -388,19 +396,19 @@ class MakerActivity : PageActivity() {
 
     private fun carry(p: Plan) {
         if (p.steps.any { it !is Step.Change }) store.locked = false
-        Describe.carryOut(store, p)
+        Describe.carryOut(store, p, into)
         hideKeys()
         if (intent.action == Intent.ACTION_SEND) say("It's on your home screen")
         finish()
     }
 
     private fun save() {
-        val i = item?.takeIf { it in store.items } ?: item?.let { was -> store.items.firstOrNull { it.id == was.id && it.type == "card" } }
+        val i = item?.takeIf { it in store.all() } ?: item?.let { was -> store.all().firstOrNull { it.id == was.id && it.type == "card" } }
         val s = spec
         if (i == null || s == null) { finish(); return }
-        if (i.data != s.toJson() || i.spanX != sx || i.spanY != sy) {
+        if (i.data != s.toJson() || (home == null && (i.spanX != sx || i.spanY != sy))) {
             History.push(History.now(store, "${s.name()} changed"))
-            i.data = s.toJson(); i.spanX = sx; i.spanY = sy
+            i.data = s.toJson(); if (home == null) { i.spanX = sx; i.spanY = sy }
             store.save()
             History.fresh = "${s.name()} changed"
         }

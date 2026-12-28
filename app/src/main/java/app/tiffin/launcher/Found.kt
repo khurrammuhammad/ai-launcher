@@ -81,7 +81,7 @@ object Found {
             is Step.Card -> Hit.Make(p, "Add: ${s.spec.name()}", "${s.spec.kind.title} card on your home screen", s.spec.kind.glyph)
             is Step.Folder -> Hit.Make(p, "Add folder: ${s.name}", if (s.shelf != null) "Keeps up with that shelf" else s.apps.joinToString { it.label }, "folder")
             is Step.Change -> if (s.option.get(store) == s.value) null else Hit.Make(p, "${s.option.name}: ${s.option.label(s.value)}", "Change it now", s.option.glyph)
-            null -> null
+            null -> if (p.stacked) Hit.Make(p, "Add a stack", p.steps.joinToString { (it as Step.Card).spec.name() }, "pages") else null
         }
     }
 }

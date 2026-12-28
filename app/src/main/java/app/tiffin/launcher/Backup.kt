@@ -7,7 +7,7 @@ import org.json.JSONObject
 /** Everything Tiffin remembers, as one file the user keeps. */
 object Backup {
     private val skip = setOf("weather", "rates", "ratesTs", "drawerSpot", "counts", "feed", "feedTs", "news", "recentPrompts", ApiKey.PREF,
-        "opens", "seen", "aiApps", "resetTs", "resetDay", "rankTs", "bigCount", "medCount", "toneSeed", "wall", "wallId", "wallNight", "wallLight", "wallSeed", "wallW", "wallH")
+        "opens", "stackNow", "stackHabit", "seen", "aiApps", "resetTs", "resetDay", "rankTs", "bigCount", "medCount", "toneSeed", "wall", "wallId", "wallNight", "wallLight", "wallSeed", "wallW", "wallH")
     /** False for what only means something on this phone, or changes all the time. */
     fun keeps(key: String) = key !in skip && !key.startsWith("asked") && !key.startsWith("refused") && key != "contactsAsked" && key != "usageAsked"
 
@@ -86,6 +86,9 @@ object Backup {
         for (i in 0 until a.length()) {
             val o = Item.from(a.getJSONObject(i))
             o.user = num(o.user)
+            for (k in o.kids) { k.user = num(k.user); if (k.type == "widget" && !same) k.widgetId = -1 }
+            o.kids.removeAll { it.type == "widget" && it.widgetId < 0 && it.pkg == null }
+            if (o.type == "stack" && o.kids.isEmpty()) continue
             // The apps in a folder are known by the same numbers.
             if (o.type == "folder") o.data = o.data?.let { d -> tail.replace(d) { "@" + num(it.groupValues[1].toLong()) } }
             if (o.type == "widget" && !same) { if (o.pkg == null) continue; o.widgetId = -1 }

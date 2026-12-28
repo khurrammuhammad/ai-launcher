@@ -206,6 +206,9 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     private val ui = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private val widgetViews = HashMap<Int, WidgetHostView>()
+    private val stacks = HashMap<Long, StackView>()
+    /** The stack, or what becomes one, that the next widget goes into. */
+    private var pendingStack = -1L
     private val tiles = HashMap<Long, TileView>()
     private val cards = HashMap<Long, CardView>()
     private var shownLoads = 0
@@ -428,8 +431,8 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         stoppedAt = android.os.SystemClock.uptimeMillis()
     }
 
-    /** Tells pressing Home on the home screen from coming back out of an app. */
-    private var wasStopped = false
+    /** Tells pressing Home on the home screen from coming back out of an app. A fresh start counts as coming back. */
+    private var wasStopped = true
 
     override fun onResume() {
         super.onResume()
@@ -442,6 +445,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             // At once, while the app is still on its way out, which hides the switch. A little later and Honor's own screen flashes up.
             ui.post(handLater)
         }
+        val away = wasStopped
         wasStopped = false
         resumed = true
         keepDrawer = false
@@ -472,6 +476,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             populate(false)
         } else if (store.version != builtVersion) populate(false) else refreshUsageText()
         placeNew()
+        turnStacks(away)
         History.fresh?.let { History.fresh = null; undoSnack(it) }
         cards.values.forEach { it.tick() }
         updateTime()
@@ -746,6 +751,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         centre.applyLook(look)
         for (t in tiles.values) t.applyLook(look)
         for (c in cards.values) c.applyLook(look)
+        for (s in stacks.values) s.look = look
         for (i in store.homeItems()) if (i.type == "folder") tiles[i.id]?.let { dress(i, it) }
         showCachedWeather()
     }
@@ -1235,7 +1241,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (store.loads != shownLoads) {
             // The items were read again, so nothing may hold on to the old ones.
             shownLoads = store.loads
-            tiles.clear(); cards.clear(); missing.clear(); centreCell = store.qaCell
+            tiles.clear(); cards.clear(); stacks.clear(); missing.clear(); centreCell = store.qaCell
             for (s in 0 until Store.DOCK) dock.getChildAt(s).tag = null
         }
         rebuildBento(animate)
@@ -1286,12 +1292,20 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val pages = List(bentos.size) { ArrayList<BentoEntry>() }
         val live = HashSet<Long>()
         for (item in items) {
+            // Still looking for a place. Drawn here it would make this page seem to have more room than it has.
+            if (item.page < 0) continue
             val entries = pages[item.page.coerceIn(0, pages.size - 1)]
             val own = store.own(item.page)
             if (item.type == "widget") {
                 val v = widgetView(item) ?: continue
                 entries.add(BentoEntry("w${item.id}", v, item.spanX.coerceIn(1, 6), item.spanY.coerceIn(1, 6), widget = true, col = item.col, row = item.row))
                 v.visibility = if (item === dragItem) View.INVISIBLE else View.VISIBLE
+                continue
+            }
+            if (item.type == "stack") {
+                val v = stackView(item, live) ?: continue
+                v.visibility = if (item === dragItem) View.INVISIBLE else View.VISIBLE
+                entries.add(BentoEntry(keyOf(item), v, item.spanX.coerceIn(1, 6), item.spanY.coerceIn(1, 6), widget = true, col = item.col, row = item.row))
                 continue
             }
             if (item.type == "card") {
@@ -1329,6 +1343,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         }
         tiles.keys.retainAll(live)
         cards.keys.retainAll(live)
+        stacks.keys.retainAll(live)
         centre.refresh()
         if (centre.shown) {
             centre.view.setTier(TileView.CENTRE, TileView.RECT, false)
@@ -1433,8 +1448,50 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         "app" -> AppRepo.find(item.pkg, item.cls, item.user)?.label ?: ""
         "pair" -> listOfNotNull(AppRepo.find(item.pkg, item.cls, item.user)?.label, AppRepo.findByKey(item.sid)?.label).joinToString(" + ")
         "card" -> CardSpec.from(item.data)?.name() ?: ""
+        "widget" -> widgetName(item)
+        "stack" -> "Stack"
         else -> item.label ?: ""
     }
+
+    private fun widgetName(item: Item): String = try { awm.getAppWidgetInfo(item.widgetId)?.loadLabel(packageManager) } catch (_: Exception) { null }
+        ?: AppRepo.apps.firstOrNull { it.pkg == item.pkg }?.label ?: "Widget"
+
+    /** A stack with a view for each thing in it. */
+    private fun stackView(item: Item, live: HashSet<Long>): StackView? {
+        val all = item.kids.mapNotNull { k ->
+            val v: View = if (k.type == "widget") widgetView(k) ?: return@mapNotNull null else {
+                val spec = CardSpec.from(k.data) ?: return@mapNotNull null
+                cards.getOrPut(k.id) { CardView(this, store, look).also { it.host = cardHost } }.also { it.tag = k; it.bind(spec, item.spanX, item.spanY) }
+            }
+            live.add(k.id)
+            val menu = { stacks[item.id]?.let { stackMenu(item, k, it) }; Unit }
+            when (v) { is WidgetHostView -> v.onLong = menu; is CardView -> v.onLong = menu; else -> v.setOnLongClickListener { menu(); true } }
+            Triple(k.id, labelFor(k), v)
+        }
+        if (all.isEmpty()) return null
+        live.add(item.id)
+        val sv = stacks.getOrPut(item.id) { StackView(this, look) }
+        sv.tag = item
+        sv.onShown = { id ->
+            Stacks.show(store, item.id, id, true)
+            // Only what is stayed on counts as wanted.
+            ui.postDelayed({ if (Stacks.current(store, item) == id && item in store.items) Stacks.learn(store, item, id) }, 3000)
+        }
+        sv.set(all, Stacks.current(store, item))
+        return sv
+    }
+
+    /** Back on the home screen: every stack shows what it should. Only after having been [away] may one choose by itself. */
+    private fun turnStacks(away: Boolean) {
+        for (i in store.homeItems()) if (i.type == "stack") {
+            val id = if (away) Stacks.pick(this, store, i) else Stacks.current(store, i)
+            if (id != Stacks.current(store, i)) Stacks.show(store, i.id, id)
+            stacks[i.id]?.jump(id)
+        }
+    }
+
+    /** What stands for this thing on its page. */
+    private fun viewOf(i: Item): View? = when (i.type) { "widget" -> widgetViews[i.widgetId] ?: missing[i.id]; "card" -> cards[i.id]; "stack" -> stacks[i.id]; else -> tiles[i.id] }
 
     private fun widgetView(item: Item): View? {
         val info = awm.getAppWidgetInfo(item.widgetId) ?: return missingWidget(item)
@@ -1472,7 +1529,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
                 gravity = Gravity.CENTER; setPadding(dpi(12), dpi(8), dpi(12), dpi(8)); background = GlassDrawable(look, dp(22f))
                 setOnClickListener {
                     val p = try { awm.getInstalledProvidersForPackage(pkg, user).firstOrNull { it.provider.className == item.cls } } catch (_: Exception) { null }
-                    if (p == null) toast("That widget isn't on this phone") else { pendingItem = item; addWidget(p) }
+                    if (p == null) toast("That widget isn't on this phone") else { pendingItem = item; pendingStack = -1; addWidget(p) }
                 }
                 setOnLongClickListener { widgetMenu(item, it); true }
             }
@@ -1852,7 +1909,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     private fun spanOf(i: Item?): IntArray = when {
         i == null -> intArrayOf(2, 1)
-        i.type == "widget" || i.type == "card" -> intArrayOf(i.spanX.coerceIn(1, 6), i.spanY.coerceIn(1, 6))
+        Stacks.fits(i) -> intArrayOf(i.spanX.coerceIn(1, 6), i.spanY.coerceIn(1, 6))
         i.tier == 2 -> intArrayOf(2, 2)
         i.tier == 1 -> intArrayOf(2, 1)
         else -> intArrayOf(1, 1)
@@ -1932,7 +1989,9 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         waiting = null; root.removeCallbacks(settleTarget)
         if (now.same(target)) return
         val s = spanOf(dragItem)
-        if (target != null && now is Target.Home && bentos[now.page].taken(now.col, now.row, s[0], s[1], dragItem?.let { keyOf(it) } ?: "centre")) { waiting = now; root.postDelayed(settleTarget, 340) }
+        // Passing over a widget on the way to somewhere else isn't stacking.
+        if (target != null && now is Target.Into && Stacks.fits(now.i)) { waiting = now; root.postDelayed(settleTarget, 220) }
+        else if (target != null && now is Target.Home && bentos[now.page].taken(now.col, now.row, s[0], s[1], dragItem?.let { keyOf(it) } ?: "centre")) { waiting = now; root.postDelayed(settleTarget, 340) }
         else aim(now)
     }
 
@@ -1943,11 +2002,12 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         preview(now)
     }
 
-    /** The app or folder that the dragged app would go together with here. */
+    /** The app or folder that the dragged app would go together with here, or the widget a dragged widget would be stacked with. */
     private fun intoAt(page: Int, x: Float, y: Float): Item? {
-        val d = dragItem?.takeIf { it.type == "app" } ?: return null
+        val d = dragItem?.takeIf { it.type == "app" || Stacks.fits(it) } ?: return null
         val (e, far) = bentos[page].under(x, y) ?: return null
         val i = store.homeItems().firstOrNull { it !== d && keyOf(it) == e.key } ?: return null
+        if (Stacks.fits(d)) return i.takeIf { Stacks.fits(it) && far < 0.2f && Stacks.roomFor(it, d) }
         val room = if (i.type == "folder") 0.42f else if (i.type == "app") 0.34f else return null
         return i.takeIf { far < room }
     }
@@ -1956,7 +2016,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (y < sysTop + dp(62f)) return Target.Away
         val r = IntArray(2); root.getLocationOnScreen(r)
         val d = AppRepo.rectOf(dock)
-        if (!dragCentre && dragItem?.type != "widget" && dragItem?.type != "card" && y + r[1] > d.top - dp(12f)) {
+        if (!dragCentre && dragItem?.let { Stacks.fits(it) } != true && y + r[1] > d.top - dp(12f)) {
             val slot = ((x + r[0] - d.left - dp(8f)) / ((d.width() - dp(16f)) / Store.DOCK)).toInt().coerceIn(0, Store.DOCK - 1)
             return Target.Dock(slot)
         }
@@ -1980,9 +2040,19 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         centreCell = centreBefore
     }
 
+    private var glowing: View? = null
+    /** Lights up the widget or stack that the dragged one would join. */
+    private fun glow(i: Item, on: Boolean) {
+        val v = viewOf(i) ?: return
+        if (on == (glowing === v)) return
+        glowing = if (on) v else null
+        v.foreground = if (on) GradientDrawable().apply { cornerRadius = dp(22f); setColor(withAlpha(ACCENT, 0x33)); setStroke(dpi(3), ACCENT) } else null
+        v.animate().scaleX(if (on) 0.95f else 1f).scaleY(if (on) 0.95f else 1f).setDuration(140).start()
+    }
+
     /** Shows how things would lie if the finger were lifted now. */
     private fun preview(t: Target) {
-        for (i in store.homeItems()) tiles[i.id]?.hot = t is Target.Into && t.i === i
+        for (i in store.homeItems()) if (Stacks.fits(i)) glow(i, t is Target.Into && t.i === i) else tiles[i.id]?.hot = t is Target.Into && t.i === i
         bin?.background = if (t is Target.Away) rect(0xF2C5402F.toInt(), dp(24f)) else GlassDrawable(Look(false), dp(24f), strong = true)
         for (s in 0 until Store.DOCK) dock.getChildAt(s).background = if (t is Target.Dock && t.slot == s) rect(look.press, dp(22f)) else null
         // The rest stays where it is, or the thing under the finger could move away.
@@ -2011,6 +2081,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         root.removeCallbacks(turnPage); root.removeCallbacks(turnAgain); edge = 0
         waiting?.let { if (!cancelled) aim(it) }; waiting = null; root.removeCallbacks(settleTarget)
         tiles.values.forEach { it.hot = false }
+        glowing?.let { it.foreground = null; it.animate().cancel(); it.scaleX = 1f; it.scaleY = 1f }; glowing = null
         val t = if (cancelled) null else target
         val from = heldFrom; val made = heldMake != null
         var what = if (dragNew) "${item0()} added" else "${item0()} moved"
@@ -2067,7 +2138,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         }
         if (t is Target.Into && g != null) {
             // It shrinks into the tile it was dropped on.
-            val at = tiles[t.i.id]?.let { AppRepo.rectOf(it) }; val o = IntArray(2); root.getLocationOnScreen(o)
+            val at = viewOf(t.i)?.let { AppRepo.rectOf(it) }; val o = IntArray(2); root.getLocationOnScreen(o)
             land()
             if (at != null) g.animate().x(at.exactCenterX() - o[0] - g.width / 2f).y(at.exactCenterY() - o[1] - g.height / 2f).scaleX(0.2f).scaleY(0.2f).alpha(0f).setDuration(170).withEndAction { overlay.removeView(g) }.start() else overlay.removeView(g)
             return
@@ -2148,7 +2219,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             ResizeFrame.BOTTOM -> h = (h0 + steps).coerceIn(1, maxOf(1, bento.rows - r0))
             else -> h = (h0 - steps).coerceIn(1, r0 + h0)
         }
-        if (item.type == "widget" || item.type == "card") { if (item.spanX == w && item.spanY == h) return; item.spanX = w; item.spanY = h }
+        if (Stacks.fits(item)) { if (item.spanX == w && item.spanY == h) return; item.spanX = w; item.spanY = h }
         else {
             // Apps come in three sizes: 1 by 1, 2 by 1 and 2 by 2.
             val big = if (across) (if (w < 2) 0 else if (h0 == 2) 2 else 1) else if (h >= 2) 2 else if (w0 >= 2) 1 else 0
@@ -2482,7 +2553,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val scrim = veil { dismissMenu() }
         overlay.addView(scrim, FrameLayout.LayoutParams(-1, -1))
         overlay.addView(v, FrameLayout.LayoutParams(min(root.width - dpi(24), dpi(420)), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = sysBottom + dpi(14) })
-        (v as? HomeSheet)?.enter()
+        (v as? HomeSheet)?.enter(); (v as? StackSheet)?.enter()
         menuCard = v; menuScrim = scrim
     }
 
@@ -2683,6 +2754,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val app = AppRepo.apps.firstOrNull { it.pkg == item.pkg && it.serial == item.user } ?: AppRepo.apps.firstOrNull { it.pkg == item.pkg }
         val entries = ArrayList<MenuEntry>()
         if (!store.locked) entries.add(MenuEntry("Remove", glyph = "remove", tile = true) { removeItem(item) })
+        if (!store.locked) entries.add(MenuEntry("Stack", glyph = "pages", tile = true) { openStack(item) })
         if (info?.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0) entries.add(MenuEntry("Set up", glyph = "tune", tile = true) {
             try { host.startAppWidgetConfigureActivityForResult(this, item.widgetId, 0, REQ_AGAIN, null) } catch (_: Exception) { toast("This widget can't be set up again") }
         })
@@ -2734,6 +2806,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val entries = ArrayList<MenuEntry>()
         entries.add(MenuEntry("Edit", glyph = "note", tile = true) { startActivity(MakerActivity.edit(this, item.id)) })
         entries.add(MenuEntry("Refine", glyph = "spark", tile = true) { startActivity(MakerActivity.edit(this, item.id).putExtra(MakerActivity.TYPE, true)) })
+        if (!store.locked) entries.add(MenuEntry("Stack", glyph = "pages", tile = true) { openStack(item) })
         if (!store.locked) entries.add(MenuEntry("Remove", glyph = "remove", tile = true) { removeItem(item) })
         if (store.locked) entries.add(MenuEntry("Unlock the layout", glyph = "lock", sub = "To move, resize or remove things") { lock(false) })
         val text = when (spec.kind) { CardKind.LIST -> spec.items.joinToString("\n") { (if (it.second) "☑ " else "☐ ") + it.first }; CardKind.NOTE -> spec.text; else -> null }
@@ -2744,6 +2817,100 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             boxSizes(item, if (spec.kind.sy == 1) listOf(2 to 1, 3 to 1, 6 to 1, 2 to 2) else listOf(3 to 1, 2 to 2, 3 to 2, 3 to 3, 6 to 2)),
             CARD_COLOURS.mapIndexed { i, (c, n) -> ColourChoice(c, n, spec.colour == i) { spec.colour = i; item.data = spec.toJson(); commitRebuild("Colour changed") } }, lift = v)
         if (!store.locked) frameFor(item)
+    }
+
+    // ---- stacks
+
+    private fun stackMenu(item: Item, kid: Item, v: StackView) {
+        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        val off = store.locked
+        val entries = ArrayList<MenuEntry>()
+        if (!off) entries.add(MenuEntry("Edit stack", glyph = "pages", tile = true) { openStack(item) })
+        val spec = if (kid.type == "card") CardSpec.from(kid.data) else null
+        val app = if (kid.type == "widget") AppRepo.apps.firstOrNull { it.pkg == kid.pkg && it.serial == kid.user } ?: AppRepo.apps.firstOrNull { it.pkg == kid.pkg } else null
+        if (spec != null) entries.add(MenuEntry("Edit card", glyph = "note", tile = true) { startActivity(MakerActivity.edit(this, kid.id)) })
+        else {
+            val info = awm.getAppWidgetInfo(kid.widgetId)
+            if (info?.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0) entries.add(MenuEntry("Set up", glyph = "tune", tile = true) {
+                try { host.startAppWidgetConfigureActivityForResult(this, kid.widgetId, 0, REQ_AGAIN, null) } catch (_: Exception) { toast("This widget can't be set up again") }
+            })
+            if (app != null) entries.add(MenuEntry("Open app", glyph = "grid", tile = true) { store.bumpLaunch(app.useKey); AppRepo.launch(this, app, v) })
+        }
+        if (!off) {
+            entries.add(MenuEntry("Take out", glyph = "up", tile = true) { takeFromStack(item, kid) })
+            entries.add(MenuEntry("Remove", glyph = "remove", tile = true) { deleteFromStack(item, kid) })
+            entries.add(MenuEntry("Take the stack apart", glyph = "grid", sub = "Everything gets its own place again") { unstack(item) })
+            entries.add(MenuEntry("Remove the whole stack", glyph = "delete", danger = true) { removeItem(item) })
+        } else entries.add(MenuEntry("Unlock the layout", glyph = "lock", sub = "To move, resize or remove things") { lock(false) })
+        hold(item, null, v)
+        showMenu(AppRepo.rectOf(v).apply { inset(-dpi(8), -dpi(8)) }, entries, MenuHead(labelFor(kid), "${item.kids.indexOf(kid) + 1} of ${item.kids.size} in this stack", partIcon(kid)),
+            boxSizes(item, listOf(2 to 2, 3 to 2, 4 to 2, 6 to 2, 6 to 3)), lift = v)
+        if (!off) frameFor(item)
+    }
+
+    private fun partIcon(i: Item): Drawable = when (i.type) {
+        "card" -> glyphPlate(CardSpec.from(i.data)?.kind?.glyph ?: "note")
+        "widget" -> (AppRepo.apps.firstOrNull { it.pkg == i.pkg && it.serial == i.user } ?: AppRepo.apps.firstOrNull { it.pkg == i.pkg })?.let { IconCache.forApp(this, it, pal, store.themed) } ?: glyphPlate("widgets")
+        else -> glyphPlate("pages")
+    }
+
+    private fun partAbout(i: Item): String = when (i.type) {
+        "card" -> CardSpec.from(i.data)?.kind?.let { "${it.title} card" } ?: "Card"
+        "widget" -> AppRepo.apps.firstOrNull { it.pkg == i.pkg }?.let { "${it.label} widget" } ?: "Widget"
+        else -> i.kids.joinToString { labelFor(it) }
+    }
+
+    private fun openStack(item: Item) = showSheet(StackSheet(this, look, item, object : StackSheet.Host {
+        override fun name(i: Item) = labelFor(i)
+        override fun about(i: Item) = partAbout(i)
+        override fun icon(i: Item) = partIcon(i)
+        override fun show(i: Item) { Stacks.show(store, item.id, i.id, true); dismissMenu(); stacks[item.id]?.turnTo(i.id) }
+        override fun order(ids: List<Long>) {
+            if (item.kids.map { it.id } == ids) return
+            // What is on top stays on top.
+            Stacks.show(store, item.id, Stacks.current(store, item), true)
+            item.kids.sortBy { ids.indexOf(it.id) }
+            commitRebuild("Stack reordered")
+        }
+        override fun takeOut(i: Item) { dismissMenu(); takeFromStack(item, i) }
+        override fun delete(i: Item) { dismissMenu(); deleteFromStack(item, i) }
+        override fun smart(on: Boolean) { item.smart = on; commitRebuild("Smart order ${if (on) "on" else "off"}") }
+        override fun addWidget() { dismissMenu(); pickWidget(null, item) }
+        override fun addCard() { dismissMenu(); startActivity(MakerActivity.of(this@HomeActivity).putExtra(MakerActivity.INTO, item.id)) }
+        override fun addFromHome() { dismissMenu(); stackFromHome(item) }
+    }))
+
+    private fun stackFromHome(item: Item) {
+        val all = store.homeItems().filter { it !== item && Stacks.fits(it) }
+        if (all.isEmpty()) { toast("There are no other widgets or cards on the home screen"); return }
+        showPicker(this, pal, "Move into this stack", all.map { PickRow("${it.id}", labelFor(it), partAbout(it), partIcon(it)) }, true, emptySet(), "Stack") { sel ->
+            var at = item; var n = 0
+            for (i in all) if ("${i.id}" in sel && Stacks.roomFor(at, i)) { val top = Stacks.parts(i).first().id; at = Stacks.put(store.items, at, i) { store.nextId() }; Stacks.show(store, at.id, top, true); n++ }
+            if (n == 0) return@showPicker
+            if (n < sel.size) toast("A stack holds up to ${Stacks.MOST}")
+            if (commitRebuild("Stacked")) undoSnack("Stacked")
+        }
+    }
+
+    /** Things that left a stack look for a place of their own. */
+    private fun settleOut(out: List<Item>, what: String) {
+        for (i in out) { i.container = "home"; i.col = -1; i.row = -1; i.page = -1; store.items.add(i) }
+        first(null)
+        if (commitRebuild(what)) { placeNew(); undoSnack(what) }
+    }
+
+    private fun takeFromStack(item: Item, kid: Item) { Stacks.drop(store.items, item, kid); settleOut(listOf(kid), "${labelFor(kid)} taken out") }
+
+    private fun deleteFromStack(item: Item, kid: Item) {
+        val n = labelFor(kid)
+        Stacks.drop(store.items, item, kid)
+        if (commitRebuild("$n removed")) undoSnack("$n removed")
+    }
+
+    private fun unstack(item: Item) {
+        val out = item.kids.drop(1)
+        for (k in out) Stacks.drop(store.items, item, k)
+        settleOut(out, "Stack taken apart")
     }
 
     // ---- folders
@@ -2841,8 +3008,14 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         showPage(it.page); undoSnack("$name added")
     }
 
-    /** Puts [app] into the folder [at], or makes a folder of the two. Says what happened. */
+    /** Puts [app] into the folder [at], or makes a folder of the two. Widgets and cards make a stack. Says what happened. */
     private fun join(app: Item, at: Item): String {
+        if (Stacks.fits(app)) {
+            val top = if (app.type == "stack") Stacks.current(store, app) else app.id
+            val s = Stacks.put(store.items, at, app) { store.nextId() }
+            Stacks.show(store, s.id, top, true)
+            return if (at === s) "Added to the stack" else "Stack made"
+        }
         val key = "${app.pkg}/${app.cls}@${app.user}"
         val e = Folders.entry(key)
         store.items.remove(app)
@@ -2942,7 +3115,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     }
 
     private fun pickRemove() {
-        val homes = store.homeItems().filter { it.type != "widget" }
+        val homes = store.homeItems().filter { it.type != "widget" && it.type != "stack" }
         if (homes.isEmpty()) { toast("Nothing to remove"); return }
         val rows = homes.map { PickRow(it.id.toString(), labelFor(it), null, iconFor(it)) }
         showPicker(this, pal, "Remove from home", rows, true, emptySet(), "Remove") { sel ->
@@ -2954,13 +3127,13 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         }
     }
 
-    private fun pickWidget(e: AppEntry? = null) {
+    private fun pickWidget(e: AppEntry? = null, into: Item? = null) {
         showWidgetPicker(this, pal, awm, e?.pkg, e?.label, e?.user) { p ->
             // the widget's own size in cells maps straight onto the 6-column home grid; Resize changes it later
             val (cw, ch) = widgetCells(this, p)
             pendingSx = cw.coerceIn(1, 6); pendingSy = ch.coerceIn(1, 4)
             if (drawer.isOpen) drawer.close(true)
-            pendingItem = null
+            pendingItem = null; pendingStack = into?.id ?: -1
             addWidget(p)
         }
     }
@@ -2991,7 +3164,18 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         pendingItem = null
         if (back != null) {
             missing.remove(back.id)
-            if (back in store.items) { back.widgetId = id; commitRebuild(); return }
+            if (back in store.all()) { back.widgetId = id; commitRebuild(); return }
+        }
+        val at = store.items.firstOrNull { it.id == pendingStack }
+        pendingStack = -1
+        if (at != null) {
+            val w = Item(store.nextId(), "widget", "home", -1, -1).apply { spanX = pendingSx; spanY = pendingSy; widgetId = id }
+            if (Stacks.roomFor(at, w)) {
+                val s = Stacks.put(store.items, at, w) { store.nextId() }
+                Stacks.show(store, s.id, w.id, true)
+                if (commitRebuild("Added to the stack")) undoSnack("Added to the stack")
+                return
+            }
         }
         val it = Item(store.nextId(), "widget", "home", -1, -1).apply { spanX = pendingSx; spanY = pendingSy; widgetId = id; page = pageFor(spanX, spanY) }
         store.items.add(it)

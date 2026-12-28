@@ -1,0 +1,4 @@
+<resources>
+    <item name="stack_up" type="id" />
+    <item name="stack_down" type="id" />
+</resources>

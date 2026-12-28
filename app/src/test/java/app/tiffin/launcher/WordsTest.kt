@@ -110,4 +110,13 @@ class WordsTest {
         assertEquals(LocalDate.of(2027, 5, 1), Dates.next(c, now.toLocalDate())!!.toLocalDate())
         assertNull(CardSpec.from("{\"k\":\"script\"}")); assertNull(CardSpec.from("not a card")); assertNotNull(CardSpec.from("{\"k\":\"clocks\",\"z\":[[\"X\",\"No/Where\"]]}"))
     }
+
+    private fun stack(s: String) = Describe.local(store, model, s)?.takeIf { it.stacked }?.steps?.map { (it as Step.Card).spec.kind }
+
+    @Test fun stacks() {
+        assertEquals(listOf(CardKind.WEATHER, CardKind.TODAY), stack("a stack with weather and today"))
+        assertEquals(listOf(CardKind.CLOCKS, CardKind.WEATHER, CardKind.PROGRESS), stack("make me a smart stack of clocks for London and Tokyo, weather and year progress"))
+        assertNull(stack("stack of weather"))
+        assertNull(stack("stack of weather and nonsense words"))
+    }
 }

@@ -23,8 +23,8 @@ sealed class Step {
     class Change(val option: Option, val value: String) : Step()
 }
 
-/** What a sentence comes down to. It is shown first, and only carried out when the user says so. */
-class Plan(val steps: List<Step>, val say: String = "", val ai: Boolean = false)
+/** What a sentence comes down to. It is shown first, and only carried out when the user says so. [stacked] puts its cards together in one spot. */
+class Plan(val steps: List<Step>, val say: String = "", val ai: Boolean = false, val stacked: Boolean = false)
 
 /** Turns a sentence into a [Plan]. Plain ones are understood on the phone; the rest can go to Claude, with the user's own key. */
 object Describe {
@@ -39,6 +39,7 @@ object Describe {
         val s = whole.replaceFirst(lead, "").replace(rx("\\s+(?:card|widget)\\s*$"), "").trim()
         fun card(k: CardKind, f: CardSpec.() -> Unit) = CardSpec(k).apply(f).takeIf { it.missing() == null }?.let { colour(whole, it); Plan(listOf(Step.Card(it))) }
 
+        rx("^(?:smart )?stack\\b\\s*(?:of|with|for)?\\s*:?\\s*(.+)$").find(s)?.let { m -> stack(store, model, parts(m.groupValues[1]))?.let { return Plan(it, stacked = true) } }
         rx("^(?:sticky )?note\\b\\s*(?:that says|to self|saying)?\\s*:?\\s*(.+)$").find(s)?.let { m -> return card(CardKind.NOTE) { this.text = m.groupValues[1].trim() } }
         val lines = whole.lines().map { it.trim() }.filter { it.isNotEmpty() }
         rx("^((?:.{0,24}?\\b)?(?:check)?list|to-?dos?|to do(?: list)?)\\b(?: called ([^:\\n]+?))?\\s*(?::|\\bwith\\b|\\bof\\b|-|\\n)\\s*(.+)$").find(s)?.let { m ->
@@ -76,6 +77,19 @@ object Describe {
             }
         }
         return null
+    }
+
+    /** Every part has to be a card. "Clocks for London and Tokyo" is one of them, so a part that means nothing goes with the one before. */
+    private fun stack(store: Store, model: ShelfModel, p: List<String>): List<Step.Card>? {
+        fun from(i: Int): List<Step.Card>? {
+            if (i == p.size) return emptyList()
+            for (j in i + 1..minOf(p.size, i + 5)) {
+                val c = local(store, model, p.subList(i, j).joinToString(" and "))?.steps?.singleOrNull() as? Step.Card ?: continue
+                from(j)?.let { return listOf(c) + it }
+            }
+            return null
+        }
+        return from(0)?.takeIf { it.size in 2..Stacks.MOST }
     }
 
     /** Puts a colour that was named on the card. True when there was one. */
@@ -145,6 +159,7 @@ object Describe {
             "- progress: from is year, month, week or day; or a start date in from and an end date in date, with a title.\n" +
             "colour is glass, blue, green, amber, coral or violet; glass unless a colour is asked for or clearly fits.\n\n" +
             "Cards can't show live news, scores, prices, messages, calendar entries, step counts or web pages. If that is what is wanted, use a prompt card if it helps, and say so in \"say\". Never invent live values.\n\n" +
+            "When asked for a stack, or for several cards in one spot, set \"stack\" to true and give each card as its own step. Otherwise it is false.\n\n" +
             "Settings (\"kind\" is the key, \"text\" the value):\n" + Options.all.joinToString("\n") { o -> "- ${o.key}: ${o.name}. Now ${o.get(store)}. Values: ${o.choices.joinToString { "${it.first} (${it.second})" }}" } + "\n\n" +
             "Folders: title, and either \"kind\" as the id of a shelf that keeps itself up to date, or items as exact app names.\nShelves: ${model.shelves.filter { it.id != ShelfModel.MOST }.joinToString { "${it.id} (${it.name})" }}\n" +
             (if (apps == null) "The app names are not shared with you. If you need them for a folder, return no steps and say that \"Share app names\" has to be switched on.\n" else "Apps: ${apps.map { it.label }.distinct().joinToString()}\n") +
@@ -154,7 +169,7 @@ object Describe {
     fun obj(props: Map<String, Any>) = mapOf("type" to "object", "additionalProperties" to false, "required" to props.keys.toList(), "properties" to props)
     private val shape: Map<String, Any> by lazy {
         val str = mapOf("type" to "string"); val list = mapOf("type" to "array", "items" to str)
-        obj(linkedMapOf("say" to str, "steps" to mapOf("type" to "array", "items" to obj(linkedMapOf(
+        obj(linkedMapOf("say" to str, "stack" to mapOf("type" to "boolean"), "steps" to mapOf("type" to "array", "items" to obj(linkedMapOf(
             "do" to mapOf("type" to "string", "enum" to listOf("card", "folder", "setting")), "kind" to str, "title" to str, "text" to str, "date" to str, "from" to str,
             "yearly" to mapOf("type" to "boolean"), "amount" to mapOf("type" to "number"), "items" to list,
             "colour" to mapOf("type" to "string", "enum" to CARD_COLOURS.map { it.second.lowercase() }))))))
@@ -250,19 +265,29 @@ object Describe {
             }
         }
         val say = o.optString("say").trim().take(240)
-        if (out.isEmpty() && say.isEmpty()) null else Plan(out, say, true)
+        if (out.isEmpty() && say.isEmpty()) null else Plan(out, say, true, o.optBoolean("stack") && out.count { it is Step.Card } > 1)
     } catch (_: Exception) { null }
 
     // ---- carrying it out
 
-    /** Does what the plan says and remembers how it was before. The home screen finds the places. */
-    fun carryOut(store: Store, plan: Plan) {
+    /** Does what the plan says and remembers how it was before. The home screen finds the places. Cards go in with [into], when that is given. */
+    fun carryOut(store: Store, plan: Plan, into: Long = -1) {
         if (plan.steps.isEmpty()) return
-        val what = when (val s = plan.steps.singleOrNull()) { is Step.Card -> "${s.spec.name()} added"; is Step.Folder -> "${s.name} added"; is Step.Change -> "${s.option.name}: ${s.option.label(s.value)}"; null -> "${plan.steps.size} changes made" }
+        val what = when (val s = plan.steps.singleOrNull()) { is Step.Card -> "${s.spec.name()} added"; is Step.Folder -> "${s.name} added"; is Step.Change -> "${s.option.name}: ${s.option.label(s.value)}"; null -> if (plan.stacked) "Stack added" else "${plan.steps.size} changes made" }
         val changes = plan.steps.filterIsInstance<Step.Change>()
         History.push(History.now(store, what, Options.read(store, changes.map { it.option.key })))
+        var at = store.items.firstOrNull { it.id == into && Stacks.fits(it) }
+        val new = at == null
         for (s in plan.steps) when (s) {
-            is Step.Card -> store.items.add(Item(store.nextId(), "card", "home", -1, -1).apply { page = -1; spanX = s.sx; spanY = s.sy; data = s.spec.toJson() })
+            is Step.Card -> {
+                val i = Item(store.nextId(), "card", "home", -1, -1).apply { page = -1; spanX = s.sx; spanY = s.sy; data = s.spec.toJson() }
+                val on = at
+                if (on != null && Stacks.roomFor(on, i)) {
+                    at = Stacks.put(store.items, on, i) { store.nextId() }.also { st ->
+                        if (new) { st.spanX = maxOf(st.spanX, i.spanX); st.spanY = maxOf(st.spanY, i.spanY) } else Stacks.show(store, st.id, i.id, true)
+                    }
+                } else { store.items.add(i); if (plan.stacked && on == null) at = i }
+            }
             is Step.Folder -> {
                 val keys = s.apps.map { it.key }.toSet()
                 // Small tiles of the same apps move in. Bigger ones were made big for a reason.

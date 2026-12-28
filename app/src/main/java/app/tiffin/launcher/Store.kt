@@ -21,24 +21,29 @@ class Item(var id: Long, var type: String, var container: String, var col: Int, 
     var base = 0                 // tier of the starting layout (restored by the morning reset)
     var pinned = false           // pinned tiles skip re-ranking and the morning reset
     var data: String? = null     // cards: what is on it; folders: what is in it
+    val kids = ArrayList<Item>() // stacks only: the widgets and cards in it, in order
+    var smart = true             // stacks only: may bring up what fits the moment
 
-    fun toJson() = JSONObject().apply {
+    fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("type", type); put("c", container); put("col", col); put("row", row); put("pg", page)
         put("sx", spanX); put("sy", spanY); put("user", user); put("wid", widgetId)
         put("tier", tier); put("base", base); put("pin", pinned)
         pkg?.let { put("pkg", it) }; cls?.let { put("cls", it) }; sid?.let { put("sid", it) }
         data?.let { put("d", it) }
+        if (type == "stack") { put("kids", JSONArray().also { a -> kids.forEach { a.put(it.toJson()) } }); put("smart", smart) }
         label?.let { put("label", it) }; uri?.let { put("uri", it) }; icon?.let { put("icon", it) }
     }
 
     companion object {
-        fun from(o: JSONObject) = Item(o.getLong("id"), o.getString("type"), o.getString("c"), o.getInt("col"), o.getInt("row")).apply {
+        fun from(o: JSONObject): Item = Item(o.getLong("id"), o.getString("type"), o.getString("c"), o.getInt("col"), o.getInt("row")).apply {
             page = o.optInt("pg", 0); spanX = o.optInt("sx", 1); spanY = o.optInt("sy", 1); user = o.optLong("user", 0); widgetId = o.optInt("wid", -1)
             tier = o.optInt("tier", 0); base = o.optInt("base", 0); pinned = o.optBoolean("pin", false)
             data = o.optString("d", "").ifEmpty { null }
             pkg = o.optString("pkg", "").ifEmpty { null }; cls = o.optString("cls", "").ifEmpty { null }
             sid = o.optString("sid", "").ifEmpty { null }; label = o.optString("label", "").ifEmpty { null }
             uri = o.optString("uri", "").ifEmpty { null }; icon = o.optString("icon", "").ifEmpty { null }
+            o.optJSONArray("kids")?.let { a -> for (i in 0 until a.length()) kids.add(from(a.getJSONObject(i))) }
+            smart = o.optBoolean("smart", true)
         }
     }
 }
@@ -83,7 +88,7 @@ class Store private constructor(val ctx: Context) {
 
     /** Never one that was used before, by something in the undo list or something just removed. */
     @Synchronized fun nextId(): Long { seen(); return ++History.lastId }
-    private fun seen() { History.lastId = maxOf(History.lastId, items.maxOfOrNull { it.id } ?: 0L) }
+    private fun seen() { History.lastId = maxOf(History.lastId, all().maxOfOrNull { it.id } ?: 0L) }
 
     /** Which layout generation was seeded. The redesign is generation 2. */
     var layoutGen: Int
@@ -343,6 +348,8 @@ class Store private constructor(val ctx: Context) {
     }
 
     // ---- layout helpers ----
+    /** Everything there is, with what is inside stacks. */
+    fun all(): List<Item> = items + items.flatMap { it.kids }
     fun homeItems() = items.filter { it.container == "home" }
     /** The apps that are sized by use: the ones on the first page. */
     fun rankedApps() = items.filter { it.container == "home" && it.type == "app" && it.page == 0 }

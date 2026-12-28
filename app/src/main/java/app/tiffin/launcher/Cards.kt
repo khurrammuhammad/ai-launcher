@@ -500,7 +500,7 @@ object Brief {
             if (d <= 1) out.add("clock" to "Alarm at ${fmt.format(at)}${if (d == 1L) " tomorrow" else ""}")
         }
         val day = LocalDate.now()
-        store.items.filter { it.type == "card" }.mapNotNull { CardSpec.from(it.data) }.filter { it.kind == CardKind.COUNTDOWN }
+        store.all().filter { it.type == "card" }.mapNotNull { CardSpec.from(it.data) }.filter { it.kind == CardKind.COUNTDOWN }
             .mapNotNull { c -> Dates.next(c, day)?.let { c to ChronoUnit.DAYS.between(day, it.toLocalDate()) } }.filter { it.second in 0..30 }.minByOrNull { it.second }?.let { (c, n) ->
                 out.add("glass" to if (n == 0L) "${c.name()} is today" else if (n == 1L) "${c.name()} is tomorrow" else "${c.name()} in $n days")
             }
