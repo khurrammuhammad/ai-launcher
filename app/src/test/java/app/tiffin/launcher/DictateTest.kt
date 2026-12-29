@@ -29,6 +29,11 @@ class DictateTest {
         val t = Tidy.hearing(false, listOf("Xiomara"), "English (India)", true); assertTrue(t.contains("Xiomara") && t.contains("English (India)") && t.contains("ums")); assertFalse(t.contains("<spoken>"))
         assertFalse(Tidy.hearing(false, emptyList(), "English", false).contains("ums"))
     }
+    @Test fun mixed() {
+        val a = Tidy.hearing(false, emptyList(), "English (India)", true); val b = Tidy.hearing(false, emptyList(), "English (India)", false, true)
+        assertTrue(a.contains("Hinglish") && a.contains("its own script.") && a.contains("Never translate")); assertTrue(b.contains("Write everything in Latin letters") && b.contains("Never translate")); assertFalse(b.contains("on its own"))
+        assertTrue(Tidy.brief(false, emptyList()).contains("Hinglish"))
+    }
     @Test fun recording() {
         val w = Mic.wav(ByteArray(3200)); assertEquals(3244, w.size); assertEquals("RIFF", String(w, 0, 4)); assertEquals("data", String(w, 36, 4)); assertEquals(16000, java.nio.ByteBuffer.wrap(w).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(24))
         assertEquals(0f, Mic.loud(ByteArray(3200))); assertTrue(Mic.loud(ByteArray(3200) { if (it % 2 == 1) (if (it % 4 == 1) 16 else -16).toByte() else 0 }) > 0.6f)

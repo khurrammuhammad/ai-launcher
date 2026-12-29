@@ -54,6 +54,7 @@ class AnswersActivity : PageActivity() {
             link("Who listens", if (ear != null) "${ear.name}. It gets the recording, which goes to Google" else if (Models.on(store, Service.GEMINI)) "Your phone. Gemini hears a lot better" else "Your phone. Connect Gemini to let it listen instead") { listener() }
             toggle("Tidy up what I say", "A model takes out the ums and second thoughts, and adds punctuation. Speak to change text that is already in the box", store.aiTidy) { store.aiTidy = it; build() }
             if (store.aiTidy && ear == null && on.isNotEmpty()) link("Tidied up by", store.aiTidier?.name ?: Models.quick(store)?.let { "The quickest you have: ${it.name}" } ?: "Loading models…") { tidier() }
+            if (ear != null || store.aiTidy) toggle("Always use English letters", "Hindi, Urdu and others are written as in chats: kal milte hain. Mixed with English, as in Hinglish, they always are", store.aiLatin) { store.aiLatin = it }
             link("Words to know", Tidy.words(store).let { if (it.isEmpty()) "Names and terms, spelled your way" else it.joinToString(", ") }) { names() }
         }
         card(col, "Chats") {
