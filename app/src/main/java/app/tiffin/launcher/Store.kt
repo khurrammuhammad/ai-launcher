@@ -119,6 +119,16 @@ class Store private constructor(val ctx: Context) {
     var wallNight: Boolean
         get() = sp.getBoolean("wallNight", false)
         set(v) = sp.edit().putBoolean("wallNight", v).apply()
+    /** The same for the lock screen. The number is -1 while it shows the wallpaper of the home screen. */
+    var lockWall: String
+        get() = sp.getString("lockWall", "") ?: ""
+        set(v) = sp.edit().putString("lockWall", v).apply()
+    var lockWallId: Int
+        get() = sp.getInt("lockWallId", -1)
+        set(v) = sp.edit().putInt("lockWallId", v).apply()
+    var lockWallNight: Boolean
+        get() = sp.getBoolean("lockWallNight", false)
+        set(v) = sp.edit().putBoolean("lockWallNight", v).apply()
     /** Whether dark text goes with it. */
     var wallLight: Boolean
         get() = sp.getBoolean("wallLight", false)

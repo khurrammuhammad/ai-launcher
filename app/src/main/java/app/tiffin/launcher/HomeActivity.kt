@@ -609,7 +609,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     /** The dark or light version of a wallpaper that has both. */
     private fun followNight() {
-        if (!store.wall.contains("\"pair\":true") || studio != null) return
+        if (studio != null || listOf(store.wall, store.lockWall).none { it.contains("\"pair\":true") }) return
         val night = isNight
         worker.execute { if (Walls.follow(applicationContext, store, night)) ui.post { if (!isDestroyed && resumed) freshColours() } }
     }

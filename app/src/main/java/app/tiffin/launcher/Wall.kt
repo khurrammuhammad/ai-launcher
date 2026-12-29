@@ -408,7 +408,7 @@ object Walls {
 
     /** Deletes copies of photos that no wallpaper uses any more. */
     fun sweep(ctx: Context, store: Store, but: String = "") {
-        val keep = saved(ctx, store).map { it.photo } + (Wall.parse(store.wall)?.photo ?: "") + but
+        val keep = saved(ctx, store).map { it.photo } + (Wall.parse(store.wall)?.photo ?: "") + (Wall.parse(store.lockWall)?.photo ?: "") + but
         dir(ctx).listFiles()?.forEach { if (it.name !in keep) it.delete() }
     }
 
@@ -425,6 +425,13 @@ object Walls {
     /** Whether the wallpaper on the home screen is the one Tiffin put there last. */
     fun ours(ctx: Context, store: Store) = store.wall.isNotEmpty() && try { WallpaperManager.getInstance(ctx).getWallpaperId(WallpaperManager.FLAG_SYSTEM) == store.wallId } catch (_: Exception) { false }
 
+    /** The same for the lock screen, which may show the wallpaper of the home screen. */
+    private fun lockOurs(ctx: Context, store: Store): Boolean {
+        if (store.lockWall.isEmpty()) return false
+        val id = try { WallpaperManager.getInstance(ctx).getWallpaperId(WallpaperManager.FLAG_LOCK) } catch (_: Exception) { return false }
+        return id == store.lockWallId && (id >= 0 || ours(ctx, store))
+    }
+
     /** True while a wallpaper is being set, when Android's answers about it can't be trusted. */
     @Volatile var setting = false
         private set
@@ -437,6 +444,9 @@ object Walls {
         else {
             val (w, h) = canvas(ctx, store).let { it[0] to it[1] }
             val b = render(ctx, if (night && k.pair) k.nightly() else k, w, h)
+            val lock = which and WallpaperManager.FLAG_LOCK != 0
+            // Setting only the home screen gives a lock screen that shared its wallpaper one of its own, with a new number.
+            val keptLock = !lock && lockOurs(ctx, store)
             if (b == null) "That photo is gone"
             else if (m.setBitmap(b, null, true, which) == 0) "Android didn't take this wallpaper"
             else {
@@ -446,17 +456,22 @@ object Walls {
                     store.wallSeed = try { Tone.main(android.app.WallpaperColors.fromBitmap(b)) } catch (_: Exception) { null }
                     store.wallId = m.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
                 }
+                if (lock) { store.lockWall = k.toJson().toString(); store.lockWallNight = night }
+                if (lock || keptLock) store.lockWallId = m.getWallpaperId(WallpaperManager.FLAG_LOCK)
                 null
             }
         }
     } catch (e: Exception) { android.util.Log.w("Tiffin", "wallpaper failed", e); "Couldn't set that wallpaper" } catch (_: OutOfMemoryError) { "There isn't enough memory free for that" }
     finally { setting = false; letGo() }
 
-    /** Swaps to the light or dark version of a pair. Leaves a wallpaper alone that was set somewhere else since. */
+    /** Swaps to the light or dark version of a pair, on the home screen and the lock screen. True when the home screen changed. Leaves a wallpaper alone that was set somewhere else since. */
     @Synchronized fun follow(ctx: Context, store: Store, night: Boolean): Boolean {
-        val k = Wall.parse(store.wall) ?: return false
-        if (!k.pair || store.wallNight == night || !ours(ctx, store)) return false
-        return put(ctx, store, k, WallpaperManager.FLAG_SYSTEM, night) == null
+        val home = Wall.parse(store.wall)?.takeIf { it.pair && store.wallNight != night && ours(ctx, store) }
+        val lock = Wall.parse(store.lockWall)?.takeIf { it.pair && store.lockWallNight != night && lockOurs(ctx, store) }
+        if (home != null && home == lock) return put(ctx, store, home, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK, night) == null
+        val done = home != null && put(ctx, store, home, WallpaperManager.FLAG_SYSTEM, night) == null
+        if (lock != null) put(ctx, store, lock, WallpaperManager.FLAG_LOCK, night)
+        return done
     }
 
     // ---- can it be read
