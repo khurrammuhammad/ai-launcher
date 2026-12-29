@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Launcher | Interaction study</title>
+    <link rel="stylesheet" href="study.css" />
+    <script defer src="study.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark" data-icon="grid"></span>AI Launcher <span class="subtitle">Interaction study</span>
+      </div>
+      <nav aria-label="Preview options">
+        <div class="modes">
+          <button id="dark" aria-pressed="true"><span data-icon="moon"></span>Dark</button>
+          <button id="light" aria-pressed="false"><span data-icon="sun"></span>Light</button>
+        </div>
+        <button id="solid" aria-pressed="false" title="Reduce transparency">
+          <span data-icon="layers"></span>Solid
+        </button>
+        <button id="reset" aria-label="Reset all previews" title="Reset all previews" data-icon="reset"></button>
+      </nav>
+    </header>
+    <main>
+      <section aria-label="Settings preview">
+        <div class="frame">
+          <div class="phone" id="prefs">
+            <div class="content"></div>
+          </div>
+        </div>
+        <h2>Settings</h2>
+        <p>Search for “lock” or explore a category.</p>
+      </section>
+      <section aria-label="Ask AI preview">
+        <div class="frame">
+          <div class="phone" id="ai">
+            <div class="content"></div>
+          </div>
+        </div>
+        <h2>Ask AI</h2>
+        <p>Try a saved prompt, change models or dictate.</p>
+      </section>
+      <section aria-label="Long-press preview">
+        <div class="frame">
+          <div class="phone" id="home">
+            <div class="content"></div>
+          </div>
+        </div>
+        <h2>Long press</h2>
+        <p>Dismiss, then hold Calendar or empty space.</p>
+      </section>
+    </main>
+    <footer>Local prototype · Simulated replies and actions · No data leaves this page</footer>
+  </body>
+</html>

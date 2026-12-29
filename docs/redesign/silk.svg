@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 848" preserveAspectRatio="none">
+<defs>
+  <radialGradient id="sky" cx=".95" cy=".44" r=".86">
+    <stop stop-color="#7ab5fc"/><stop offset=".26" stop-color="#4567b4"/><stop offset=".58" stop-color="#172b57"/><stop offset="1" stop-color="#070c1b"/>
+  </radialGradient>
+  <linearGradient id="ice" x1="0" y1="0" x2=".5" y2="1">
+    <stop stop-color="#f4edff"/><stop offset=".18" stop-color="#adbfff"/><stop offset=".42" stop-color="#729dff"/><stop offset=".78" stop-color="#153989"/><stop offset="1" stop-color="#080b28"/>
+  </linearGradient>
+  <linearGradient id="silk" x1="0" y1=".1" x2=".4" y2=".85">
+    <stop stop-color="#101832"/><stop offset=".35" stop-color="#243c84"/><stop offset=".68" stop-color="#5379de"/><stop offset=".85" stop-color="#abccff"/><stop offset=".94" stop-color="#faf0ff"/><stop offset="1" stop-color="#7c8ada"/>
+  </linearGradient>
+  <linearGradient id="lip" x1=".55" x2=".88" y1=".16" y2=".6">
+    <stop stop-color="#ccbaff"/><stop offset=".19" stop-color="#6c70d3"/><stop offset=".54" stop-color="#1b3373"/><stop offset="1" stop-color="#081328"/>
+  </linearGradient>
+  <linearGradient id="deep" x1=".36" x2=".68" y1=".24" y2=".54">
+    <stop stop-color="#a5edff"/><stop offset=".22" stop-color="#5499f0"/><stop offset=".54" stop-color="#233981"/><stop offset="1" stop-color="#090f28"/>
+  </linearGradient>
+  <radialGradient id="veil" cx=".53" cy=".37" r=".65">
+    <stop stop-color="#030719" stop-opacity=".68"/><stop offset=".64" stop-color="#06132f" stop-opacity="0"/><stop offset="1" stop-color="#030613" stop-opacity=".5"/>
+  </radialGradient>
+  <filter id="air"><feGaussianBlur stdDeviation="14"/></filter>
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves="3" stitchTiles="stitch"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0H390V848H0Z"/>
+<g filter="url(#air)">
+  <path fill="url(#ice)" d="M-50 115C116 113 364 298 439 590L-40 685Z"/>
+  <path fill="#142451" d="M-40 193Q326 300 452 707H-50Z"/>
+</g>
+<path fill="url(#silk)" d="M-20 164C156 195 234 447 450 460V740C149 658 191 342-20 301Z"/>
+<path fill="url(#lip)" d="M-20 299C184 330 172 660 450 656V862H-10Z"/>
+<path fill="url(#ice)" d="M420 97C309 210 384 487-10 676V865H425Z"/>
+<path fill="url(#deep)" d="M421 172C335 238 403 526-40 688V869H431Z"/>
+<path fill="url(#silk)" d="M-50 691C296 582 388 489 450 308V655C301 626 135 716-50 723Z"/>
+<path fill="url(#lip)" d="M-40 719C133 701 386 564 429 458V881H-40Z"/>
+<path fill="url(#deep)" d="M-20 778C190 645 374 694 412 620V878H-10Z"/>
+<path fill="url(#veil)" d="M0 0H390V848H0Z"/>
+<path filter="url(#grain)" opacity=".052" d="M0 0H390V848H0Z"/>
+</svg>
