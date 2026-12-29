@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import kotlin.math.abs
 import kotlin.math.exp
@@ -75,16 +76,32 @@ open class SidePanel(ctx: Context, private val fromLeft: Boolean) : FrameLayout(
     private var downX = 0f
     private var downY = 0f
     private var pulling = false
+    /** A sideways swipe the other way, which goes nowhere. It is taken from what is under the finger, so that isn't pressed. */
+    private var idle = false
+    private var theirs = false
+    private val spot = IntArray(2)
     private var vt: VelocityTracker? = null
+
+    /** Whether something under the finger can scroll sideways. */
+    private fun scrolls(g: ViewGroup, way: Int): Boolean = (0 until g.childCount).any { i ->
+        val v = g.getChildAt(i)
+        if (v.visibility != VISIBLE) return@any false
+        v.getLocationOnScreen(spot)
+        downX >= spot[0] && downX < spot[0] + v.width && downY >= spot[1] && downY < spot[1] + v.height && (v.canScrollHorizontally(way) || v is ViewGroup && scrolls(v, way))
+    }
 
     /** Shared by both touch paths. True once the page itself is being pulled. */
     private fun pull(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = ev.rawX; downY = ev.rawY; pulling = false; vt?.recycle(); vt = VelocityTracker.obtain() }
+            MotionEvent.ACTION_DOWN -> { downX = ev.rawX; downY = ev.rawY; pulling = false; idle = false; theirs = false; vt?.recycle(); vt = VelocityTracker.obtain() }
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.rawX - downX
                 val away = if (fromLeft) -dx else dx
-                if (!pulling && away > 1.5f * slop && away > 1.4f * abs(ev.rawY - downY)) { pulling = true; downX = ev.rawX; hideKeyboard() }
+                // A row that can still scroll that way keeps the swipe.
+                if (!pulling && !idle && !theirs && abs(dx) > slop && abs(dx) > abs(ev.rawY - downY)) theirs = scrolls(this, if (dx < 0) 1 else -1)
+                if (idle || theirs) Unit
+                else if (!pulling && -away > 1.5f * slop && -away > 1.4f * abs(ev.rawY - downY)) idle = true
+                else if (!pulling && away > 1.5f * slop && away > 1.4f * abs(ev.rawY - downY)) { pulling = true; downX = ev.rawX; hideKeyboard() }
                 else if (pulling) drag(1f - away / maxOf(1, width))
             }
         }
@@ -94,10 +111,10 @@ open class SidePanel(ctx: Context, private val fromLeft: Boolean) : FrameLayout(
             vt?.computeCurrentVelocity(1000)
             if (pulling) release(if (ev.actionMasked == MotionEvent.ACTION_UP) vt?.xVelocity ?: 0f else 0f)
             vt?.recycle(); vt = null
-            val was = pulling; pulling = false
+            val was = pulling || idle; pulling = false; idle = false
             return was
         }
-        return pulling
+        return pulling || idle
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent) = pull(ev)
