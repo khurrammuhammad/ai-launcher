@@ -135,7 +135,13 @@ enum class Ask(val glyph: String, val short: String, val title: String, val why:
         "Open notification access",
     );
 
-    fun on(ctx: Context): Boolean = when (this) {
+    /** False in the build that leaves out the service this needs, so that Google Play Protect lets it be installed. */
+    fun built(ctx: Context): Boolean {
+        val c = when (this) { SLEEP -> SleepService::class.java; BADGES -> BadgeService::class.java; else -> return true }
+        return try { ctx.packageManager.getServiceInfo(android.content.ComponentName(ctx, c), PackageManager.ComponentInfoFlags.of(0)); true } catch (_: PackageManager.NameNotFoundException) { false }
+    }
+
+    fun on(ctx: Context): Boolean = built(ctx) && when (this) {
         USAGE -> Rank.hasUsageAccess(ctx)
         LOCATION -> granted(ctx, Manifest.permission.ACCESS_COARSE_LOCATION)
         CONTACTS -> granted(ctx, Manifest.permission.READ_CONTACTS)
@@ -176,6 +182,9 @@ enum class Ask(val glyph: String, val short: String, val title: String, val why:
 
     companion object {
         const val REQUEST = 700
+
+        /** What this build can ask for. */
+        fun offered(ctx: Context) = entries.filter { it.built(ctx) }
 
         private fun granted(ctx: Context, p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
@@ -251,7 +260,7 @@ class PermissionsActivity : PageActivity() {
     override fun fill(col: LinearLayout) {
         note(col, "AI Launcher works without any of these. Tap one to see what it's for.")
         card(col, null) {
-            for (a in Ask.entries) link(a.short, if (a.on(this@PermissionsActivity)) "On" else "Off") { startActivity(ExplainActivity.of(this@PermissionsActivity, a)) }
+            for (a in Ask.offered(this@PermissionsActivity)) link(a.short, if (a.on(this@PermissionsActivity)) "On" else "Off") { startActivity(ExplainActivity.of(this@PermissionsActivity, a)) }
         }
     }
 }

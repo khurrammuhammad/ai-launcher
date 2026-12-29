@@ -1043,6 +1043,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     fun panelMenu(key: String, v: View) {
         v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         val names = linkedMapOf("media" to ("Now playing" to "music"), "hours" to ("Weather for the next hours" to "cloud"), "recent" to ("Where you left off" to "clock"), "pairs" to ("Side by side" to "split"))
+        if (!Ask.BADGES.built(this)) names.remove("media")
         val (name, glyph) = names[key] ?: return
         fun set(on: Set<String>, what: String) { store.foldCards = on; commitRebuild(what); board.showAll() }
         val was = store.foldCards

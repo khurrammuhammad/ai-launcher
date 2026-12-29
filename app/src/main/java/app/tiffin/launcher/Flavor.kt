@@ -49,7 +49,7 @@ object Flavor {
 
     /** After "Skip" a double tap does nothing. Launcher settings can still turn it on. */
     fun explainSleep(act: HomeActivity): Boolean {
-        if (!act.store.sleepSkipped) act.startActivity(ExplainActivity.of(act, Ask.SLEEP))
+        if (!act.store.sleepSkipped && Ask.SLEEP.built(act)) act.startActivity(ExplainActivity.of(act, Ask.SLEEP))
         return true
     }
 

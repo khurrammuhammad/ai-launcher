@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play Protect refuses an APK opened from a browser, a chat or a file manager when it declares either of these,
+     even while both are switched off. This build leaves them out, and the features that need them with them. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service android:name="app.tiffin.launcher.SleepService" tools:node="remove" />
+        <service android:name="app.tiffin.launcher.BadgeService" tools:node="remove" />
+    </application>
+</manifest>
