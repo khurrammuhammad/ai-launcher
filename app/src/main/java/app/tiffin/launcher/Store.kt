@@ -104,6 +104,11 @@ class Store private constructor(val ctx: Context) {
         get() = sp.getString("tone", "") ?: ""
         set(v) = sp.edit().putString("tone", v).apply()
 
+    /** How clear the glass on the home screen is: as the wallpaper needs it, always clear, or always dense. */
+    var glass: Int
+        get() = sp.getInt("glass", Veil.AUTO).coerceIn(0, 2)
+        set(v) = sp.edit().putInt("glass", v).apply()
+
     /** Reduce transparency. */
     var plainGlass: Boolean
         get() = sp.getBoolean("plainGlass", false)

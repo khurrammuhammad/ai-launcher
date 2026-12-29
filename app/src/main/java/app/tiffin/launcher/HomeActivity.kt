@@ -177,6 +177,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     /** The colours of the wallpaper being made, while the studio is open. */
     private var trial: android.app.WallpaperColors? = null
     private var trialLight: Boolean? = null
+    private var haze = 0f
     private var shownTone: Int? = null
     private var shownChip: Pair<Int?, Int?>? = null
     private val wallColours = WallpaperManager.OnColorsChangedListener { _, which -> if (which and WallpaperManager.FLAG_SYSTEM != 0 && studio == null && resumed) freshColours() }
@@ -595,7 +596,9 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             val ours = trial == null && Walls.ours(this, store)
             val mine = if (ours && store.tone == "auto") store.wallSeed else null
             if (mine != null || wc != null || store.tone != "auto") { if (Tone.set(mine ?: Tone.want(store, wc)) && trial == null) store.toneSeed = Tone.seed }
-            trialLight ?: if (ours) store.wallLight else wc != null && (wc.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
+            val light = trialLight ?: if (ours) store.wallLight else wc != null && (wc.colorHints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
+            if (wc != null || store.glass != Veil.AUTO) haze = Veil.of(store, wc, light)
+            light
         } catch (_: Exception) {
             !isNight
         }
@@ -610,7 +613,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             val now = android.os.SystemClock.uptimeMillis()
             if (now - redrawn > 3000) { redrawn = now; root.post { recreate() }; return }
         }
-        if (look.light != lightWallpaper || Tone.seed != shownTone) { applyLook(); applyBars() }
+        if (look.light != lightWallpaper || look.veil != haze || Tone.seed != shownTone) { applyLook(); applyBars() }
     }
 
     /** The dark or light version of a wallpaper that has both. */
@@ -646,9 +649,9 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             override fun show(b: android.graphics.Bitmap, colours: android.app.WallpaperColors?, light: Boolean) {
                 wall.setImageBitmap(b)
                 if (wall.visibility != View.VISIBLE) { wall.visibility = View.VISIBLE; wall.alpha = 0f; wall.animate().alpha(1f).setDuration(220).start() }
-                val was = lightWallpaper; val tone = Tone.seed
+                val was = lightWallpaper; val tone = Tone.seed; val held = haze
                 trial = colours; trialLight = light; computeWallpaperColors()
-                if (was != lightWallpaper || tone != Tone.seed) applyLook()
+                if (was != lightWallpaper || tone != Tone.seed || held != haze) applyLook()
             }
             override fun restyle() { computeWallpaperColors(); val i = store.themed != shownThemed; if (i) { shownThemed = store.themed; IconCache.clear() }; applyLook(); if (i) refreshIcons(null) }
             override fun words(): Pair<Rect, Int> {
@@ -737,7 +740,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     }
 
     private fun applyLook() {
-        look = Look(lightWallpaper)
+        look = Look(lightWallpaper, haze)
         shownTone = Tone.seed
         restyleTaps()
         if (chipColours() && store.themed) {
@@ -767,7 +770,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     private fun sideMargin(l: Int, t: Int, r: Int, b: Int) = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dpi(l), dpi(t), dpi(r), dpi(b)) }
 
     private fun buildStatic() {
-        look = Look(lightWallpaper)
+        look = Look(lightWallpaper, haze)
         root = HomeRoot(this)
         root.listener = this
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

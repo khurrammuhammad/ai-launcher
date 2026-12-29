@@ -229,7 +229,7 @@ class TileView(ctx: Context, private var look: Look) : View(ctx) {
 
     private fun text(c: Canvas, s: String, x: Float, baseline: Float, size: Float, color: Int, tf: android.graphics.Typeface, center: Boolean, maxW: Float) {
         tp.typeface = tf; tp.textSize = sp(size); tp.color = color
-        tp.setShadowLayer(context.dp(3f), 0f, context.dp(1f), look.shadow)
+        tp.setShadowLayer(context.dp(3f + 1.5f * look.veil), 0f, context.dp(1f), look.shadow)
         tp.textAlign = if (center) Paint.Align.CENTER else Paint.Align.LEFT
         val t = TextUtils.ellipsize(s, tp, maxW, TextUtils.TruncateAt.END).toString()
         c.drawText(t, x, baseline, tp)
@@ -297,7 +297,7 @@ class TileView(ctx: Context, private var look: Look) : View(ctx) {
         fill.color = look.text
         fill.strokeWidth = context.dp(2.4f)
         fill.strokeCap = Paint.Cap.ROUND
-        fill.setShadowLayer(context.dp(3f), 0f, context.dp(1f), look.shadow)
+        fill.setShadowLayer(context.dp(3f + 1.5f * look.veil), 0f, context.dp(1f), look.shadow)
         val r = size * 0.3f
         c.drawLine(cx - r, cy, cx + r, cy, fill)
         c.drawLine(cx, cy - r, cx, cy + r, fill)

@@ -224,6 +224,7 @@ class SettingsActivity : PageActivity() {
             link("Icons and names", Icons.packs(this@SettingsActivity).firstOrNull { it.first == Icons.chosen }?.second ?: "Packs and single apps") { startActivity(Intent(this@SettingsActivity, IconsActivity::class.java)) }
         }
         card(col, "Glass") {
+            if (!store.plainGlass) choice("Tiles on the wallpaper", listOf("Automatic", "Clear", "Dense"), store.glass) { store.glass = it }
             toggle("Reduce transparency", "Glass turns solid and nothing is blurred. Easier to read, and lighter on the battery.", store.plainGlass) { store.plainGlass = it; window.decorView.post { recreate() } }
         }
     }
@@ -469,7 +470,7 @@ class SettingsActivity : PageActivity() {
             "Lock layout" to "freeze fixed move unlock edit", "Tiles" to "arrange order sort automatic manual", "Big tiles" to "size count number", "Medium tiles" to "size count number", "Drag to arrange" to "move resize",
             "Create with AI" to "card widget countdown list habit describe", "Two pages side by side" to "unfolded split screen beside dual fold tablet", "Side by side" to "beside split screen pair two multitask", "Clock stand" to "table dock flex fold",
             "Turn with the phone" to "rotate rotation landscape", "Turn with the tablet" to "rotate rotation landscape", "Now playing" to "music media", "Where you left off" to "recent apps", "Wallpaper studio" to "background photo generate",
-            "Match the wallpaper's colour" to "color accent tint dynamic material", "Themed icons" to "monochrome material", "Icons and names" to "icon pack rename label", "Reduce transparency" to "blur glass solid opaque accessibility contrast battery",
+            "Tiles on the wallpaper" to "glass readable contrast darker dim see through transparency legible", "Match the wallpaper's colour" to "color accent tint dynamic material", "Themed icons" to "monochrome material", "Icons and names" to "icon pack rename label", "Reduce transparency" to "blur glass solid opaque accessibility contrast battery",
             "Swipe up to type" to "keyboard search", "Labels" to "names text", "Hidden apps" to "unhide show", "Hidden shelves" to "unhide show", "Work hours mode" to "focus schedule", "Background" to "solid frosted blur",
             "Name in the greeting" to "user hello", "City for weather" to "location place temperature", "Air quality for sensitive groups" to "aqi pollution smoke", "Base currency" to "money exchange rate dollar", "Currencies" to "money exchange rates",
             "Topics" to "sources interests", "Open Google's Discover instead" to "feed google", "Sync with Google Drive" to "cloud", "Backup" to "restore export import file", "Usage and cost" to "spending tokens price bill money",

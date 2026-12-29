@@ -431,18 +431,19 @@ class SetupActivity : PageActivity() {
 
     /** Shows [k] everywhere on this page, with its colour. */
     private fun repaint(k: Wall?) {
-        if (k == null) { wallSeed = null; mineBitmap?.let { mini.paper(it, mineLight) }; backdrop.show(null); tint(); if (!isFinishing) { chrome(); build() }; return }
+        if (k == null) { wallSeed = null; mineBitmap?.let { mini.paper(it, mineLight, Veil.of(store, mineColours, mineLight)) }; backdrop.show(null); tint(); if (!isFinishing) { chrome(); build() }; return }
         val app = applicationContext
         painter.execute {
             val b = try { Walls.render(app, k, 420, 866) } catch (_: Throwable) { null }
             val far = try { Walls.render(app, k.copy().apply { soft = 100 }, 120, 240) } catch (_: Throwable) { null }
             val light = b != null && Walls.wantsDark(b)
-            val seed = b?.let { try { Tone.main(android.app.WallpaperColors.fromBitmap(it)) } catch (_: Exception) { null } }
+            val colours = b?.let { try { android.app.WallpaperColors.fromBitmap(it) } catch (_: Exception) { null } }
+            val seed = colours?.let { Tone.main(it) }
             runOnUiThread {
                 if (isDestroyed || wall != k) return@runOnUiThread
                 if (b == null) { wall = null; repaint(null); return@runOnUiThread }
                 wallSeed = seed
-                mini.paper(b, light); backdrop.show(far); tint(); chrome(); build()
+                mini.paper(b, light, Veil.of(store, colours, light)); backdrop.show(far); tint(); chrome(); build()
             }
         }
     }
@@ -465,14 +466,15 @@ class SetupActivity : PageActivity() {
 
     private var mineBitmap: Bitmap? = null
     private var mineLight = false
+    private var mineColours: android.app.WallpaperColors? = null
     /** Android doesn't show an app the wallpaper itself, only its main colours, so those stand in for it. */
     private fun mine() {
         if (Walls.ours(this, store)) Wall.parse(store.wall)?.let { k ->
             val b = try { Walls.render(this, if (store.wallNight && k.pair) k.nightly() else k, 210, 433) } catch (_: Throwable) { null }
-            if (b != null) { mineBitmap = b; mineLight = store.wallLight; mineSeed = store.wallSeed; return }
+            if (b != null) { mineBitmap = b; mineLight = store.wallLight; mineSeed = store.wallSeed; mineColours = try { android.app.WallpaperColors.fromBitmap(b) } catch (_: Exception) { null }; return }
         }
         val wc = try { WallpaperManager.getInstance(this).getWallpaperColors(WallpaperManager.FLAG_SYSTEM) } catch (_: Exception) { null }
-        mineSeed = wc?.let { Tone.main(it) }
+        mineSeed = wc?.let { Tone.main(it) }; mineColours = wc
         val all = listOfNotNull(wc?.primaryColor, wc?.secondaryColor, wc?.tertiaryColor).map { it.toArgb() }.ifEmpty { listOf(0xFF26407A.toInt(), 0xFF070B1D.toInt()) }
         val b = Bitmap.createBitmap(105, 216, Bitmap.Config.ARGB_8888)
         val cs = if (all.size == 1) listOf(all[0], all[0]) else all

@@ -29,19 +29,23 @@ object Feel {
 }
 
 /** Colours for text and glass that sit straight on the wallpaper. */
-class Look(val light: Boolean) {
+class Look(val light: Boolean, val veil: Float = 0f) {
     private val seed = Tone.seed
     val solid = Feel.solid
     val text = if (light) 0xFF101828.toInt() else 0xFFF7F9FF.toInt()
-    val sub = if (light) 0xDB101828.toInt() else 0xD6F7F9FF.toInt()
+    /** How much is asked of the words, which are at their strongest long before the glass closes. */
+    private val firm = minOf(1f, veil * 2.5f)
+    val sub = withAlpha(text, ((if (light) 0xDB else 0xD6) + (if (light) 0x24 else 0x29) * firm).toInt())
     val faint = withAlpha(text, 0x33)
     /** Quieter words and hints on glass or on a page. */
     val muted = if (light) 0xFF46546A.toInt() else 0xFFBCC6D9.toInt()
-    val shadow = if (light) 0x66FFFFFF else 0x99000000.toInt()
+    val shadow = if (light) withAlpha(Color.WHITE, (0x66 + 0x80 * firm).toInt()) else withAlpha(Color.BLACK, (0x99 + 0x5E * firm).toInt())
+    /** Words straight on the wallpaper get a wider shadow the livelier it is. */
+    val spread = 3f + 1.5f * firm
     /** What glass turns into when it may not be seen through. */
     val opaque = if (seed != null) (if (light) Tone.of(seed, 0.6f, 0.96f) else Tone.of(seed, 0.34f, 0.16f)) else if (light) 0xFFF7F9FF.toInt() else 0xFF1C2536.toInt()
     /** Tiles, dock and search bar, which lie on the wallpaper. */
-    val fill = if (solid) opaque else if (seed != null) (if (light) withAlpha(Tone.of(seed, 0.8f, 0.9f), 0x8C) else withAlpha(Tone.of(seed, 0.7f, 0.68f), 0x38)) else if (light) 0x66FFFFFF else 0x26E6EEFF
+    val fill = if (solid) opaque else glass(light).let { Veil.tint(it.first, it.second, veil) }
     /** Controls that float above everything else: menus, sheets, the box you type in. */
     val strongFill = if (solid) opaque else if (seed != null) (if (light) withAlpha(Tone.of(seed, 0.6f, 0.95f), 0xE0) else withAlpha(Tone.of(seed, 0.42f, 0.13f), 0xC7)) else if (light) 0xE0F7F9FF.toInt() else 0xC7141D30.toInt()
     val stroke = if (seed != null && !light) withAlpha(Tone.of(seed, 0.8f, 0.84f), 0x50) else if (light) 0xA0FFFFFF.toInt() else 0x44FFFFFF
@@ -55,6 +59,15 @@ class Look(val light: Boolean) {
     val accent get() = if (light) 0xFF1455B5.toInt() else ACCENT
     val onAccent get() = if (light) Color.WHITE else ON_ACCENT
     val danger = if (light) 0xFFAB2323.toInt() else DANGER
+
+    companion object {
+        /** Glass on the wallpaper at its clearest, and the colour it closes with. */
+        fun glass(light: Boolean): Pair<Int, Int> {
+            val s = Tone.seed
+            return if (s == null) { if (light) 0x66FFFFFF to 0xFFF7F9FF.toInt() else 0x26E6EEFF to 0xFF101725.toInt() }
+            else if (light) withAlpha(Tone.of(s, 0.8f, 0.9f), 0x8C) to Tone.of(s, 0.6f, 0.96f) else withAlpha(Tone.of(s, 0.7f, 0.68f), 0x38) to Tone.of(s, 0.5f, 0.11f)
+        }
+    }
 }
 
 /** Paints glass: a tint, light falling in from the upper left, and an edge that catches it at two corners. */
@@ -124,7 +137,7 @@ object Fonts {
 
 /** Soft shadow so text reads straight on the wallpaper. */
 fun TextView.softShadow(look: Look) {
-    setShadowLayer(context.dp(3f), 0f, context.dp(1f), look.shadow)
+    setShadowLayer(context.dp(look.spread), 0f, context.dp(1f), look.shadow)
 }
 
 /** What a touch feels like, the same everywhere. The phone's own setting for touch feedback still decides whether there is any. */

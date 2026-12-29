@@ -91,17 +91,17 @@ class HomePreview(ctx: Context) : View(ctx) {
     }
 
     /** A new wallpaper fades in. [light] is for one that needs dark text. */
-    fun paper(b: Bitmap, light: Boolean) {
-        if (b === wall) { glass(light); return }
+    fun paper(b: Bitmap, light: Boolean, veil: Float) {
+        if (b === wall) { glass(light, veil); return }
         fadeRun?.cancel()
-        before = wall; wall = b; glass(light)
+        before = wall; wall = b; glass(light, veil)
         fade = if (before == null) 1f else 0f
         fadeRun = run(420, { fade = it }) { before = null }
         invalidate()
     }
 
     /** Takes over the colours again after they changed. */
-    fun glass(light: Boolean = look.light) { look = Look(light); painter = GlassPainter(look, false, 1.2f); strong = GlassPainter(look, true, 1.2f); invalidate() }
+    fun glass(light: Boolean = look.light, veil: Float = look.veil) { look = Look(light, veil); painter = GlassPainter(look, false, 1.2f); strong = GlassPainter(look, true, 1.2f); invalidate() }
 
     /** [grand] lets the tiles come in one after the other. */
     fun show(s: Scene, grand: Boolean = false) {
