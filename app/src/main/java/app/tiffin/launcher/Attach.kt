@@ -119,6 +119,7 @@ object Attach {
             Piece.Kind.TEXT -> listOf(wrap(d.name, f.readText()))
             Piece.Kind.IMAGE -> if (sees) listOf(Piece(d.kind, mime = "image/jpeg", data = b64(f.readBytes()), name = d.name)) else { left.add("This model can't see pictures, so it only got the words"); emptyList() }
             Piece.Kind.PDF -> if (s in readers && m?.reads != false) listOf(Piece(d.kind, data = b64(f.readBytes()), name = d.name)) else pages(d, f, sees, if (s == Service.CURSOR) 5 else 10, left)
+            Piece.Kind.AUDIO -> emptyList() // Only dictation has those
         }
     }
 

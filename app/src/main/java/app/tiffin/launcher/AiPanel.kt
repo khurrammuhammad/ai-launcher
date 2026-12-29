@@ -316,11 +316,11 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     }
 
     fun words() = input.text.toString()
-    /** Puts dictated text in the box. [exact] is what was said word for word, when that is something else. */
-    fun dictated(s: String, exact: String?) {
+    /** Puts dictated text in the box. [or] is what can be had in its place. */
+    fun dictated(s: String, or: Instead?) {
         input.setText(s); input.setSelection(input.text.length)
         // Once the box has grown to hold it
-        if (exact != null) composer.postDelayed({ if (words() == s) act.snack("Tidied up", "Use my exact words", composer, 9000) { if (words() == s) { input.setText(exact); input.setSelection(input.text.length) } } }, 120)
+        if (or != null) composer.postDelayed({ if (words() == s) act.snack(or.note, or.action, composer, 9000) { if (words() == s) { input.setText(or.text); input.setSelection(input.text.length) } } }, 120)
     }
 
     private fun send(e: AppEntry) {

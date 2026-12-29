@@ -111,6 +111,7 @@ object Claude {
             Piece.Kind.TEXT -> BetaContentBlockParam.ofText(p.text)
             Piece.Kind.IMAGE -> BetaContentBlockParam.ofImage(BetaBase64ImageSource.builder().data(p.data).mediaType(BetaBase64ImageSource.MediaType.of(p.mime)).build())
             Piece.Kind.PDF -> BetaContentBlockParam.ofDocument(BetaRequestDocumentBlock.builder().base64Source(p.data).title(p.name).build())
+            Piece.Kind.AUDIO -> throw AiError("Claude can't listen to recordings")
         } }).build())
     }
 

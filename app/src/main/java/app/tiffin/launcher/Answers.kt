@@ -50,8 +50,10 @@ class AnswersActivity : PageActivity() {
             toggle("Share app names when creating", "So a model can put your apps in folders on the Create with Tiffin page. Work apps are left out", store.aiApps) { store.aiApps = it }
         }
         card(col, "Dictation") {
+            val ear = store.aiEar
+            link("Who listens", if (ear != null) "${ear.name}. It gets the recording, which goes to Google" else if (Models.on(store, Service.GEMINI)) "Your phone. Gemini hears a lot better" else "Your phone. Connect Gemini to let it listen instead") { listener() }
             toggle("Tidy up what I say", "A model takes out the ums and second thoughts, and adds punctuation. Speak to change text that is already in the box", store.aiTidy) { store.aiTidy = it; build() }
-            if (store.aiTidy && on.isNotEmpty()) link("Model", store.aiTidier?.name ?: Models.quick(store)?.let { "The quickest you have: ${it.name}" } ?: "Loading models…") { tidier() }
+            if (store.aiTidy && ear == null && on.isNotEmpty()) link("Tidied up by", store.aiTidier?.name ?: Models.quick(store)?.let { "The quickest you have: ${it.name}" } ?: "Loading models…") { tidier() }
             link("Words to know", Tidy.words(store).let { if (it.isEmpty()) "Names and terms, spelled your way" else it.joinToString(", ") }) { names() }
         }
         card(col, "Chats") {
@@ -62,6 +64,18 @@ class AnswersActivity : PageActivity() {
             }
         }
         note(col, "What you ask goes straight from this phone to the service you ask, with the rest of that chat and its files. Tiffin has no server in between. Your keys are encrypted on this phone.")
+    }
+
+    private fun listener() {
+        val own = PickRow("", "Your phone", "Your voice becomes words on the phone where it can do that. Works without Gemini", Glyph("mic", ACCENT))
+        if (!Models.on(store, Service.GEMINI)) { showPicker(this, pal, "Who listens", listOf(own), false) { }; return }
+        val can = Models.hearers(Models.of(store, Service.GEMINI))
+        val rows = listOf(own) + can.mapIndexed { i, m -> PickRow(m.key, Models.show(m), if (i == 0) "Recommended. Quick, and hears well" else if (m.id.contains("lite")) "The quickest and cheapest" else "Gemini", MarkDrawable(Service.GEMINI)) }
+        showPicker(this, pal, "Who listens", rows, false) { l -> l.firstOrNull()?.let { k ->
+            if (k.isEmpty()) { store.aiEar = null; build() }
+            else MaterialAlertDialogBuilder(this).setTitle("Send recordings to Google?").setMessage("Gemini gets the recording of what you dictate, through your own API key, and any text already in the box. With a free key, Google may use both to improve its products. With a paid one it doesn't.\n\nTiffin doesn't keep the recording.")
+                .setPositiveButton("Let Gemini listen") { _, _ -> store.aiEar = Pick(k, rows.first { it.key == k }.title); build() }.setNegativeButton("Cancel", null).show()
+        } }
     }
 
     private fun tidier() {

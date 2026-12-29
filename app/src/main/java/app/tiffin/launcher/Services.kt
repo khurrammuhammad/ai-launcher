@@ -46,8 +46,8 @@ class LiveModel(val service: Service, val id: String, val name: String, val made
     }
 }
 
-/** One bit of a message: words, or a picture or PDF in base64. */
-class Piece(val kind: Kind, val text: String = "", val mime: String = "", val data: String = "", val name: String = "") { enum class Kind { TEXT, IMAGE, PDF } }
+/** One bit of a message: words, or a picture, PDF or recording in base64. */
+class Piece(val kind: Kind, val text: String = "", val mime: String = "", val data: String = "", val name: String = "") { enum class Kind { TEXT, IMAGE, PDF, AUDIO } }
 class Said(val mine: Boolean, val pieces: List<Piece>) {
     constructor(mine: Boolean, text: String) : this(mine, listOf(Piece(Piece.Kind.TEXT, text)))
     val text get() = pieces.filter { it.kind == Piece.Kind.TEXT }.joinToString("\n\n") { it.text }
@@ -169,6 +169,7 @@ object Wires {
                 Piece.Kind.TEXT -> JSONObject().put("type", "input_text").put("text", p.text)
                 Piece.Kind.IMAGE -> JSONObject().put("type", "input_image").put("image_url", "data:${p.mime};base64,${p.data}")
                 Piece.Kind.PDF -> JSONObject().put("type", "input_file").put("filename", p.name).put("file_data", "data:application/pdf;base64,${p.data}")
+                Piece.Kind.AUDIO -> sound(p)
             }) } })
             input.put(m)
         }
@@ -244,7 +245,10 @@ object Wires {
         Piece.Kind.TEXT -> JSONObject().put("type", "text").put("text", p.text)
         Piece.Kind.IMAGE -> JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:${p.mime};base64,${p.data}"))
         Piece.Kind.PDF -> JSONObject().put("type", "file").put("file", JSONObject().put("filename", p.name).put("file_data", "data:application/pdf;base64,${p.data}"))
+        Piece.Kind.AUDIO -> sound(p)
     }) } }
+
+    private fun sound(p: Piece) = JSONObject().put("type", "input_audio").put("input_audio", JSONObject().put("data", p.data).put("format", p.mime.substringAfter('/')))
 
     // ---- Gemini's Interactions
 
@@ -254,9 +258,11 @@ object Wires {
             Piece.Kind.TEXT -> JSONObject().put("type", "text").put("text", p.text)
             Piece.Kind.IMAGE -> JSONObject().put("type", "image").put("mime_type", p.mime).put("data", p.data)
             Piece.Kind.PDF -> JSONObject().put("type", "document").put("mime_type", "application/pdf").put("data", p.data)
+            Piece.Kind.AUDIO -> JSONObject().put("type", "audio").put("mime_type", p.mime).put("data", p.data)
         }) } }))
         val body = JSONObject().put("model", a.model).put("input", input).put("stream", true).put("store", false)
         if (a.system.isNotEmpty()) body.put("system_instruction", a.system)
+        if (a.quick) body.put("generation_config", JSONObject().put("thinking_level", "low"))
         if (a.web) body.put("tools", JSONArray().put(JSONObject().put("type", "google_search")))
         var note: String? = null
         fun whole(o: JSONObject) { for (s in o.list("steps")) if (s.optString("type") == "model_output") s.list("content").forEach { c -> ear.text(c.optString("text")); c.list("annotations").forEach { source(it, ear) } } }
@@ -391,6 +397,7 @@ object Wires {
             if (line.cut || e.code !in listOf(400, 404, 422)) throw e
             if (body.has("tools") && Regex("tool|search|ground|function").containsMatchIn(m + e.kind)) { body.remove("tools"); note = "This model can't search the web, so it answered from memory" }
             else if (body.has("reasoning") && Regex("reason|effort").containsMatchIn(m + e.kind)) body.remove("reasoning")
+            else if (body.has("generation_config") && Regex("think|generation").containsMatchIn(m)) body.remove("generation_config")
             else if (body.has("store") && m.contains("store")) body.remove("store")
             else if (body.has("stream_options")) body.remove("stream_options")
             else throw e

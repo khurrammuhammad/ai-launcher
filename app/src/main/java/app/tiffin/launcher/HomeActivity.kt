@@ -1760,7 +1760,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     fun speakPrompt() {
         if (!Dictation.can(this)) speakPlain()
         else if (!Dictation.allowed(this)) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), Dictation.MIC)
-        else Dictation(this, store, ai.words()) { s, exact -> ai.dictated(s, exact) }.show()
+        else Dictation(this, store, ai.words()) { s, or -> ai.dictated(s, or) }.show()
     }
 
     private fun speakPlain() {

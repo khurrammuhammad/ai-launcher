@@ -87,6 +87,13 @@ class ServicesTest {
         assertNull(Wires.ask(Asking(Service.OPENAI, "test-key-1", base, "m1", listOf(Said(true, "Hi")), "Be brief", quick = true), h, Line()))
         assertEquals("Hi", h.t.toString()); assertEquals("low", got[0].second!!.getJSONObject("reasoning").getString("effort")); assertFalse(got[1].second!!.has("reasoning"))
     }
+    @Test fun recordings() {
+        json("""{"error":{"message":"Thinking level low is not supported for this model"}}""", 400); json("""{"steps":[{"type":"model_output","content":[{"type":"text","text":"Hi"}]}]}""")
+        val h = Heard()
+        assertNull(Wires.ask(Asking(Service.GEMINI, "test-key-1", base, "m1", listOf(Said(true, listOf(Piece(Piece.Kind.AUDIO, mime = "audio/wav", data = "QUJD")))), "Write it down", quick = true), h, Line()))
+        assertEquals("Hi", h.t.toString()); val b = got[0].second!!; assertEquals("low", b.getJSONObject("generation_config").getString("thinking_level")); assertFalse(got[1].second!!.has("generation_config"))
+        b.getJSONArray("input").getJSONObject(0).getJSONArray("content").getJSONObject(0).let { assertEquals("audio", it.getString("type")); assertEquals("audio/wav", it.getString("mime_type")); assertEquals("QUJD", it.getString("data")) }
+    }
     @Test fun serversWithoutUsage() {
         json("""{"error":{"message":"unknown field"}}""", 400); sse("""{"choices":[{"delta":{"content":"ok"}}]}""")
         val (h, note) = ask(Service.OWN)

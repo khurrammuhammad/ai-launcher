@@ -219,6 +219,11 @@ object Models {
     }
     fun quick(l: List<LiveModel>): LiveModel? = l.filter { quick.containsMatchIn(it.id) && !it.id.contains("preview") && !it.id.contains(':') }.maxByOrNull { version(it.id) }
 
+    private val deaf = Regex("image|tts|live|transcribe|embed|audio|robot|computer|omni|preview|exp|veo|lyria|\\d{3}$")
+    /** The models that can take dictation from the recording itself, the one to begin with first: the newest Flash, which is quick and hears well. */
+    fun hearers(l: List<LiveModel>): List<LiveModel> = l.filter { it.id.startsWith("gemini-") && !deaf.containsMatchIn(it.id) && version(it.id) > 0 }
+        .sortedWith(compareBy<LiveModel> { if (it.id.endsWith("-flash")) 0 else if (it.id.contains("flash")) 1 else 2 }.thenByDescending { version(it.id) })
+
     private fun version(id: String) = Regex("\\d+(\\.\\d+)?").find(id)?.value?.toDoubleOrNull() ?: 0.0
 
     fun show(m: LiveModel) = if (m.name == m.id) pretty(m.id) else m.name.substringAfter(": ")
