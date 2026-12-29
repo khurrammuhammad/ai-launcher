@@ -19,8 +19,8 @@ android {
         applicationId = "app.tiffin.launcher2"
         minSdk = 34
         targetSdk = 35
-        versionCode = 23
-        versionName = "5.0"
+        versionCode = 24
+        versionName = "5.1"
     }
     signingConfigs {
         if (signing != null) create("release") {
@@ -36,6 +36,12 @@ android {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+        // The one to download. Without the accessibility service and the notification listener, which Google Play Protect
+        // blocks in apps from outside a store, so without double tap to sleep, dots and Now playing. See src/sideload.
+        create("sideload") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
         }
     }
     // Google's encrypted list of libraries has no use outside the Play Store.
