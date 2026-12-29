@@ -73,6 +73,9 @@ abstract class PageActivity : Activity() {
     protected var scroller: ViewGroup? = null
     protected open fun pad() { scroller?.let { it.setPadding(it.paddingLeft, it.paddingTop, it.paddingRight, bottom + dpi(24)) } }
 
+    /** How much width the page has, in dp. On an unfolded phone or a tablet the cards stay as wide as is comfortable to read. */
+    protected open fun room() = resources.configuration.screenWidthDp
+
     /** Pages are rebuilt on return so counts such as "2 hidden" stay right. */
     override fun onResume() { super.onResume(); if (stale()) build() }
     protected open fun stale() = true
@@ -84,9 +87,7 @@ abstract class PageActivity : Activity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val sv = ScrollView(this).apply { clipToPadding = false; isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dpi(18)); overScrollMode = View.OVER_SCROLL_NEVER; setPadding(dpi(16), dpi(2), dpi(16), 0); addView(col) }
         scroller = sv
-        // On an unfolded phone the cards stay as wide as a page is comfortable to read.
-        val room = resources.configuration.screenWidthDp
-        body.addView(sv, FrameLayout.LayoutParams(if (room > 620) dpi(560) else -1, -1, Gravity.CENTER_HORIZONTAL))
+        body.addView(sv, FrameLayout.LayoutParams(if (room() > 620) dpi(560) else -1, -1, Gravity.CENTER_HORIZONTAL))
         fill(col)
         pad()
         if (y > 0) sv.post { sv.scrollTo(0, y) }

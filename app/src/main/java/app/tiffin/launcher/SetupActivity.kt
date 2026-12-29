@@ -52,7 +52,9 @@ class SetupActivity : PageActivity() {
     private var typing = false
     private var stageRun: android.animation.ValueAnimator? = null
     private var scenes = 0
-    private val wide get() = resources.configuration.screenWidthDp >= 620
+    /** Room for the small home screen beside the choices. A tablet held upright has more height to spare, so there it stays on top. */
+    private val wide get() = resources.configuration.let { it.screenWidthDp >= 620 && it.screenHeightDp < it.screenWidthDp * 1.3f }
+    override fun room() = resources.configuration.screenWidthDp.let { if (wide) (it * SIDE).toInt() else it }
 
     /** The wallpaper picked here, or null for the one the phone has. */
     private var wall: Wall? = null
@@ -134,16 +136,16 @@ class SetupActivity : PageActivity() {
         footer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(22), dpi(10), dpi(22), dpi(14)) }
         if (wide) {
             // Unfolded, the small home screen stays beside the choices.
-            mid.addView(stage, LinearLayout.LayoutParams(0, -1, 0.42f))
+            mid.addView(stage, LinearLayout.LayoutParams(0, -1, 1f - SIDE))
             val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            side.addView(body, LinearLayout.LayoutParams(-1, 0, 1f)); side.addView(footer, LinearLayout.LayoutParams(-1, -2))
-            mid.addView(side, LinearLayout.LayoutParams(0, -1, 0.58f))
+            side.addView(body, LinearLayout.LayoutParams(-1, 0, 1f)); side.addView(footer, foot())
+            mid.addView(side, LinearLayout.LayoutParams(0, -1, SIDE))
         } else {
             mid.addView(stage, LinearLayout.LayoutParams(-1, high(step)))
             mid.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         root.addView(mid, LinearLayout.LayoutParams(-1, 0, 1f))
-        if (!wide) root.addView(footer, LinearLayout.LayoutParams(-1, -2))
+        if (!wide) root.addView(footer, foot())
         root.isFocusableInTouchMode = true
         root.setOnApplyWindowInsetsListener { _, i ->
             val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -155,6 +157,9 @@ class SetupActivity : PageActivity() {
             WindowInsets.CONSUMED
         }
     }
+
+    /** The buttons are never wider than what is above them. */
+    private fun foot() = LinearLayout.LayoutParams(if (room() > 620) dpi(560) else -1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL }
 
     /** How tall the small home screen is on a page. */
     private fun high(s: String): Int {
@@ -728,6 +733,7 @@ class SetupActivity : PageActivity() {
 
     companion object {
         private const val ROLE = 1; private const val PHOTO = 2; private const val BOTH = 41
+        private const val SIDE = 0.58f
         private const val ALL_OF = "all"
         const val WELCOME = "welcome"; const val LOOK = "look"; const val HOME = "home"; const val DRAWER = "drawer"
         const val GLANCE = "glance"; const val AI = "ai"; const val ACCESS = "access"; const val DONE = "done"
