@@ -77,6 +77,14 @@ class TileView(ctx: Context, private var look: Look) : View(ctx) {
         isLongClickable = true
     }
 
+    /** The name is drawn, not in a text view, so a screen reader has to be told. */
+    override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.className = "android.widget.Button"
+        if (contentDescription.isNullOrEmpty() && label.isNotEmpty())
+            info.contentDescription = listOfNotNull(label, "new notification".takeIf { badge }, "$usage today".takeIf { usage.isNotEmpty() && mode == BIG }).joinToString(", ")
+    }
+
     fun applyLook(l: Look) { look = l; painter = GlassPainter(l); invalidate() }
 
     fun tierMode() = mode
