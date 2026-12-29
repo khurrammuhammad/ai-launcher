@@ -11,7 +11,7 @@ A calm home screen for Android that sizes your apps by how much you use them.
 ## What it does
 
 - **Tiles that follow your habits.** The apps you use most get the bigger tiles.
-- **Or a layout of your own.** Hold a tile, an app in the dock or an app in the drawer and drag it. From then on tiles stay where you put them. Launcher settings › Layout goes back to sizing by use.
+- **Or a layout of your own.** Hold a tile, an app in the dock or an app in the drawer and drag it. From then on tiles stay where you put them. Launcher settings › Home screen goes back to sizing by use.
 - **Wallpaper studio.** Make a wallpaper from eight drawings, your own photo or a description, and see it behind your real home screen before anything changes. AI Launcher warns when the clock is hard to read and can shade the picture for it. Glass, icons and buttons can take on the wallpaper's colour. Everything is drawn on the phone; an AI model only gets your words, and only if you connected one.
 - **As many home pages as you like.** Pinch in to see them all, add or remove one, change their order, or get to widgets, wallpaper and settings. Drag a tile to the side of the screen to carry it to the next page. The first page has the clock, and only that one sorts itself by use.
 - **Pull to resize.** Hold a tile or a widget and drag its sides. Apps come in three sizes, and widgets take any size that fits.
@@ -20,10 +20,11 @@ A calm home screen for Android that sizes your apps by how much you use them.
 - **Cards.** Countdown, checklist, world clock, habit, note, AI button, weather, exchange rate, progress, and a line-up of your day. Tick a list or a habit right on the home screen. Text shared from another app can become a card too, and so can an answer on the AI page.
 - **Stacks.** Drop one widget or card onto the middle of another, and both share the spot: swipe sideways to go from one to the next. Hold a stack to change the order, take things out or add more, up to eight. Smart order brings up what fits the moment, such as rain on the way or a countdown that is due, and what you usually swipe to at that time of day. It is learned on the phone and only changes while you are away. "Stack with weather, today and clocks for London and Tokyo" makes one from a sentence.
 - **Folders.** Drop one app onto another. The apps in a big folder open with one tap, without opening the folder. A drawer shelf can be a folder as well, and keeps up with the shelf.
-- **Menus that do more.** Hold an app for its shortcuts, sizes, widgets and notification settings. Drag a shortcut out to put it on the home screen. Hold an empty spot for everything else.
+- **Glass, from end to end.** Tiles, menus, settings and Ask AI share one glass design with lit edges and calm motion. Reduce transparency makes it solid.
+- **Menus that do more.** Hold an app for its shortcuts, sizes, widgets and notification settings. Further choices open in the same place. Drag a shortcut out to put it on the home screen. Hold an empty spot for everything else.
 - **Undo.** Take back up to 25 changes to the home screen, or lock the layout so nothing moves by accident.
 - **Icon packs,** and your own icon and name for single apps.
-- **Two apps side by side.** Hold an app and choose Beside to open it next to another one. AI Launcher remembers the pair, and you can put it on the home screen as one tile.
+- **Two apps side by side.** Hold an app and choose More actions › Split screen to open it next to another one. AI Launcher remembers the pair, and you can put it on the home screen as one tile.
 - **A search bar you can change.** Choose its place, look, size, text and buttons, and whether a tap opens Google, AI Launcher's own search or the AI page. You can also hold it and drag it up or down.
 - **A drawer with shelves.** Your apps are sorted into 16 shelves by what they're for, or shown as one list from A to Z. The ones you open most come first. You can rename shelves, add your own and move apps between them.
 - **An AI workspace.** Swipe left past the last page and ask. Connect Claude, OpenAI, Gemini, Grok, Meta Muse, Perplexity, OpenRouter, Cursor, TypingMind or your own server with your own API keys, and answers are written on the page as they come in. You can also sign in with a ChatGPT plan instead of a key, or with a work account that has Microsoft 365 Copilot. For a subscription that other apps aren't allowed to use, such as Claude Pro or Grok, AI Launcher opens the service's own page in a sheet over the launcher. Claude and Grok are in the list of models for that: choose one, and your question opens on its page.
@@ -46,7 +47,7 @@ A calm home screen for Android that sizes your apps by how much you use them.
 - **Search that does things.** Besides apps and contacts, it finds shortcuts inside apps and pages of the phone's settings. It works out sums, currencies, units, dates and the time elsewhere, and starts timers, alarms and calendar events.
 - Widgets, themed icons, and a dock.
 
-There is a short setup the first time. You can skip every step and change everything later in Launcher settings (hold an empty spot on the home screen).
+There is a short setup the first time. You can skip every step and change everything later in Launcher settings, which has a search of its own (hold an empty spot on the home screen).
 
 ## Install
 
@@ -94,7 +95,7 @@ AI Launcher has no account, no ads and no tracking. It sends nothing anywhere ex
 | City search, only if you type a city for the weather | Open-Meteo | The letters you type |
 | Exchange rates | [Exchange Rate API](https://www.exchangerate-api.com) | Nothing about you |
 | News, when you open the news page. Unused if the swipe opens Discover | The feeds and picture servers of BBC, The Guardian, ABC News, SBS News, The Times of India, The Hindu, The Verge, 9to5Google, Ars Technica, NASA and Variety, by topic and country. [Google News](https://news.google.com/) for your own topics, for languages other than English, and when the others don't answer | Which feeds and pictures you load. Google News gets the topic, your language and country |
-| AI papers and news, when you open the AI page. You can switch it off | [Hugging Face](https://huggingface.co/papers) and [Hacker News search](https://hn.algolia.com/) | Nothing about you |
+| AI papers and news, when you open that list on the AI page. You can switch it off | [Hugging Face](https://huggingface.co/papers) and [Hacker News search](https://hn.algolia.com/) | Nothing about you |
 | The AI workspace, only for services you connect | The service you ask: Anthropic, OpenAI, Google, xAI, Meta, Perplexity, OpenRouter, Cursor, TypingMind, Microsoft or your own server | Your question, the chat it belongs to with its files, and your key or sign-in for that service. When you ask several models, each one gets this. A combined answer sends the other models' answers along |
 | Dictation, only while its sheet is open | Your phone's speech recogniser, on the phone itself where it can do that. If it can't, the speech service set on your phone, such as Google's. Then the AI service that tidies up the text, unless you switch that off | The speech service gets your voice. The AI service gets the words, the text already in the box, the names you asked it to know, and your key or sign-in. It never gets the recording. If you choose to let Gemini listen, Google also gets the recording and the languages your phone is set to. AI Launcher doesn't keep recordings |
 | Model prices, once a day while you use an AI service that doesn't say what an answer cost | [OpenRouter](https://openrouter.ai/models)'s public list | Nothing about you |
