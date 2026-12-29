@@ -9,7 +9,7 @@ class WallIdeas(val say: String, val looks: List<Wall>, val names: List<String>)
 
 /**
  * Turns "calm dawn over the sea" into wallpapers. Common places, colours and shapes are understood on the phone. For
- * anything else Claude picks the drawing, its colours and its shading. Only the words are sent, never a picture.
+ * anything else the user's AI model picks the drawing, its colours and its shading. Only the words are sent, never a picture.
  */
 object WallWords {
     private val places = listOf(
@@ -68,7 +68,7 @@ object WallWords {
             "colours" to mapOf("type" to "array", "items" to str), "seed" to int, "emoji" to str, "soft" to int, "dim" to int, "edge" to int)))))
     }
 
-    /** Asks Claude. [now] is the look on screen, so "make it warmer" works. The returned call stops it. */
+    /** Asks the user's model. [now] is the look on screen, so "make it warmer" works. The returned call stops it. */
     fun ask(store: Store, text: String, now: Wall?, done: (WallIdeas?, String?) -> Unit): () -> Unit {
         val was = now?.takeIf { it.style != WallStyle.PHOTO }?.let { "\n\nThe current look: " + JSONObject().put("style", it.style.id).put("colours", JSONArray(it.colours.map { c -> Wall.hex(c) })).put("seed", it.seed).put("emoji", it.emoji).put("soft", it.soft).put("dim", it.dim).put("edge", it.edge) } ?: ""
         return Describe.request(store, brief, "Request: $text$was", shape, { read(it) }, done)

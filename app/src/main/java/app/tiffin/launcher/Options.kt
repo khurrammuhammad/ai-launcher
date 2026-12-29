@@ -11,7 +11,7 @@ class Option(
     fun named(s: String) = words.filter { Regex("\\b${Regex.escape(it)}\\b").containsMatchIn(s) }.maxOfOrNull { it.length } ?: 0
 }
 
-/** The settings that can be changed by saying so. Search, the page that makes things and Claude all go through this list, and nothing else. */
+/** The settings that can be changed by saying so. Search, the page that makes things and AI models all go through this list, and nothing else. */
 object Options {
     private val onOff = listOf("off" to "Off", "on" to "On")
     private fun toggle(key: String, name: String, glyph: String, vararg words: String, get: (Store) -> Boolean, set: (Store, Boolean) -> Unit) =

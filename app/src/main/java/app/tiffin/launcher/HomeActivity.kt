@@ -126,6 +126,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         const val REQ_SPEAK = 16
         const val REQ_AGAIN = 17
         const val REQ_PHOTO = 18
+        const val REQ_ATTACH = 19
         /** Another page asked for the wallpaper studio, which only the home screen can show. */
         var wantsStudio = false
         fun refreshWallpaper() { active?.wallpaperBack() }
@@ -410,7 +411,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         try { AppRepo.launcherApps(this).unregisterCallback(packages) } catch (_: Exception) {}
         try { unregisterReceiver(profiles) } catch (_: Exception) {}
         try { WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallColours) } catch (_: Exception) {}
-        studio?.close(); studio = null
+        studio?.close(); studio = null; ai.leave()
         if (active === this) { active = null; Badges.onChange = null }
         ui.removeCallbacksAndMessages(null)
         worker.shutdown()
@@ -570,7 +571,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         else if (folderView != null) closeFolder()
         else if (pagesView != null) closePages()
         else if (studio != null) { if (studio?.back() == false) closeStudio() }
-        else if (ai.isOpen) { ai.hideKeyboard(); ai.settle(false, 0f) }
+        else if (ai.isOpen) { if (!ai.back()) { ai.hideKeyboard(); ai.settle(false, 0f) } }
         else if (news.isOpen) news.settle(false, 0f)
         else if (drawer.isOpen || pager.page == 0) drawer.back()
         else pager.goTo(0, true)
@@ -1743,6 +1744,18 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         Describe.keep(store, spec); ai.settle(false, 0f); showFresh()
     }
 
+    fun choosePhotos() {
+        val i = Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*").putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, 6)
+        try { startActivityForResult(i, REQ_ATTACH) } catch (_: Exception) { chooseFiles("image/*") }
+    }
+
+    fun chooseFiles(type: String = "*/*") {
+        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_ATTACH) } catch (_: Exception) { toast("Can't open your files") }
+    }
+
+    /** A menu on the AI page. */
+    fun aiMenu(v: View, entries: List<MenuEntry>, head: MenuHead?) = showMenu(AppRepo.rectOf(v), entries, head)
+
     fun speakPrompt() {
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say your prompt")
@@ -1781,7 +1794,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     }
 
     private var assistantName: String? = null
-    override fun assistant(): String? = if (ApiKey.isSet(store)) "Claude" else (assistantName ?: (Assistants.chosen(this, store, drawer.model)?.label ?: "").also { assistantName = it }).ifEmpty { null }
+    override fun assistant(): String? = if (Models.connected(store).isNotEmpty()) store.aiPicks.let { if (it.size > 1) "${it.size} models" else it.firstOrNull()?.name ?: "AI" } else (assistantName ?: (Assistants.chosen(this, store, drawer.model)?.label ?: "").also { assistantName = it }).ifEmpty { null }
 
     override fun onPauseWork(on: Boolean) { if (!Profiles.pause(this, on)) toast("Android didn't allow that") }
 
@@ -2412,7 +2425,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
                     ?.setPrimaryClip(android.content.ClipData.newPlainText("Answer", h.copy))
                 toast("Copied")
             }
-            is Hit.Ask -> if (ApiKey.isSet(store)) { drawer.close(true); openAi(); ai.ask(h.query) } else Assistants.chosen(this, store, drawer.model)?.let { Assistants.send(this, it, h.query) }
+            is Hit.Ask -> if (Models.connected(store).isNotEmpty()) { drawer.close(true); openAi(); ai.ask(h.query, true) } else Assistants.chosen(this, store, drawer.model)?.let { Assistants.send(this, it, h.query) }
             is Hit.App -> { store.bumpLaunch(h.e.useKey); AppRepo.launch(this, h.e, null) }
             is Hit.Shortcut -> AppRepo.startShortcut(this, h.s, content)
             is Hit.Setting -> { keepDrawer = true; h.go(this) }
@@ -2796,7 +2809,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     /** Asks on the AI page with the user's own key, or in the assistant they use. */
     fun askAi(q: String) {
-        if (ApiKey.isSet(store)) { openAi(); ai.ask(q) }
+        if (Models.connected(store).isNotEmpty()) { openAi(); ai.ask(q, true) }
         else Assistants.chosen(this, store, drawer.model)?.let { Assistants.send(this, it, q) } ?: openAi()
     }
 
@@ -3194,6 +3207,12 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             return
         }
         if (requestCode == REQ_AGAIN) return
+        if (requestCode == REQ_ATTACH) {
+            if (resultCode != RESULT_OK || data == null) return
+            val many = data.clipData
+            ai.attach(if (many != null) List(many.itemCount) { many.getItemAt(it).uri } else listOfNotNull(data.data))
+            return
+        }
         if (requestCode == REQ_PHOTO) {
             val uri = data?.data?.takeIf { resultCode == RESULT_OK } ?: return
             worker.execute { val name = Walls.take(applicationContext, uri); ui.post { val s = studio; if (name == null) toast("Couldn't open that photo") else if (s != null) s.photo(name) else Walls.sweep(this, store) } }

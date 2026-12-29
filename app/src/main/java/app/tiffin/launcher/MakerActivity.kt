@@ -171,16 +171,16 @@ class MakerActivity : PageActivity() {
     /** What the button says and what the line next to it explains. */
     private fun state() {
         if (!::go.isInitialized) return
-        val ai = ApiKey.isSet(store)
+        val ai = store.aiMaker != null; val who = store.aiMaker?.service?.called ?: "AI"
         val known = words.isNotEmpty() && (if (item != null || (spec != null && !live)) Describe.refine(spec!!, words) != null || Describe.local(store, model, words) != null else live)
         go.visibility = if (stop != null || (words.isNotEmpty() && !live)) View.VISIBLE else View.GONE
-        go.text = if (stop != null) "Stop" else if (known || !ai) (if (item != null) "Change" else "Make it") else "Ask Claude"
+        go.text = if (stop != null) "Stop" else if (known || !ai) (if (item != null) "Change" else "Make it") else "Ask $who"
         hintLine.text = when {
-            stop != null -> "Claude is on it…"
+            stop != null -> "${who.replaceFirstChar(Char::uppercase)} is on it…"
             problem != null -> problem
             words.isEmpty() -> if (item == null) "Say or type what you want" else ""
             known || live -> "Understood on this phone"
-            ai -> "Sent to Claude with your own key" + if (store.aiApps) ", with your app names" else ""
+            ai -> (if (store.aiMaker?.service == Service.OWN) "Sent to $who" else "Sent to $who with your own key") + if (store.aiApps) ", with your app names" else ""
             else -> "Tiffin can't make that out by itself"
         }
     }
@@ -193,9 +193,9 @@ class MakerActivity : PageActivity() {
         val now = spec?.takeIf { !live }
         if (now != null) {
             Describe.refine(now, s)?.let { spec = it; input.setText(""); draw(); state(); return }
-            if (!ApiKey.isSet(store)) { val p = if (item == null) Describe.local(store, model, s) else null; if (p != null) { show(p); input.setText("") } else problem = "Try “make it green”, or change it below"; draw(); state(); return }
+            if (store.aiMaker == null) { val p = if (item == null) Describe.local(store, model, s) else null; if (p != null) { show(p); input.setText("") } else problem = "Try “make it green”, or change it below"; draw(); state(); return }
         } else Describe.local(store, model, s)?.let { show(it); state(); return }
-        if (!ApiKey.isSet(store)) { problem = "Try one of these, or add your own Claude key"; clear(); state(); return }
+        if (store.aiMaker == null) { problem = "Try one of these, or connect an AI service"; clear(); state(); return }
         problem = null
         stop = Describe.ask(store, model, s, now, store.aiApps) { p, n ->
             stop = null
@@ -204,7 +204,7 @@ class MakerActivity : PageActivity() {
             if (p != null) {
                 // A card that is being changed stays the card it is.
                 val c = (p.steps.singleOrNull() as? Step.Card)?.spec
-                if (item != null && c == null) problem = p.say.ifEmpty { "Claude couldn't make that change" }
+                if (item != null && c == null) problem = p.say.ifEmpty { "That change didn't work. Try saying it another way" }
                 else { if (now != null && c != null) { val w = sx; val h = sy; show(p); if (c.kind == now.kind) { sx = w; sy = h } } else show(p); said = p.say; input.setText(""); draw() }
             }
             state()
@@ -254,8 +254,8 @@ class MakerActivity : PageActivity() {
             result.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
         result.addView(View(this), LinearLayout.LayoutParams(1, dpi(10)))
-        if (ApiKey.isSet(store)) card(result, null) { toggle("Share app names with Claude", "Only when you ask for something here, so it can put your apps in folders. Work apps are left out", store.aiApps) { store.aiApps = it; state() } }
-        else card(result, null) { link("Make anything you can describe", "Add your own Claude API key, and ask in your own words") { startActivity(Intent(this@MakerActivity, AnswersActivity::class.java)) } }
+        if (store.aiMaker != null) card(result, null) { toggle("Share app names with ${store.aiMaker?.service?.called}", "Only when you ask for something here, so it can put your apps in folders. Work apps are left out", store.aiApps) { store.aiApps = it; state() } }
+        else card(result, null) { link("Make anything you can describe", "Connect an AI service with your own key, and ask in your own words") { startActivity(Intent(this@MakerActivity, AnswersActivity::class.java)) } }
     }
 
     /** A new card that already shows something, to be changed from there. */

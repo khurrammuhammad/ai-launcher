@@ -60,7 +60,7 @@ object Flavor {
             link("Quick action tile", if (store.qaHidden) "Hidden" else QuickAction.label(store)) { go(QuickActionActivity::class.java) }
         }
         act.card(col, "Ask AI page") {
-            link("Answers", if (ApiKey.isSet(store)) "Claude, with your API key" else "Get replies on the page with your own API key") { go(AnswersActivity::class.java) }
+            link("AI services", Models.connected(store).let { l -> if (l.isEmpty()) "Claude, OpenAI, Gemini, Grok and more, with your own keys" else l.joinToString(", ") { it.title } }) { go(AnswersActivity::class.java) }
             toggle("AI papers and news", "From Hugging Face and Hacker News, when you open the page", store.aiReading) { store.aiReading = it }
         }
         act.card(col, "You") {

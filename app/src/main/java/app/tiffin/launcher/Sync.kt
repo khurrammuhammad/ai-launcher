@@ -149,7 +149,7 @@ class SyncActivity : PageActivity() {
             }
             note(col, "Tap the first line to save now. Changes are saved by themselves.")
         }
-        note(col, "The file holds your layout, pages, shelves, prompts and settings, along with the name and city you entered. Your Claude API key is never in it. Widgets come back in their place and need one tap each, because Android asks again on every phone.")
+        note(col, "The file holds your layout, pages, shelves, prompts and settings, along with the name and city you entered. Your AI keys and chats are never in it. Widgets come back in their place and need one tap each, because Android asks again on every phone.")
     }
 
     private fun ago(t: Long): CharSequence =

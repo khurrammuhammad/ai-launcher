@@ -2,13 +2,6 @@ package app.tiffin.launcher
 
 import android.os.Handler
 import android.os.Looper
-import com.anthropic.core.JsonValue
-import com.anthropic.helpers.BetaMessageAccumulator
-import com.anthropic.models.beta.AnthropicBeta
-import com.anthropic.models.beta.messages.BetaJsonOutputFormat
-import com.anthropic.models.beta.messages.BetaOutputConfig
-import com.anthropic.models.beta.messages.BetaStopReason
-import com.anthropic.models.beta.messages.MessageCreateParams
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -16,7 +9,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
 
-/** One thing to do to the home screen. There is nothing else a sentence, or Claude, can bring about. */
+/** One thing to do to the home screen. There is nothing else a sentence, or a model, can bring about. */
 sealed class Step {
     class Card(val spec: CardSpec, val sx: Int = spec.kind.sx, val sy: Int = spec.kind.sy) : Step()
     class Folder(val name: String, val apps: List<AppEntry>, val shelf: String?) : Step()
@@ -26,7 +19,7 @@ sealed class Step {
 /** What a sentence comes down to. It is shown first, and only carried out when the user says so. [stacked] puts its cards together in one spot. */
 class Plan(val steps: List<Step>, val say: String = "", val ai: Boolean = false, val stacked: Boolean = false)
 
-/** Turns a sentence into a [Plan]. Plain ones are understood on the phone; the rest can go to Claude, with the user's own key. */
+/** Turns a sentence into a [Plan]. Plain ones are understood on the phone; the rest can go to an AI model, with the user's own key. */
 object Describe {
     private fun rx(s: String) = Regex(s, setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val lead = rx("^\\s*(?:please\\s+)?(?:(?:can|could) you\\s+)?(?:(?:add|make|create|give|put|build|show)\\b(?: me\\b)?(?: up\\b)?)?\\s*(?:(?:an?|the|my|another)\\s+)?(?:new\\s+)?(?:(?:card|widget)\\s+(?:for|with|of|that shows|showing|that)?\\s*)?")
@@ -140,9 +133,9 @@ object Describe {
         return null
     }
 
-    // ---- with Claude
+    // ---- with a model
 
-    /** What Claude is told. It may only name kinds, settings, shelves and apps from these lists; everything is checked again when it comes back. */
+    /** What the model is told. It may only name kinds, settings, shelves and apps from these lists; everything is checked again when it comes back. */
     private fun brief(store: Store, model: ShelfModel, apps: List<AppEntry>?): String {
         val now = LocalDateTime.now()
         return "You turn one request into changes to a phone's home screen in the Tiffin launcher. Answer only with the JSON asked for.\n" +
@@ -175,58 +168,66 @@ object Describe {
             "colour" to mapOf("type" to "string", "enum" to CARD_COLOURS.map { it.second.lowercase() }))))))
     }
 
-    /** Asks Claude for a plan. [done] is called once on the main thread, with a plan or with what went wrong. The returned call stops it. */
+    /** Asks the model for a plan. [done] is called once on the main thread, with a plan or with what went wrong. The returned call stops it. */
     fun ask(store: Store, model: ShelfModel, text: String, now: CardSpec?, share: Boolean, done: (Plan?, String?) -> Unit): () -> Unit {
         val apps = if (share) AppRepo.visible(store).filter { !it.work } else null
         val words = if (now == null) text else "This card is being changed. Return it whole, as one card step, with the change made.\nCard: ${plain(now)}\n\nChange: $text"
         return request(store, brief(store, model, apps), words, shape, { read(store, model, it, now) }, done)
     }
 
-    /** One question to Claude that has to be answered in the form of [form]. [read] turns the answer into something useful, or null when it doesn't fit. */
+    /** One question to the user's model that has to be answered in the form of [form]. [read] turns the answer into something useful, or null when it doesn't fit. */
     fun <T : Any> request(store: Store, system: String, words: String, form: Map<String, Any>, read: (String) -> T?, done: (T?, String?) -> Unit): () -> Unit {
         val ui = Handler(Looper.getMainLooper())
-        val key = ApiKey.read(store)
-        if (key == null) { done(null, "Add your API key again in Launcher settings › Answers"); return {} }
-        val name = store.aiModel
-        var stopped = false
-        var open: AutoCloseable? = null
+        val who = store.aiMaker; val s = who?.service
+        if (s == null) { done(null, "Add an AI service first, in Launcher settings › AI services"); return {} }
+        val key = ApiKey.read(store, s) ?: ""; val base = Models.base(store, s); val out = Models.find(store, who)?.out ?: 0L
+        val line = Line()
         Thread {
             var plan: T? = null; var note: String? = null
             try {
-                val api = Chat.client(key)
+                // Claude can be held to the form. The others are shown it.
+                val all = if (s == Service.CLAUDE) system else "$system\n\nAnswer with one JSON object and nothing else: no explanation and no code fence. It has to fit this JSON Schema:\n${JSONObject(form)}"
                 // A reply that doesn't keep to the form is thrown away and asked for once more.
                 for (n in 1..2) {
-                    val schema = BetaJsonOutputFormat.Schema.builder().putAllAdditionalProperties(form.mapValues { JsonValue.from(it.value) }).build()
-                    val b = MessageCreateParams.builder().model(name).maxTokens(16_000L).system(system).addUserMessage(words)
-                        .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.LOW).format(BetaJsonOutputFormat.builder().schema(schema).build()).build())
-                    if (!name.contains("haiku")) b.fallbacksDefault().addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
-                    val got = BetaMessageAccumulator.create()
-                    api.beta().messages().createStreaming(b.build()).use { s -> open = s; if (stopped) return@Thread; s.stream().forEach { got.accumulate(it) } }
-                    if (stopped) return@Thread
-                    val m = got.message()
-                    val why = m.stopReason().orElse(null)
-                    if (why == BetaStopReason.REFUSAL) { note = "Claude declined to make this"; break }
-                    if (why != BetaStopReason.END_TURN) { note = "Claude's answer didn't fit. Try saying it another way"; continue }
-                    val json = m.content().mapNotNull { it.text().orElse(null)?.text() }.lastOrNull() ?: ""
-                    plan = read(json)
-                    note = if (plan == null) "Claude's answer didn't fit. Try saying it another way" else null
-                    if (plan != null) break
+                    val got = StringBuilder()
+                    val ear = object : Ear { override fun text(s: String) { got.append(s) } }
+                    val a = Asking(s, key, base, who.id, listOf(Said(true, words)), all, false, "", out)
+                    val why = if (s == Service.CLAUDE) Claude.ask(a, ear, line, form) else Wires.ask(a, ear, line)
+                    if (line.cut) return@Thread
+                    plan = objects(got.toString()).firstNotNullOfOrNull(read)
+                    note = if (plan != null) null else if (why?.contains("declined") == true) why else "${s.title}'s answer didn't fit. Try saying it another way"
+                    if (plan != null || why?.contains("declined") == true) break
                 }
             } catch (e: Throwable) {
                 if (e is OutOfMemoryError) throw e
-                note = Chat.explain(e)
+                note = Models.explain(s, e)
             }
-            ui.post { if (!stopped) done(plan, note) }
+            ui.post { if (!line.cut) done(plan, note) }
         }.start()
-        return { stopped = true; val o = open; if (o != null) Thread { try { o.close() } catch (_: Exception) {} }.start() }
+        return { line.stop() }
     }
 
-    /** A card in the words Claude uses for it. */
+    /** The JSON objects in a reply, whatever was written around them. */
+    fun objects(s: String): Sequence<String> = sequence {
+        var at = s.indexOf('{')
+        while (at >= 0) {
+            var deep = 0; var quoted = false; var i = at; var end = -1
+            while (i < s.length) {
+                val c = s[i]
+                if (quoted) { if (c == '\\') i++ else if (c == '"') quoted = false }
+                else if (c == '"') quoted = true else if (c == '{') deep++ else if (c == '}' && --deep == 0) { end = i; break }
+                i++
+            }
+            if (end > 0) { yield(s.substring(at, end + 1)); at = s.indexOf('{', end) } else at = s.indexOf('{', at + 1)
+        }
+    }
+
+    /** A card in the words the model uses for it. */
     private fun plain(c: CardSpec) = JSONObject().put("do", "card").put("kind", c.kind.id).put("title", c.title).put("colour", CARD_COLOURS[c.colour].second.lowercase()).put("text", c.text).put("date", c.date)
         .put("from", if (c.kind == CardKind.RATES) c.base else c.from).put("yearly", c.yearly).put("amount", c.amount)
         .put("items", JSONArray(when (c.kind) { CardKind.LIST -> c.items.map { it.first }; CardKind.CLOCKS -> c.zones.map { "${it.first}|${it.second}" }; CardKind.RATES -> c.to; else -> emptyList() })).toString()
 
-    /** Reads Claude's answer and keeps only what Tiffin knows how to do. Null when it can't be read at all. */
+    /** Reads the answer and keeps only what Tiffin knows how to do. Null when it can't be read at all. */
     fun read(store: Store, model: ShelfModel, json: String, was: CardSpec?): Plan? = try {
         val o = JSONObject(json)
         val a = o.getJSONArray("steps")

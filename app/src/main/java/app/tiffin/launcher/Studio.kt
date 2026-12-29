@@ -506,16 +506,16 @@ class Studio(private val act: HomeActivity, private val host: Host) : FrameLayou
         if (s.isEmpty()) { input.requestFocus(); return }
         input.hideKeyboard(); input.clearFocus()
         val known = WallWords.local(s, Random.nextInt())
-        val ai = ApiKey.isSet(store)
+        val who = store.aiMaker?.service?.called; val ai = who != null
         if (known != null && (known.all || !ai)) { offer(WallIdeas("", known.looks, known.names)); tell("Made on this phone" + if (known.all) "" else ", from the words Tiffin knows"); return }
-        if (!ai) { tell("Try a place, a colour or a shape, such as “calm ocean waves”. With your own Claude key, any words work"); return }
-        tell("Claude is designing it. Only your words are sent…")
+        if (!ai) { tell("Try a place, a colour or a shape, such as “calm ocean waves”. With an AI service connected, any words work"); return }
+        tell("${who?.replaceFirstChar(Char::uppercase)} is designing it. Only your words are sent…")
         stop = WallWords.ask(store, s, wall) { got, why ->
             stop = null
             if (gone) return@ask
             mark()
             if (got != null && got.looks.isNotEmpty()) offer(got) else if (known != null) offer(WallIdeas("", known.looks, known.names))
-            tell(got?.say?.ifEmpty { "Designed by Claude" } ?: why ?: "")
+            tell(got?.say?.ifEmpty { "Designed by $who" } ?: why ?: "")
         }
         mark()
     }
