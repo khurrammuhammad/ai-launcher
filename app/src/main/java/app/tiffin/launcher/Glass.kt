@@ -127,6 +127,23 @@ fun TextView.softShadow(look: Look) {
     setShadowLayer(context.dp(3f), 0f, context.dp(1f), look.shadow)
 }
 
+/** What a touch feels like, the same everywhere. The phone's own setting for touch feedback still decides whether there is any. */
+object Buzz {
+    private fun go(v: View, kind: Int) { v.performHapticFeedback(kind) }
+    /** Something was picked from a few. */
+    fun tick(v: View) = go(v, android.view.HapticFeedbackConstants.SEGMENT_TICK)
+    /** A button that moves things along. */
+    fun press(v: View) = go(v, android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+    fun switch(v: View, on: Boolean) = go(v, if (on) android.view.HapticFeedbackConstants.TOGGLE_ON else android.view.HapticFeedbackConstants.TOGGLE_OFF)
+    /** It worked. */
+    fun done(v: View) = go(v, android.view.HapticFeedbackConstants.CONFIRM)
+    fun no(v: View) = go(v, android.view.HapticFeedbackConstants.REJECT)
+}
+
+/** Gives a button the small give under the finger that tiles have. */
+@android.annotation.SuppressLint("ClickableViewAccessibility")
+fun <T : View> T.springy(): T { setOnTouchListener { v, e -> when (e.actionMasked) { 0 -> v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start(); 1, 3 -> v.animate().scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(Feel.ENTER).start() }; false }; return this }
+
 /** Shrinks a view slightly while it is pressed. */
 fun View.pressShrink(pressed: Boolean) {
     val s = if (pressed) 0.94f else 1f

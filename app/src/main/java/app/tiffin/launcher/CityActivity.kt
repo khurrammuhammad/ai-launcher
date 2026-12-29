@@ -23,7 +23,7 @@ fun PageActivity.field(col: LinearLayout, hint: String, value: String, type: Int
         imeOptions = EditorInfo.IME_ACTION_DONE
         textSize = 17f
         setTextColor(look.text)
-        setHintTextColor(look.faint)
+        setHintTextColor(look.muted)
         background = rect(0x1FFFFFFF, dp(20f))
         setPadding(dpi(18), 0, dpi(18), 0)
         addTextChangedListener(object : TextWatcher {

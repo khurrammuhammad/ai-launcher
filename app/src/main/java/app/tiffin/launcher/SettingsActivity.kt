@@ -64,7 +64,8 @@ class SettingsActivity : PageActivity() {
             Door("At a glance", "calendar", 0xFF269FD8.toInt(), { if (locationWorks(this)) "Your location" else store.city?.name?.substringBefore(',')?.take(18) ?: "No city" }, { of(this, GLANCE) }),
             Door("News", "news", 0xFFE94660.toInt(), { if (store.googleDiscover) "Discover" else store.newsTopics.size.let { if (it == 1) "1 topic" else "$it topics" } }, { of(this, NEWS) })),
         "System" to listOf(
-            Door("Permissions", "shield", 0xFF3680EA.toInt(), { "${Ask.entries.count { it.on(this) }} of ${Ask.entries.size} on" }, act(PermissionsActivity::class.java)),
+            Door("Setup guide", "star", 0xFF7751D8.toInt(), { "Step by step" }, act(SetupActivity::class.java)),
+            Door("Permissions", "shield", 0xFF3680EA.toInt(), { Ask.offered(this).let { a -> "${a.count { it.on(this) }} of ${a.size} on" } }, act(PermissionsActivity::class.java)),
             Door("Sync & backup", "cloud", 0xFF219360.toInt(), { if (Sync.uri(this) == null) "Off" else if (Sync.error(this) != null) "Not saved" else "Sync on" }, { of(this, COPIES) }),
             Door("About", "info", 0xFF66758D.toInt(), { versionOf(this) }, act(AboutActivity::class.java))))
 
@@ -146,7 +147,7 @@ class SettingsActivity : PageActivity() {
         more("Quick action", "Show on the home screen", "Add another")
         more("Ask AI", "Usage and cost", "Search the web", "AI papers and news", "Share app names when creating", "Who listens", "Tidy up what I say", "Words to know", "Save chats", "Delete all chats")
         for (s in Service.entries) out.add(Found(s.title, "Ask AI", door("Ask AI")) { Intent(this, AnswersActivity::class.java).putExtra("service", s.id) })
-        more("Permissions", *Ask.entries.map { it.short }.toTypedArray())
+        more("Permissions", *Ask.offered(this).map { it.short }.toTypedArray())
         more("About", "AI Launcher source code", "No account, no ads, no tracking")
         val looks = door("Wallpaper & icons")
         for (n in listOf("Style", "Change an app")) out.add(Found(if (n == "Style") "Icon style" else n, "Icons and names", looks) { Intent(this, IconsActivity::class.java).putExtra(SHOW, n) })
@@ -190,7 +191,7 @@ class SettingsActivity : PageActivity() {
             if (store.foldTwo) {
                 toggle("Clock stand", "Half open on a table, the clock fills the upper half.", store.foldStand) { store.foldStand = it }
                 for ((k, name, sub) in listOf(Triple("media", "Now playing", "Needs notification access."), Triple("hours", "Weather for the next hours", null), Triple("recent", "Where you left off", "Needs usage access."), Triple("pairs", "Side by side", "Pairs of apps that open together.")))
-                    toggle(name, sub, k in store.foldCards) { on -> store.foldCards = if (on) store.foldCards + k else store.foldCards - k }
+                    if (k != "media" || Ask.BADGES.built(this@SettingsActivity)) toggle(name, sub, k in store.foldCards) { on -> store.foldCards = if (on) store.foldCards + k else store.foldCards - k }
             }
             if (Fold.hidesDock(this@SettingsActivity)) toggle("Show Honor's dock", "Under AI Launcher's own dock, and in your apps.", store.foldDock) { store.foldDock = it }
             toggle("Turn with the phone", "Only while auto-rotate is on.", store.foldTurn) { store.foldTurn = it }

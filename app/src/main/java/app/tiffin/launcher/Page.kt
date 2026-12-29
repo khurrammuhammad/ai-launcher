@@ -71,7 +71,7 @@ abstract class PageActivity : Activity() {
 
     protected var bottom = 0
     protected var scroller: ViewGroup? = null
-    protected fun pad() { scroller?.let { it.setPadding(it.paddingLeft, it.paddingTop, it.paddingRight, bottom + dpi(24)) } }
+    protected open fun pad() { scroller?.let { it.setPadding(it.paddingLeft, it.paddingTop, it.paddingRight, bottom + dpi(24)) } }
 
     /** Pages are rebuilt on return so counts such as "2 hidden" stay right. */
     override fun onResume() { super.onResume(); if (stale()) build() }
@@ -139,7 +139,7 @@ abstract class PageActivity : Activity() {
                 override fun onInitializeAccessibilityNodeInfo(v: View, i: android.view.accessibility.AccessibilityNodeInfo) { super.onInitializeAccessibilityNodeInfo(v, i); i.className = "android.widget.Switch"; i.isCheckable = true; @Suppress("DEPRECATION") run { i.isChecked = s.isChecked } }
             }
             r.background = ripple(look.press, null, rect(-1, 0f))
-            r.setOnClickListener { s.toggle() }
+            r.setOnClickListener { s.toggle(); Buzz.switch(r, s.isChecked) }
         }
 
         /** A row that leads somewhere. A short [value] stands at the end of the row, a longer one goes under the name. Without an [arrow] it is something to tap here. */
