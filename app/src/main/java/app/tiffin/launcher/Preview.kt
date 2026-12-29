@@ -168,6 +168,8 @@ class HomePreview(ctx: Context) : View(ctx) {
         // Light from the screen falls on what is around it.
         val reach = h * 0.62f
         paint.shader = RadialGradient(width / 2f, height / 2f, reach, intArrayOf(withAlpha(Tone.accent, 0x3A), withAlpha(Tone.accent, 0)), null, Shader.TileMode.CLAMP)
+        // It fades out before the view ends, or its edge would show as a line.
+        if (width < reach * 2) paint.shader.setLocalMatrix(android.graphics.Matrix().apply { setScale(width / 2f / reach, 1f, width / 2f, 0f) })
         if (!Feel.solid) c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
         paint.shader = null
         c.save(); c.translate(x, y)
