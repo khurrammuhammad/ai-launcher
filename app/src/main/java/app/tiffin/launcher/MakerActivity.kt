@@ -100,6 +100,17 @@ class MakerActivity : PageActivity() {
     private fun hideKeys() { input.clearFocus(); getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(input.windowToken, 0) }
 
     private fun speak() {
+        if (!Dictation.can(this)) speakPlain()
+        else if (!Dictation.allowed(this)) requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), Dictation.MIC)
+        else Dictation(this, store, "") { s, _ -> input.setText(s); input.setSelection(input.length()); send() }.show()
+    }
+
+    override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
+        super.onRequestPermissionsResult(code, p, r)
+        if (code == Dictation.MIC) { if (Dictation.allowed(this)) speak() else if (r.isNotEmpty()) speakPlain() }
+    }
+
+    private fun speakPlain() {
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "What should Tiffin make?")
         try { @Suppress("DEPRECATION") startActivityForResult(i, HEARD) } catch (_: Exception) { say("Voice typing isn't available") }
     }

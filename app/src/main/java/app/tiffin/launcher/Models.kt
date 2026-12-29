@@ -209,6 +209,16 @@ object Models {
         } ?: main.firstOrNull() ?: list.firstOrNull()
     }
 
+    private val quick = Regex("haiku|flash|luna|(?<!ge)mini|nano|lite|fast", RegexOption.IGNORE_CASE)
+    private fun chats(s: Service) = s.wire != Wire.CURSOR && s.wire != Wire.AGENT && s.wire != Wire.GRAPH
+
+    /** A small, fast model for a small job, from the service the user asks most. Without one, the model they use anyway. */
+    fun quick(store: Store): Pick? {
+        val all = (store.aiPicks.mapNotNull { it.service } + connected(store)).distinct().filter { chats(it) }
+        return all.firstNotNullOfOrNull { s -> quick(of(store, s))?.let { Pick(it.key, show(it)) } } ?: store.aiMaker
+    }
+    fun quick(l: List<LiveModel>): LiveModel? = l.filter { quick.containsMatchIn(it.id) && !it.id.contains("preview") && !it.id.contains(':') }.maxByOrNull { version(it.id) }
+
     private fun version(id: String) = Regex("\\d+(\\.\\d+)?").find(id)?.value?.toDoubleOrNull() ?: 0.0
 
     fun show(m: LiveModel) = if (m.name == m.id) pretty(m.id) else m.name.substringAfter(": ")

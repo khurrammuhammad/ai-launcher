@@ -95,7 +95,7 @@ object Claude {
         val b = MessageCreateParams.builder().model(a.model).maxTokens(if (a.out > 0) minOf(a.out, 64_000L) else 64_000L).messages(turns)
         if (a.system.isNotEmpty()) b.system(a.system)
         val o = BetaOutputConfig.builder()
-        if ("effort" !in off) o.effort(if (form != null) BetaOutputConfig.Effort.LOW else BetaOutputConfig.Effort.MEDIUM)
+        if ("effort" !in off) o.effort(if (form != null || a.quick) BetaOutputConfig.Effort.LOW else BetaOutputConfig.Effort.MEDIUM)
         if (form != null) o.format(BetaJsonOutputFormat.builder().schema(BetaJsonOutputFormat.Schema.builder().putAllAdditionalProperties(form.mapValues { JsonValue.from(it.value) }).build()).build())
         if ("effort" !in off || form != null) b.outputConfig(o.build())
         if ("thinking" !in off) b.thinking(BetaThinkingConfigAdaptive.builder().build())

@@ -80,6 +80,13 @@ class ServicesTest {
         one(Service.GEMINI).let { assertEquals(listOf(5L, 2L, 72L), listOf(it.input, it.cached, it.out)); assertEquals(3, it.searches) }
     }
 
+    @Test fun quickJobs() {
+        json("""{"error":{"message":"Unsupported parameter: 'reasoning.effort' is not supported with this model."}}""", 400)
+        sse("""{"type":"response.output_text.delta","delta":"Hi"}""", """{"type":"response.completed","response":{}}""")
+        val h = Heard()
+        assertNull(Wires.ask(Asking(Service.OPENAI, "test-key-1", base, "m1", listOf(Said(true, "Hi")), "Be brief", quick = true), h, Line()))
+        assertEquals("Hi", h.t.toString()); assertEquals("low", got[0].second!!.getJSONObject("reasoning").getString("effort")); assertFalse(got[1].second!!.has("reasoning"))
+    }
     @Test fun serversWithoutUsage() {
         json("""{"error":{"message":"unknown field"}}""", 400); sse("""{"choices":[{"delta":{"content":"ok"}}]}""")
         val (h, note) = ask(Service.OWN)

@@ -192,7 +192,7 @@ class UsageActivity : PageActivity() {
         val l = seen.asReversed()
         for (u in l.take(if (whole) 200 else 5)) {
             val t = Instant.ofEpochMilli(u.at).atZone(ZoneId.systemDefault())
-            val sub = listOf((if (t.toLocalDate() == today) "" else t.format(f) + ", ") + t.format(h), when (u.kind) { Use.Kind.CHAT -> ""; Use.Kind.COMBINE -> "Combined"; Use.Kind.CREATE -> "Created" }, if (u.tokens > 0) "${Usage.count(u.tokens)} tokens" else "",
+            val sub = listOf((if (t.toLocalDate() == today) "" else t.format(f) + ", ") + t.format(h), when (u.kind) { Use.Kind.CHAT -> ""; Use.Kind.COMBINE -> "Combined"; Use.Kind.CREATE -> "Created"; Use.Kind.DICTATE -> "Dictated" }, if (u.tokens > 0) "${Usage.count(u.tokens)} tokens" else "",
                 u.spent.searches.let { if (it == 0) "" else "$it search${if (it == 1) "" else "es"}" }).filter { it.isNotEmpty() }.joinToString("  ·  ")
             row(u.name, sub, Service.of(u.service)?.let { MarkDrawable(it) }).addView(text(this@UsageActivity, bill(u.plan, u.spent.cost), 14.5f, if (u.plan) look.sub else look.text).apply { setPadding(0, 0, dpi(4), 0) })
         }

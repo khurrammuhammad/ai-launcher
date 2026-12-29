@@ -57,7 +57,9 @@ class Source(val title: String, val url: String)
 /** Everything a service needs to answer. [thread] is the conversation as the service itself knows it, for those that keep one. */
 class Asking(val service: Service, val key: String, val base: String, val model: String, val turns: List<Said>, val system: String = "", val web: Boolean = false, val thread: String = "", val out: Long = 0L,
     /** Whether [key] is the pass of a signed-in account and not an API key. */
-    val plan: Boolean = false)
+    val plan: Boolean = false,
+    /** For a small job that shouldn't be thought about for long. */
+    val quick: Boolean = false)
 
 /** Hears an answer as it is written. Called off the main thread. */
 interface Ear {
@@ -172,6 +174,7 @@ object Wires {
         }
         val body = JSONObject().put("model", a.model).put("input", input).put("stream", true).put("store", false)
         if (a.system.isNotEmpty() && a.plan) body.put("instructions", a.system)
+        if (a.quick) body.put("reasoning", JSONObject().put("effort", "low"))
         if (a.web) body.put("tools", JSONArray().put(JSONObject().put("type", "web_search")))
         var note: String? = null
         var any = false; var ended = false
@@ -387,6 +390,7 @@ object Wires {
             val m = e.message.orEmpty().lowercase()
             if (line.cut || e.code !in listOf(400, 404, 422)) throw e
             if (body.has("tools") && Regex("tool|search|ground|function").containsMatchIn(m + e.kind)) { body.remove("tools"); note = "This model can't search the web, so it answered from memory" }
+            else if (body.has("reasoning") && Regex("reason|effort").containsMatchIn(m + e.kind)) body.remove("reasoning")
             else if (body.has("store") && m.contains("store")) body.remove("store")
             else if (body.has("stream_options")) body.remove("stream_options")
             else throw e

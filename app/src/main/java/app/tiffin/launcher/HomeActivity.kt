@@ -615,7 +615,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         worker.execute { if (Walls.follow(applicationContext, store, night)) ui.post { if (!isDestroyed && resumed) freshColours() } }
     }
 
-    private fun say(s: String, back: (() -> Unit)?) { if (back == null) toast(s) else snack(s, "Undo", back) }
+    private fun say(s: String, back: (() -> Unit)?) { if (back == null) toast(s) else snack(s, "Undo", tap = back) }
 
     /** A wallpaper from before has been put back. */
     private fun wallpaperBack() { if (!isDestroyed) { redrawn = 0; shownThemed = !store.themed; freshColours(); applySettings() } }
@@ -1756,7 +1756,14 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     /** A menu on the AI page. */
     fun aiMenu(v: View, entries: List<MenuEntry>, head: MenuHead?) = showMenu(AppRepo.rectOf(v), entries, head)
 
+    /** Dictation of Tiffin's own. Where that can't work, or isn't allowed the microphone, the phone's voice typing takes over. */
     fun speakPrompt() {
+        if (!Dictation.can(this)) speakPlain()
+        else if (!Dictation.allowed(this)) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), Dictation.MIC)
+        else Dictation(this, store, ai.words()) { s, exact -> ai.dictated(s, exact) }.show()
+    }
+
+    private fun speakPlain() {
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say your prompt")
         try { startActivityForResult(i, REQ_SPEAK) } catch (_: Exception) { toast("Voice typing isn't available") }
@@ -2600,16 +2607,18 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     private var snack: View? = null
     private val snackOff = Runnable { snack?.let { v -> snack = null; v.animate().alpha(0f).translationY(dp(20f)).setDuration(160).withEndAction { root.removeView(v) }.start() } }
 
-    fun snack(s: String, action: String, tap: () -> Unit) {
+    /** [over] is what the note should stand above, so it doesn't cover it. [stay] is how long it is there, in ms. */
+    fun snack(s: String, action: String, over: View? = null, stay: Int = 4500, tap: () -> Unit) {
         ui.removeCallbacks(snackOff)
         snack?.let { root.removeView(it) }
         val v = Snack(this, s, action) { ui.removeCallbacks(snackOff); snackOff.run(); tap() }
         snack = v
         val low = root.rootWindowInsets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
-        root.addView(v, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = max(low, sysBottom + (if (drawer.isOpen) 0 else dpi(74))) + dpi(14) })
+        root.addView(v, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = max(low, sysBottom + (if (drawer.isOpen) 0 else dpi(74))) + dpi(14)
+            if (over != null) { val a = IntArray(2); val r = IntArray(2); over.getLocationInWindow(a); root.getLocationInWindow(r); bottomMargin = r[1] + root.height - a[1] + dpi(10); leftMargin = a[0] + over.width / 2 - r[0] - root.width / 2 } })
         v.alpha = 0f; v.translationY = dp(24f)
         v.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(android.view.animation.PathInterpolator(0.2f, 1.1f, 0.3f, 1f)).start()
-        ui.postDelayed(snackOff, getSystemService(android.view.accessibility.AccessibilityManager::class.java).getRecommendedTimeoutMillis(4500, 6).toLong())
+        ui.postDelayed(snackOff, getSystemService(android.view.accessibility.AccessibilityManager::class.java).getRecommendedTimeoutMillis(stay, 6).toLong())
     }
 
     private fun undoSnack(what: String) = snack(what, "Undo") { undo() }
@@ -3425,6 +3434,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == Dictation.MIC) { if (Dictation.allowed(this)) speakPrompt() else if (grantResults.isNotEmpty()) speakPlain(); return }
         if (requestCode == REQ_PERM) refreshWeather(true)
         if (requestCode == REQ_CONTACTS && Search.canReadContacts(this)) drawer.searchAgain()
     }

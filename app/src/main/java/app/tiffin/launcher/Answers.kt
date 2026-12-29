@@ -49,6 +49,11 @@ class AnswersActivity : PageActivity() {
             if (on.isNotEmpty()) link("Create and wallpapers", store.aiMaker?.name ?: "Choose a model") { maker() }
             toggle("Share app names when creating", "So a model can put your apps in folders on the Create with Tiffin page. Work apps are left out", store.aiApps) { store.aiApps = it }
         }
+        card(col, "Dictation") {
+            toggle("Tidy up what I say", "A model takes out the ums and second thoughts, and adds punctuation. Speak to change text that is already in the box", store.aiTidy) { store.aiTidy = it; build() }
+            if (store.aiTidy && on.isNotEmpty()) link("Model", store.aiTidier?.name ?: Models.quick(store)?.let { "The quickest you have: ${it.name}" } ?: "Loading models…") { tidier() }
+            link("Words to know", Tidy.words(store).let { if (it.isEmpty()) "Names and terms, spelled your way" else it.joinToString(", ") }) { names() }
+        }
         card(col, "Chats") {
             toggle("Save chats", "On this phone only. They aren't part of a backup", store.aiKeep) { store.aiKeep = it }
             link("Delete all chats", "Delete", false) {
@@ -57,6 +62,18 @@ class AnswersActivity : PageActivity() {
             }
         }
         note(col, "What you ask goes straight from this phone to the service you ask, with the rest of that chat and its files. Tiffin has no server in between. Your keys are encrypted on this phone.")
+    }
+
+    private fun tidier() {
+        val rows = listOf(PickRow("", "The quickest you have", "Follows your services", Glyph("bolt", ACCENT))) + Models.connected(store).filter { it.wire != Wire.CURSOR && it.wire != Wire.AGENT && it.wire != Wire.GRAPH }.flatMap { s -> Models.of(store, s).map { PickRow(it.key, Models.show(it), s.title, MarkDrawable(s)) } }
+        showPicker(this, pal, "Model for dictation", rows, false) { l -> l.firstOrNull()?.let { k -> store.aiTidier = if (k.isEmpty()) null else Pick(k, rows.first { it.key == k }.title); build() } }
+    }
+
+    private fun names() {
+        val f = EditText(this).apply { setText(store.aiWords); hint = "Such as Tiffin, Xiomara, Kubernetes"; minLines = 2; maxLines = 6; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS }
+        val box = LinearLayout(this).apply { setPadding(dpi(24), dpi(8), dpi(24), 0); addView(f, LinearLayout.LayoutParams(-1, -2)) }
+        MaterialAlertDialogBuilder(this).setTitle("Words to know").setMessage("Separate them with commas. They go along with what you dictate, so they are spelled right.").setView(box)
+            .setPositiveButton("Save") { _, _ -> store.aiWords = f.text.toString().trim(); build() }.setNegativeButton("Cancel", null).show()
     }
 
     private fun maker() {

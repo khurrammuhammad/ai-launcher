@@ -89,7 +89,7 @@ object Prices {
 
 /** One answer in the books: which model, how much it read and wrote, and what that cost. Never what was asked. */
 class Use(val at: Long, val service: String, val model: String, val name: String, val kind: Kind, val took: Long, val spent: Spent, val plan: Boolean, val sure: Sure) {
-    enum class Kind(val title: String) { CHAT("Questions"), COMBINE("Combined answers"), CREATE("Created with Tiffin") }
+    enum class Kind(val title: String) { CHAT("Questions"), COMBINE("Combined answers"), CREATE("Created with Tiffin"), DICTATE("Dictation") }
     /** Where the cost comes from: the service said so, it was worked out from the tokens, or even those had to be guessed. */
     enum class Sure { SAID, COUNTED, GUESSED }
     /** What the user pays for it: nothing on a plan they already have. */
