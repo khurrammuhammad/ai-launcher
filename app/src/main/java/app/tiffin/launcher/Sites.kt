@@ -11,7 +11,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 
 /**
  * A service's own chat page in a sheet over the launcher. It is the user's browser, where they are already signed in, so it works with whatever plan they pay for.
- * Tiffin only opens the page: it can't see what is on it, and never has the user's password.
+ * AI Launcher only opens the page: it can't see what is on it, and never has the user's password.
  */
 object Sites {
     /** The page, and the same page with a question already typed for those that take one. */

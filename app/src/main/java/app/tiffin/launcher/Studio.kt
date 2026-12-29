@@ -410,7 +410,7 @@ class Studio(private val act: HomeActivity, private val host: Host) : FrameLayou
         page(LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             addView(button(if (on) "Choose another photo" else "Choose a photo", "image") { host.pickPhoto() }, LinearLayout.LayoutParams(-2, dpi(48)))
-            addView(text(act, if (on) "Drag and pinch the preview to place it. Adjust can darken or soften it." else "Tiffin works on its own copy. Your photo stays as it is and never leaves the phone.", 13f, soft).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f); setPadding(dpi(24), dpi(14), dpi(24), 0) })
+            addView(text(act, if (on) "Drag and pinch the preview to place it. Adjust can darken or soften it." else "AI Launcher works on its own copy. Your photo stays as it is and never leaves the phone.", 13f, soft).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f); setPadding(dpi(24), dpi(14), dpi(24), 0) })
         })
     }
 
@@ -483,7 +483,7 @@ class Studio(private val act: HomeActivity, private val host: Host) : FrameLayou
 
     private fun drop(k: Wall) {
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        MaterialAlertDialogBuilder(act).setTitle("Delete this wallpaper?").setMessage(if (k.style == WallStyle.PHOTO) "Tiffin's copy goes. Your own photo stays, and so does the wallpaper you have now." else "It leaves this list. The wallpaper you have now stays.")
+        MaterialAlertDialogBuilder(act).setTitle("Delete this wallpaper?").setMessage(if (k.style == WallStyle.PHOTO) "AI Launcher's copy goes. Your own photo stays, and so does the wallpaper you have now." else "It leaves this list. The wallpaper you have now stays.")
             .setPositiveButton("Delete") { _, _ -> Walls.forget(act, store, k); yours() }.setNegativeButton("Cancel", null).show()
     }
 
@@ -507,7 +507,7 @@ class Studio(private val act: HomeActivity, private val host: Host) : FrameLayou
         input.hideKeyboard(); input.clearFocus()
         val known = WallWords.local(s, Random.nextInt())
         val who = store.aiMaker?.service?.called; val ai = who != null
-        if (known != null && (known.all || !ai)) { offer(WallIdeas("", known.looks, known.names)); tell("Made on this phone" + if (known.all) "" else ", from the words Tiffin knows"); return }
+        if (known != null && (known.all || !ai)) { offer(WallIdeas("", known.looks, known.names)); tell("Made on this phone" + if (known.all) "" else ", from the words AI Launcher knows"); return }
         if (!ai) { tell("Try a place, a colour or a shape, such as “calm ocean waves”. With an AI service connected, any words work"); return }
         tell("${who?.replaceFirstChar(Char::uppercase)} is designing it. Only your words are sent…")
         stop = WallWords.ask(store, s, wall) { got, why ->
@@ -524,7 +524,7 @@ class Studio(private val act: HomeActivity, private val host: Host) : FrameLayou
 
     private fun where() {
         input.hideKeyboard()
-        val note = if (Walls.ours(act, store)) null else "This replaces your current wallpaper. Tiffin didn't make that one, so it can't bring it back."
+        val note = if (Walls.ours(act, store)) null else "This replaces your current wallpaper. AI Launcher didn't make that one, so it can't bring it back."
         val b = MaterialAlertDialogBuilder(act).setTitle("Set the wallpaper on")
         val list = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16), dpi(12), dpi(16), 0) }
         var d: androidx.appcompat.app.AlertDialog? = null
@@ -536,7 +536,7 @@ class Studio(private val act: HomeActivity, private val host: Host) : FrameLayou
 
     private fun put(which: Int) {
         val k = wall.copy(); val night = act.resources.configuration.isNightModeActive
-        // Only a wallpaper Tiffin made itself can be put back.
+        // Only a wallpaper AI Launcher made itself can be put back.
         val before = if (Walls.ours(act, store)) Wall.parse(store.wall) else null
         val home = which and WallpaperManager.FLAG_SYSTEM != 0
         working(true)

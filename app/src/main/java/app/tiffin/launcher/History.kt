@@ -5,7 +5,7 @@ import android.content.Context
 import org.json.JSONArray
 
 /**
- * What the home screen looked like before each change, so any of them can be taken back. It lasts as long as Tiffin
+ * What the home screen looked like before each change, so any of them can be taken back. It lasts as long as AI Launcher
  * runs. Both copies of the home screen on an unfolded phone share it.
  */
 object History {

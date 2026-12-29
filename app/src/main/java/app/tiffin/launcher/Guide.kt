@@ -82,23 +82,23 @@ abstract class GuidePage : PageActivity() {
     }
 }
 
-/** Everything Tiffin can ask for, with the words that come before each question. */
+/** Everything AI Launcher can ask for, with the words that come before each question. */
 enum class Ask(val glyph: String, val short: String, val title: String, val why: String, val points: List<Pair<String, String>>, val button: String) {
     USAGE(
         "chart", "Usage access", "See which apps you use most",
-        "With Usage access, Tiffin can suggest your most-used apps, give them the bigger tiles and show your screen time.",
+        "With Usage access, AI Launcher can suggest your most-used apps, give them the bigger tiles and show your screen time.",
         listOf(
-            "check" to "Tiffin reads app names and how long each one was open. It can't see what you do inside an app.",
+            "check" to "AI Launcher reads app names and how long each one was open. It can't see what you do inside an app.",
             "home" to "It stays on this phone.",
-            "list" to "Without it, Tiffin goes by how often you open apps from Tiffin.",
+            "list" to "Without it, AI Launcher goes by how often you open apps from AI Launcher.",
         ),
         "Open Usage access",
     ),
     LOCATION(
         "place", "Location", "Weather and air quality where you are",
-        "Tiffin uses your approximate location for the weather and air quality line under the clock, and for nothing else.",
+        "AI Launcher uses your approximate location for the weather and air quality line under the clock, and for nothing else.",
         listOf(
-            "web" to "The position is sent to Open-Meteo, the free weather service Tiffin uses. There is no account or name with it.",
+            "web" to "The position is sent to Open-Meteo, the free weather service AI Launcher uses. There is no account or name with it.",
             "check" to "It's only read while your home screen is open.",
             "home" to "Without it, you can type in a city instead.",
         ),
@@ -116,19 +116,19 @@ enum class Ask(val glyph: String, val short: String, val title: String, val why:
     ),
     SLEEP(
         "moon", "Double tap to sleep", "Double tap to turn the screen off",
-        "Double-tap an empty spot on the home screen and the phone goes to sleep. Android only lets an accessibility service do this, so Tiffin has a small one.",
+        "Double-tap an empty spot on the home screen and the phone goes to sleep. Android only lets an accessibility service do this, so AI Launcher has a small one.",
         listOf(
             "check" to "It does one thing: turn the screen off when you double-tap.",
             "home" to "It can't read your screen, and your fingerprint still unlocks the phone.",
-            "list" to "On the next screen, open Tiffin (it may be under Installed apps) and switch it on.",
+            "list" to "On the next screen, open AI Launcher (it may be under Installed apps) and switch it on.",
         ),
         "Open Accessibility",
     ),
     BADGES(
         "chat", "Notification dots", "See which apps want your attention",
-        "With notification access, Tiffin puts a small orange dot on apps that have a notification waiting.",
+        "With notification access, AI Launcher puts a small orange dot on apps that have a notification waiting.",
         listOf(
-            "check" to "Tiffin only looks at which app a notification is from. It never reads or keeps the text. On an unfolded phone, the same access shows what is playing.",
+            "check" to "AI Launcher only looks at which app a notification is from. It never reads or keeps the text. On an unfolded phone, the same access shows what is playing.",
             "home" to "It stays on this phone.",
             "list" to "Without it, everything else works the same.",
         ),
@@ -245,11 +245,11 @@ class ExplainActivity : GuidePage() {
     }
 }
 
-/** What Tiffin may use, and what each thing is for. */
+/** What AI Launcher may use, and what each thing is for. */
 class PermissionsActivity : PageActivity() {
     override fun title() = "Permissions"
     override fun fill(col: LinearLayout) {
-        note(col, "Tiffin works without any of these. Tap one to see what it's for.")
+        note(col, "AI Launcher works without any of these. Tap one to see what it's for.")
         card(col, null) {
             for (a in Ask.entries) link(a.short, if (a.on(this@PermissionsActivity)) "On" else "Off") { startActivity(ExplainActivity.of(this@PermissionsActivity, a)) }
         }

@@ -27,7 +27,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** The kinds of pictures Tiffin can draw by itself. */
+/** The kinds of pictures AI Launcher can draw by itself. */
 enum class WallStyle(val id: String, val title: String) {
     AURORA("aurora", "Aurora"), DUNES("dunes", "Dunes"), WAVES("waves", "Waves"), PAPER("paper", "Paper"),
     DOTS("dots", "Dots"), NIGHT("night", "Night sky"), HALO("halo", "Halo"), EMOJI("emoji", "Emoji"), PHOTO("photo", "Photo");
@@ -422,7 +422,7 @@ object Walls {
 
     // ---- on the phone
 
-    /** Whether the wallpaper on the home screen is the one Tiffin put there last. */
+    /** Whether the wallpaper on the home screen is the one AI Launcher put there last. */
     fun ours(ctx: Context, store: Store) = store.wall.isNotEmpty() && try { WallpaperManager.getInstance(ctx).getWallpaperId(WallpaperManager.FLAG_SYSTEM) == store.wallId } catch (_: Exception) { false }
 
     /** The same for the lock screen, which may show the wallpaper of the home screen. */
@@ -452,7 +452,7 @@ object Walls {
             else {
                 if (which and WallpaperManager.FLAG_SYSTEM != 0) {
                     store.wall = k.toJson().toString(); store.wallNight = night; store.wallLight = wantsDark(b)
-                    // Android still gives the old colours for a while, so Tiffin remembers these itself.
+                    // Android still gives the old colours for a while, so AI Launcher remembers these itself.
                     store.wallSeed = try { Tone.main(android.app.WallpaperColors.fromBitmap(b)) } catch (_: Exception) { null }
                     store.wallId = m.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
                 }
@@ -461,7 +461,7 @@ object Walls {
                 null
             }
         }
-    } catch (e: Exception) { android.util.Log.w("Tiffin", "wallpaper failed", e); "Couldn't set that wallpaper" } catch (_: OutOfMemoryError) { "There isn't enough memory free for that" }
+    } catch (e: Exception) { android.util.Log.w("AiLauncher", "wallpaper failed", e); "Couldn't set that wallpaper" } catch (_: OutOfMemoryError) { "There isn't enough memory free for that" }
     finally { setting = false; letGo() }
 
     /** Swaps to the light or dark version of a pair, on the home screen and the lock screen. True when the home screen changed. Leaves a wallpaper alone that was set somewhere else since. */
@@ -511,9 +511,9 @@ object Walls {
     const val CLEAR = 0.86f
 }
 
-/** The colour Tiffin takes from the wallpaper, or none. */
+/** The colour AI Launcher takes from the wallpaper, or none. */
 object Tone {
-    /** Null is Tiffin's own plain glass and light blue. */
+    /** Null is AI Launcher's own plain glass and light blue. */
     @Volatile var seed: Int? = null
         private set
 

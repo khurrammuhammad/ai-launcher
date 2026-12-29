@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Everything Tiffin remembers, as one file the user keeps. */
+/** Everything AI Launcher remembers, as one file the user keeps. */
 object Backup {
     private val skip = setOf("weather", "rates", "ratesTs", "drawerSpot", "counts", "feed", "feedTs", "news", "recentPrompts", "aiOwn", "aiPane", "aiPlan",
         "opens", "stackNow", "stackHabit", "seen", "aiApps", "resetTs", "resetDay", "rankTs", "bigCount", "medCount", "toneSeed", "wall", "wallId", "wallNight", "wallLight", "wallSeed", "wallW", "wallH", "lockWall", "lockWallId", "lockWallNight")
@@ -45,7 +45,7 @@ object Backup {
     }
     private val tail = Regex("@(\\d+)(?=$|[\"\\n])")
 
-    /** Returns false, and changes nothing, when the text is not a Tiffin backup. */
+    /** Returns false, and changes nothing, when the text is not an AI Launcher backup. */
     fun read(ctx: Context, text: String): Boolean {
         val s = try { JSONObject(text).also { if (it.optInt("tiffin") != 1) return false }.getJSONObject("settings") } catch (_: Exception) { return false }
         return apply(ctx, s)
@@ -105,7 +105,7 @@ class BackupActivity : PageActivity() {
         card(col, null) {
             link("Save a backup", "Your layout, shelves, prompts and settings, as a file") {
                 startActivityForResult(android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
-                    .addCategory(android.content.Intent.CATEGORY_OPENABLE).putExtra(android.content.Intent.EXTRA_TITLE, "tiffin-backup.json"), SAVE)
+                    .addCategory(android.content.Intent.CATEGORY_OPENABLE).putExtra(android.content.Intent.EXTRA_TITLE, "ai-launcher-backup.json"), SAVE)
             }
             link("Restore a backup", "Replaces what is here now") {
                 startActivityForResult(android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(android.content.Intent.CATEGORY_OPENABLE), OPEN)
@@ -126,7 +126,7 @@ class BackupActivity : PageActivity() {
                 "Backup saved"
             } else {
                 val s = contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
-                if (Backup.read(this, s)) "Restored" else "That isn't a Tiffin backup"
+                if (Backup.read(this, s)) "Restored" else "That isn't an AI Launcher backup"
             }
         } catch (_: Exception) { "That didn't work" }
         android.widget.Toast.makeText(this, said, android.widget.Toast.LENGTH_LONG).show()

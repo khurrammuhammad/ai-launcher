@@ -23,7 +23,7 @@ object Attach {
     private const val MAX_WORDS = 300_000
     private const val SIDE = 1568
 
-    /** Copies what was chosen into Tiffin's own storage, made smaller where that helps. */
+    /** Copies what was chosen into AI Launcher's own storage, made smaller where that helps. */
     fun take(ctx: Context, uri: Uri): Doc {
         val r = ctx.contentResolver
         val name = nameOf(r, uri)
@@ -42,7 +42,7 @@ object Attach {
             }
             val bytes = (r.openInputStream(uri) ?: throw AiError("Couldn't open $name")).use { read(it, MAX_FILE) } ?: throw AiError("$name is too big. Files can be up to 20 MB")
             if (type == "application/pdf" || name.endsWith(".pdf", true)) { File(dir, "$id.pdf").writeBytes(bytes); return Doc(Piece.Kind.PDF, name, "$id.pdf") }
-            val words = (if (bytes.size > 3 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) office(bytes) else words(bytes)) ?: throw AiError("Tiffin can't read $name. Pictures, PDFs, Office files and text work")
+            val words = (if (bytes.size > 3 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) office(bytes) else words(bytes)) ?: throw AiError("AI Launcher can't read $name. Pictures, PDFs, Office files and text work")
             if (words.isBlank()) throw AiError("There are no words in $name")
             File(dir, "$id.txt").writeText(words.take(MAX_WORDS))
             return Doc(Piece.Kind.TEXT, name, "$id.txt", if (words.length > MAX_WORDS) "Only the first part fits" else "")

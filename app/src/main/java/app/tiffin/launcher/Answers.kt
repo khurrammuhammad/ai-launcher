@@ -47,7 +47,7 @@ class AnswersActivity : PageActivity() {
         card(col, "Answers") {
             toggle("Search the web", "Models look things up when it helps, which can cost extra. Combining answers never searches again", store.aiWeb) { store.aiWeb = it }
             if (on.isNotEmpty()) link("Create and wallpapers", store.aiMaker?.name ?: "Choose a model") { maker() }
-            toggle("Share app names when creating", "So a model can put your apps in folders on the Create with Tiffin page. Work apps are left out", store.aiApps) { store.aiApps = it }
+            toggle("Share app names when creating", "So a model can put your apps in folders on the Create with AI page. Work apps are left out", store.aiApps) { store.aiApps = it }
         }
         card(col, "Dictation") {
             val ear = store.aiEar
@@ -64,7 +64,7 @@ class AnswersActivity : PageActivity() {
                     .setPositiveButton("Delete") { _, _ -> Talks.deleteAll(this@AnswersActivity) }.setNegativeButton("Cancel", null).show()
             }
         }
-        note(col, "What you ask goes straight from this phone to the service you ask, with the rest of that chat and its files. Tiffin has no server in between. Your keys are encrypted on this phone.")
+        note(col, "What you ask goes straight from this phone to the service you ask, with the rest of that chat and its files. AI Launcher has no server in between. Your keys are encrypted on this phone.")
     }
 
     private fun listener() {
@@ -74,7 +74,7 @@ class AnswersActivity : PageActivity() {
         val rows = listOf(own) + can.mapIndexed { i, m -> PickRow(m.key, Models.show(m), if (i == 0) "Recommended. Quick, and hears well" else if (m.id.contains("lite")) "The quickest and cheapest" else "Gemini", MarkDrawable(Service.GEMINI)) }
         showPicker(this, pal, "Who listens", rows, false) { l -> l.firstOrNull()?.let { k ->
             if (k.isEmpty()) { store.aiEar = null; build() }
-            else MaterialAlertDialogBuilder(this).setTitle("Send recordings to Google?").setMessage("Gemini gets the recording of what you dictate, through your own API key, and any text already in the box. With a free key, Google may use both to improve its products. With a paid one it doesn't.\n\nTiffin doesn't keep the recording.")
+            else MaterialAlertDialogBuilder(this).setTitle("Send recordings to Google?").setMessage("Gemini gets the recording of what you dictate, through your own API key, and any text already in the box. With a free key, Google may use both to improve its products. With a paid one it doesn't.\n\nAI Launcher doesn't keep the recording.")
                 .setPositiveButton("Let Gemini listen") { _, _ -> store.aiEar = Pick(k, rows.first { it.key == k }.title); build() }.setNegativeButton("Cancel", null).show()
         } }
     }
@@ -85,7 +85,7 @@ class AnswersActivity : PageActivity() {
     }
 
     private fun names() {
-        val f = EditText(this).apply { setText(store.aiWords); hint = "Such as Tiffin, Xiomara, Kubernetes"; minLines = 2; maxLines = 6; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS }
+        val f = EditText(this).apply { setText(store.aiWords); hint = "Such as AI Launcher, Xiomara, Kubernetes"; minLines = 2; maxLines = 6; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS }
         val box = LinearLayout(this).apply { setPadding(dpi(24), dpi(8), dpi(24), 0); addView(f, LinearLayout.LayoutParams(-1, -2)) }
         MaterialAlertDialogBuilder(this).setTitle("Words to know").setMessage("Separate them with commas. They go along with what you dictate, so they are spelled right.").setView(box)
             .setPositiveButton("Save") { _, _ -> store.aiWords = f.text.toString().trim(); build() }.setNegativeButton("Cancel", null).show()
@@ -142,9 +142,9 @@ class AnswersActivity : PageActivity() {
             else if (on) {
                 row("Signed in", signIn ?: Accounts.who(store, s).ifEmpty { "Kept encrypted on this phone" })
                 if (gpt && ApiKey.isSet(store, s)) toggle("Use your ChatGPT plan", "When off, questions use your API key, which is billed separately", store.aiPlan) { store.aiPlan = it; Models.forget(this@AnswersActivity, s); Models.refresh(this@AnswersActivity, store, 0) }
-                if (gpt) link("Manage usage", "See and limit what Tiffin uses of your plan") { Sites.show(this@AnswersActivity, USAGE, false) }
+                if (gpt) link("Manage usage", "See and limit what AI Launcher uses of your plan") { Sites.show(this@AnswersActivity, USAGE, false) }
                 link("Sign out", "Sign out", false) {
-                    Accounts.signOut(this@AnswersActivity, store, s) { ok -> signIn = if (ok) null else "Signed out here, but ChatGPT couldn't be told. You can disconnect Tiffin in ChatGPT's settings"; if (!isDestroyed) build() }
+                    Accounts.signOut(this@AnswersActivity, store, s) { ok -> signIn = if (ok) null else "Signed out here, but ChatGPT couldn't be told. You can disconnect AI Launcher in ChatGPT's settings"; if (!isDestroyed) build() }
                 }
             } else {
                 link(if (gpt) "Continue with ChatGPT" else "Sign in with Microsoft", signIn ?: if (gpt) "Plus, Pro, Business and other plans. No API key needed" else "Opens your browser") { signIn(s, false) }
@@ -167,7 +167,7 @@ class AnswersActivity : PageActivity() {
                 build()
                 if (why == null && s == Service.OPENAI && !store.sp.getBoolean("askedPlan", false)) {
                     store.sp.edit().putBoolean("askedPlan", true).apply()
-                    MaterialAlertDialogBuilder(this).setTitle("You're using your ChatGPT plan").setMessage("What you ask OpenAI's models in Tiffin now counts towards your ChatGPT plan. You can see and limit that in ChatGPT's settings.")
+                    MaterialAlertDialogBuilder(this).setTitle("You're using your ChatGPT plan").setMessage("What you ask OpenAI's models in AI Launcher now counts towards your ChatGPT plan. You can see and limit that in ChatGPT's settings.")
                         .setPositiveButton("Got it", null).setNeutralButton("Manage usage") { _, _ -> Sites.show(this, USAGE, false) }.show()
                 }
             }
@@ -180,13 +180,13 @@ class AnswersActivity : PageActivity() {
     private fun steps() {
         MaterialAlertDialogBuilder(this).setTitle("Set up Microsoft 365 Copilot").setMessage(
             "Microsoft lets in only apps that an organisation has registered itself. An administrator does this once:\n\n" +
-            "1.  Open entra.microsoft.com › App registrations › New registration. Name it Tiffin.\n\n" +
+            "1.  Open entra.microsoft.com › App registrations › New registration. Name it AI Launcher.\n\n" +
             "2.  Under Redirect URI, choose Public client/native and enter http://localhost\n\n" +
             "3.  Under API permissions, add these delegated Microsoft Graph permissions: ${Door.microsoft("").scopes.split(' ').filter { it.startsWith("https") }.joinToString(", ") { it.substringAfterLast('/') }}. Then grant admin consent.\n\n" +
-            "4.  Copy the application ID and the directory ID from the overview into Tiffin.\n\n" +
-            "These permissions let Copilot look through your work emails, chats and files. Tiffin only uses them to ask Copilot.")
+            "4.  Copy the application ID and the directory ID from the overview into AI Launcher.\n\n" +
+            "These permissions let Copilot look through your work emails, chats and files. AI Launcher only uses them to ask Copilot.")
             .setPositiveButton("Add the ID") { _, _ -> register() }.setNeutralButton("Copy the steps") { _, _ ->
-                getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Steps", "Register an app for Microsoft 365 Copilot in Tiffin\n\n1. entra.microsoft.com > App registrations > New registration, name: Tiffin\n2. Redirect URI: Public client/native, http://localhost\n3. API permissions, Microsoft Graph, delegated: ${Door.microsoft("").scopes.split(' ').filter { it.startsWith("https") }.joinToString(", ") { it.substringAfterLast('/') }}. Grant admin consent.\n4. Send me the application (client) ID and the directory (tenant) ID."))
+                getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Steps", "Register an app for Microsoft 365 Copilot in AI Launcher\n\n1. entra.microsoft.com > App registrations > New registration, name: AI Launcher\n2. Redirect URI: Public client/native, http://localhost\n3. API permissions, Microsoft Graph, delegated: ${Door.microsoft("").scopes.split(' ').filter { it.startsWith("https") }.joinToString(", ") { it.substringAfterLast('/') }}. Grant admin consent.\n4. Send me the application (client) ID and the directory (tenant) ID."))
             }.setNegativeButton("Close", null).show()
     }
 
@@ -207,10 +207,10 @@ class AnswersActivity : PageActivity() {
         if (s !in Sites.list) return
         note(col, when (s) {
             Service.CLAUDE -> "Anthropic doesn't allow other apps to use a Claude Pro or Max plan, so here it takes a key. Max, Ultra and Team plans come with monthly API credit that works with one. To use your plan as it is, open Claude in a sheet."
-            Service.GROK -> "xAI lets only a few apps it has chosen use a Grok subscription, and Tiffin isn't one of them. To use your subscription, open Grok in a sheet."
+            Service.GROK -> "xAI lets only a few apps it has chosen use a Grok subscription, and AI Launcher isn't one of them. To use your subscription, open Grok in a sheet."
             Service.COPILOT -> "Microsoft has no way in for the personal Copilot. Open it in a sheet instead."
-            else -> "You can also open ${s.app} in a sheet over Tiffin."
-        } + " That is the service's own page in your browser, signed in as you are there. Those chats aren't saved in Tiffin.")
+            else -> "You can also open ${s.app} in a sheet over AI Launcher."
+        } + " That is the service's own page in your browser, signed in as you are there. Those chats aren't saved in AI Launcher.")
         card(col, "In a sheet") { link("Open ${s.app}", "With the account your browser is signed in to") { Sites.open(this@AnswersActivity, s) } }
     }
 

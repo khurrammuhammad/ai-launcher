@@ -1,6 +1,6 @@
 package app.tiffin.launcher
 
-/** One setting Tiffin can change for the user: what it is called, what it can be, and how to read and write it. */
+/** One setting AI Launcher can change for the user: what it is called, what it can be, and how to read and write it. */
 class Option(
     val key: String, val name: String, val glyph: String, private val words: List<String>, val choices: List<Pair<String, String>>,
     val get: (Store) -> String, val set: (Store, String) -> Unit

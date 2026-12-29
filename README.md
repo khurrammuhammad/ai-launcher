@@ -1,9 +1,9 @@
-# Tiffin
+# AI Launcher
 
 A calm home screen for Android that sizes your apps by how much you use them.
 
 <p>
-  <img src="docs/home.png" width="240" alt="The Tiffin home screen: a greeting, the clock, weather, a currency line, app tiles in three sizes and the Quick action tile">
+  <img src="docs/home.png" width="240" alt="The AI Launcher home screen: a greeting, the clock, weather, a currency line, app tiles in three sizes and the Quick action tile">
   <img src="docs/drawer.png" width="240" alt="The app drawer, with apps grouped into shelves">
   <img src="docs/setup.png" width="240" alt="Choosing the drawer style during the first setup">
 </p>
@@ -12,26 +12,26 @@ A calm home screen for Android that sizes your apps by how much you use them.
 
 - **Tiles that follow your habits.** The apps you use most get the bigger tiles.
 - **Or a layout of your own.** Hold a tile, an app in the dock or an app in the drawer and drag it. From then on tiles stay where you put them. Launcher settings › Layout goes back to sizing by use.
-- **Wallpaper studio.** Make a wallpaper from eight drawings, your own photo or a description, and see it behind your real home screen before anything changes. Tiffin warns when the clock is hard to read and can shade the picture for it. Glass, icons and buttons can take on the wallpaper's colour. Everything is drawn on the phone; an AI model only gets your words, and only if you connected one.
+- **Wallpaper studio.** Make a wallpaper from eight drawings, your own photo or a description, and see it behind your real home screen before anything changes. AI Launcher warns when the clock is hard to read and can shade the picture for it. Glass, icons and buttons can take on the wallpaper's colour. Everything is drawn on the phone; an AI model only gets your words, and only if you connected one.
 - **As many home pages as you like.** Pinch in to see them all, add or remove one, change their order, or get to widgets, wallpaper and settings. Drag a tile to the side of the screen to carry it to the next page. The first page has the clock, and only that one sorts itself by use.
 - **Pull to resize.** Hold a tile or a widget and drag its sides. Apps come in three sizes, and widgets take any size that fits.
 - **Made for phones that fold.** Unfolded, the home screen is a spread of two pages. The clock is on the left with a board under it: what is playing, the weather for the next hours, the apps you used last and pairs of apps. Your tiles are on the right, and the search bar sits next to the dock. The drawer shows shelves and all apps next to each other, and the AI page has two columns. Turned sideways and half open on a table, the clock fills the upper half. Fold the phone and everything is back on one page. On Honor phones, Honor's own dock stays at the bottom of the unfolded home screen as well; a switch in the settings takes it away.
-- **Create with Tiffin.** Type or say what you want, such as "countdown to my trip on 14 March", "packing list for a weekend away" or "folder for travel apps". You see it first, and it goes on your home screen when you say so. Plain requests are understood on the phone. With an AI service connected you can ask for anything in your own words, and change a card by describing what should be different.
+- **Create with AI.** Type or say what you want, such as "countdown to my trip on 14 March", "packing list for a weekend away" or "folder for travel apps". You see it first, and it goes on your home screen when you say so. Plain requests are understood on the phone. With an AI service connected you can ask for anything in your own words, and change a card by describing what should be different.
 - **Cards.** Countdown, checklist, world clock, habit, note, AI button, weather, exchange rate, progress, and a line-up of your day. Tick a list or a habit right on the home screen. Text shared from another app can become a card too, and so can an answer on the AI page.
 - **Stacks.** Drop one widget or card onto the middle of another, and both share the spot: swipe sideways to go from one to the next. Hold a stack to change the order, take things out or add more, up to eight. Smart order brings up what fits the moment, such as rain on the way or a countdown that is due, and what you usually swipe to at that time of day. It is learned on the phone and only changes while you are away. "Stack with weather, today and clocks for London and Tokyo" makes one from a sentence.
 - **Folders.** Drop one app onto another. The apps in a big folder open with one tap, without opening the folder. A drawer shelf can be a folder as well, and keeps up with the shelf.
 - **Menus that do more.** Hold an app for its shortcuts, sizes, widgets and notification settings. Drag a shortcut out to put it on the home screen. Hold an empty spot for everything else.
 - **Undo.** Take back up to 25 changes to the home screen, or lock the layout so nothing moves by accident.
 - **Icon packs,** and your own icon and name for single apps.
-- **Two apps side by side.** Hold an app and choose Beside to open it next to another one. Tiffin remembers the pair, and you can put it on the home screen as one tile.
-- **A search bar you can change.** Choose its place, look, size, text and buttons, and whether a tap opens Google, Tiffin's own search or the AI page. You can also hold it and drag it up or down.
+- **Two apps side by side.** Hold an app and choose Beside to open it next to another one. AI Launcher remembers the pair, and you can put it on the home screen as one tile.
+- **A search bar you can change.** Choose its place, look, size, text and buttons, and whether a tap opens Google, AI Launcher's own search or the AI page. You can also hold it and drag it up or down.
 - **A drawer with shelves.** Your apps are sorted into 16 shelves by what they're for, or shown as one list from A to Z. The ones you open most come first. You can rename shelves, add your own and move apps between them.
-- **An AI workspace.** Swipe left past the last page and ask. Connect Claude, OpenAI, Gemini, Grok, Meta Muse, Perplexity, OpenRouter, Cursor, TypingMind or your own server with your own API keys, and answers are written on the page as they come in. You can also sign in with a ChatGPT plan instead of a key, or with a work account that has Microsoft 365 Copilot. For a subscription that other apps aren't allowed to use, such as Claude Pro or Grok, Tiffin opens the service's own page in a sheet over the launcher. Claude and Grok are in the list of models for that: choose one, and your question opens on its page.
+- **An AI workspace.** Swipe left past the last page and ask. Connect Claude, OpenAI, Gemini, Grok, Meta Muse, Perplexity, OpenRouter, Cursor, TypingMind or your own server with your own API keys, and answers are written on the page as they come in. You can also sign in with a ChatGPT plan instead of a key, or with a work account that has Microsoft 365 Copilot. For a subscription that other apps aren't allowed to use, such as Claude Pro or Grok, AI Launcher opens the service's own page in a sheet over the launcher. Claude and Grok are in the list of models for that: choose one, and your question opens on its page.
   - **One model or several.** Up to six models can answer the same question at once. Go on with the answer you like best, ask one more model, or have the answers combined into one, from what they already found and without searching again. On an unfolded phone they stand next to each other.
   - **Dictation that tidies up.** Tap the microphone and talk the way you think. The words show up as you speak, and pauses don't end it. Then a quick model from a service you connected takes out the ums and second thoughts and adds punctuation. Say "make it shorter" to change text that is already in the box. Your exact words are one tap away, and you can add names it should spell right. If you connected Gemini, you can let it listen to the recording itself, which gets far more of the words right. You can mix languages, as in Hinglish, and nothing is translated.
   - **Branches.** Go on from any answer in a chat of its own. The first chat stays as it was, and each one links to the other.
   - **What it costs.** Every answer shows its price. The usage page adds it up by day, 7 days, month and year, for each model, and keeps what falls under a plan apart.
-  - **Always the current models.** Tiffin asks each service which models it has and keeps the list fresh, so a new model can be used the day it comes out. Search, filter and star them.
+  - **Always the current models.** AI Launcher asks each service which models it has and keeps the list fresh, so a new model can be used the day it comes out. Search, filter and star them.
   - **Chats that are kept.** Search, pin, rename, share or delete them. Any model can carry on a chat that another one began. You can switch saving off.
   - **Photos and files.** Pictures, PDFs, Word, Excel and PowerPoint files, and anything that is text.
   - **Without a key** the page sends your prompt to any AI app on your phone. Saved prompts, AI papers and news are there too.
@@ -50,32 +50,32 @@ There is a short setup the first time. You can skip every step and change everyt
 
 ## Install
 
-This is a fork of [Tiffin by Ha-roun](https://github.com/Ha-roun/tiffin-launcher). It installs as **Tiffin 2**, beside the original, and doesn't share its settings or updates.
+AI Launcher began as [Tiffin by Ha-roun](https://github.com/Ha-roun/tiffin-launcher) and is now a project of its own. It installs beside the original. If you had Tiffin 2 from the earlier fork, this updates it and keeps everything: inside, the app still has the ID `app.tiffin.launcher2`.
 
 You need Android 14 or newer.
 
-1. On your phone, download the APK from [Releases](https://github.com/khurrammuhammad/tiffin-launcher/releases/latest).
+1. On your phone, download the APK from [Releases](https://github.com/khurrammuhammad/ai-launcher/releases/latest).
 2. Open the file. If Android asks, allow your browser to install unknown apps, then go back and tap Install.
-3. Open Tiffin, go through the setup, and set it as your default home app when it asks. You can also do this in Android's settings under Apps › Default apps › Home app.
+3. Open AI Launcher, go through the setup, and set it as your default home app when it asks. You can also do this in Android's settings under Apps › Default apps › Home app.
 
-**On a Samsung phone,** Auto Blocker can stop apps that don't come from a store. If the install is blocked, turn it off in Settings › Security and privacy › Auto Blocker, install Tiffin, then turn it back on.
+**On a Samsung phone,** Auto Blocker can stop apps that don't come from a store. If the install is blocked, turn it off in Settings › Security and privacy › Auto Blocker, install AI Launcher, then turn it back on.
 
-**If a switch says "Restricted setting".** Android does this for Usage access and Accessibility when an app doesn't come from a store. Open Settings › Apps › Tiffin, tap ⋮ in the corner, choose "Allow restricted settings", then try again.
+**If a switch says "Restricted setting".** Android does this for Usage access and Accessibility when an app doesn't come from a store. Open Settings › Apps › AI Launcher, tap ⋮ in the corner, choose "Allow restricted settings", then try again.
 
-**To go back to your old home screen,** choose it under Apps › Default apps › Home app, or uninstall Tiffin.
+**To go back to your old home screen,** choose it under Apps › Default apps › Home app, or uninstall AI Launcher.
 
 ## Permissions
 
-The first six are optional, and Tiffin explains each one before Android asks.
+The first six are optional, and AI Launcher explains each one before Android asks.
 
 | Permission | What it's for |
 | --- | --- |
 | Usage access | Sizing tiles by how much you use your apps, suggesting your most-used apps, and showing screen time |
 | Approximate location | Weather and air quality where you are. You can type a city instead |
 | Contacts | Showing people in the drawer's search |
-| Microphone | Dictation on the AI page and in Create with Tiffin. Tiffin only listens while its dictation sheet is open |
+| Microphone | Dictation on the AI page and in Create with AI. AI Launcher only listens while its dictation sheet is open |
 | Accessibility service | Double tap to sleep. It only turns the screen off, and can't read your screen |
-| Notification access | Dots on apps that have something waiting. Tiffin only looks at which app a notification is from and when it came. On an unfolded phone, it also shows what is playing, with buttons to control it |
+| Notification access | Dots on apps that have something waiting. AI Launcher only looks at which app a notification is from and when it came. On an unfolded phone, it also shows what is playing, with buttons to control it |
 | See all apps | Listing your apps. A launcher can't work without it |
 | Internet | Weather, air quality, city search, exchange rates, news, the AI news list, and the AI services you connect |
 | Set alarms | Opening your clock app from the time |
@@ -86,7 +86,7 @@ The first six are optional, and Tiffin explains each one before Android asks.
 
 ## Privacy
 
-Tiffin has no account, no ads and no tracking. It sends nothing anywhere except these requests:
+AI Launcher has no account, no ads and no tracking. It sends nothing anywhere except these requests:
 
 | Request | Goes to | What is sent |
 | --- | --- | --- |
@@ -96,16 +96,16 @@ Tiffin has no account, no ads and no tracking. It sends nothing anywhere except 
 | News, when you open the news page. Unused if the swipe opens Discover | The feeds and picture servers of BBC, The Guardian, ABC News, SBS News, The Times of India, The Hindu, The Verge, 9to5Google, Ars Technica, NASA and Variety, by topic and country. [Google News](https://news.google.com/) for your own topics, for languages other than English, and when the others don't answer | Which feeds and pictures you load. Google News gets the topic, your language and country |
 | AI papers and news, when you open the AI page. You can switch it off | [Hugging Face](https://huggingface.co/papers) and [Hacker News search](https://hn.algolia.com/) | Nothing about you |
 | The AI workspace, only for services you connect | The service you ask: Anthropic, OpenAI, Google, xAI, Meta, Perplexity, OpenRouter, Cursor, TypingMind, Microsoft or your own server | Your question, the chat it belongs to with its files, and your key or sign-in for that service. When you ask several models, each one gets this. A combined answer sends the other models' answers along |
-| Dictation, only while its sheet is open | Your phone's speech recogniser, on the phone itself where it can do that. If it can't, the speech service set on your phone, such as Google's. Then the AI service that tidies up the text, unless you switch that off | The speech service gets your voice. The AI service gets the words, the text already in the box, the names you asked it to know, and your key or sign-in. It never gets the recording. If you choose to let Gemini listen, Google also gets the recording and the languages your phone is set to. Tiffin doesn't keep recordings |
+| Dictation, only while its sheet is open | Your phone's speech recogniser, on the phone itself where it can do that. If it can't, the speech service set on your phone, such as Google's. Then the AI service that tidies up the text, unless you switch that off | The speech service gets your voice. The AI service gets the words, the text already in the box, the names you asked it to know, and your key or sign-in. It never gets the recording. If you choose to let Gemini listen, Google also gets the recording and the languages your phone is set to. AI Launcher doesn't keep recordings |
 | Model prices, once a day while you use an AI service that doesn't say what an answer cost | [OpenRouter](https://openrouter.ai/models)'s public list | Nothing about you |
-| Signing in with ChatGPT or Microsoft, only if you choose to | OpenAI or Microsoft | Their page opens in your browser. Tiffin never sees your password. OpenAI is also given a random number that stands for this phone |
-| Opening an AI service in a sheet | That service, in your own browser | The question you typed, if any. Tiffin can't see the page |
+| Signing in with ChatGPT or Microsoft, only if you choose to | OpenAI or Microsoft | Their page opens in your browser. AI Launcher never sees your password. OpenAI is also given a random number that stands for this phone |
+| Opening an AI service in a sheet | That service, in your own browser | The question you typed, if any. AI Launcher can't see the page |
 | The lists of models, for services you connect | The same services | Your key for that service |
-| Create with Tiffin and the wallpaper studio, only when you ask a connected model | The service you chose for this | What you typed, the card you are changing, the names of your shelves, the settings it can change, your time zone and language, and your key. For a wallpaper, your words and the current look. The names of your apps, without work apps, only if you switch that on |
+| Create with AI and the wallpaper studio, only when you ask a connected model | The service you chose for this | What you typed, the card you are changing, the names of your shelves, the settings it can change, your time zone and language, and your key. For a wallpaper, your words and the current look. The names of your apps, without work apps, only if you switch that on |
 
-Your API keys and sign-ins are stored encrypted, with a key held in your phone's Keystore. Keys, sign-ins and chats are never part of a backup or sync file. Chats and their files are kept in Tiffin's own storage on the phone, where other apps can't read them. Without https, Tiffin only talks to a server in your own network. If Claude declines a question for safety reasons, another Claude model may answer it instead.
+Your API keys and sign-ins are stored encrypted, with a key held in your phone's Keystore. Keys, sign-ins and chats are never part of a backup or sync file. Chats and their files are kept in AI Launcher's own storage on the phone, where other apps can't read them. Without https, AI Launcher only talks to a server in your own network. If Claude declines a question for safety reasons, another Claude model may answer it instead.
 
-Sync works through Android's file picker. You choose the file, and the Drive app sends it to your own Drive. Tiffin never sees your Google account. The file holds your layout and settings, along with the name and city you entered.
+Sync works through Android's file picker. You choose the file, and the Drive app sends it to your own Drive. AI Launcher never sees your Google account. The file holds your layout and settings, along with the name and city you entered.
 
 As with any request, those services can see your IP address. Your name, apps, usage, contacts and settings stay on your phone, unless you turn on sync or ask a model to make something, as listed above.
 
@@ -119,10 +119,11 @@ You need JDK 17 and the Android SDK (platform 35).
 ./gradlew assembleRelease
 ```
 
-Without a key of your own, the build is signed with your debug key, so it can't update a copy from Releases. To use your own key, point `TIFFIN_SIGNING` at a properties file as described in `app/build.gradle.kts`.
+Without a key of your own, the build is signed with your debug key, so it can't update a copy from Releases. To use your own key, point `AI_LAUNCHER_SIGNING` at a properties file as described in `app/build.gradle.kts`.
 
 ## Credits
 
+- [Tiffin](https://github.com/Ha-roun/tiffin-launcher) by Ha-roun, which this launcher is built on, under the MIT licence
 - Rates by [Exchange Rate API](https://www.exchangerate-api.com)
 - Weather and air quality data by [Open-Meteo](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - [DotGothic16](https://github.com/fontworks-fonts/DotGothic16) font, under the [SIL Open Font License 1.1](licenses/DotGothic16-OFL.txt)

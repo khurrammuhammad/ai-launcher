@@ -200,7 +200,7 @@ class UsageActivity : PageActivity() {
     }
 
     companion object {
-        private const val HOW = "Grok, Perplexity and OpenRouter say what each answer cost. For the others Tiffin counts the tokens and searches they report at today's list price, so your bill can differ a little, for example because of free allowances. " +
+        private const val HOW = "Grok, Perplexity and OpenRouter say what each answer cost. For the others AI Launcher counts the tokens and searches they report at today's list price, so your bill can differ a little, for example because of free allowances. " +
             "Questions opened in a sheet aren't counted. This record stays on this phone and never holds what you asked."
         fun bill(plan: Boolean, cost: Double?) = if (plan) "In plan" else if (cost == null) "Not known" else Usage.money(cost)
     }

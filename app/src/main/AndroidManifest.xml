@@ -24,7 +24,7 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         tools:targetApi="34"
-        android:theme="@style/Theme.Tiffin.Home">
+        android:theme="@style/Theme.AiLauncher.Home">
 
         <activity
             android:name=".HomeActivity"
@@ -54,7 +54,7 @@
             android:launchMode="singleTask"
             android:stateNotNeeded="true"
             android:taskAffinity=".desk"
-            android:theme="@style/Theme.Tiffin.Home.Desk"
+            android:theme="@style/Theme.AiLauncher.Home.Desk"
             android:excludeFromRecents="true"
             android:windowSoftInputMode="adjustNothing|stateHidden"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|density|fontScale|layoutDirection|locale|uiMode|colorMode|touchscreen|mcc|mnc|fontWeightAdjustment|grammaticalGender" />
@@ -65,7 +65,7 @@
             android:exported="false"
             android:taskAffinity=".wake"
             android:excludeFromRecents="true"
-            android:theme="@style/Theme.Tiffin.Home.Transparent" />
+            android:theme="@style/Theme.AiLauncher.Home.Transparent" />
 
         <!-- Opens two apps side by side -->
         <activity
@@ -75,7 +75,7 @@
             android:taskAffinity=".pair"
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density"
-            android:theme="@style/Theme.Tiffin.Settings" />
+            android:theme="@style/Theme.AiLauncher.Settings" />
 
         <activity
             android:name=".SettingsActivity"
@@ -84,7 +84,7 @@
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.Tiffin.Settings" />
+            android:theme="@style/Theme.AiLauncher.Settings" />
 
         <!-- Accepts shortcuts that Chrome (and other apps) pin to the home screen -->
         <activity
@@ -93,7 +93,7 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.Tiffin.Home.Transparent">
+            android:theme="@style/Theme.AiLauncher.Home.Transparent">
             <intent-filter>
                 <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -134,26 +134,26 @@
             </intent-filter>
         </receiver>
 
-        <activity android:name=".SetupActivity" android:exported="false" android:screenOrientation="portrait" android:launchMode="singleTop" android:enableOnBackInvokedCallback="true" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Tiffin.Settings" />
-        <activity android:name=".ExplainActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
-        <activity android:name=".QuickActionActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Tiffin.Settings" />
-        <activity android:name=".CityActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Tiffin.Settings" />
-        <activity android:name=".PermissionsActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
-        <activity android:name=".UsageActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
-        <activity android:name=".AnswersActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
-        <activity android:name=".SearchBarActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
-        <activity android:name=".SyncActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
-        <activity android:name=".BackupActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
-        <activity android:name=".IconsActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Tiffin.Settings" />
+        <activity android:name=".SetupActivity" android:exported="false" android:screenOrientation="portrait" android:launchMode="singleTop" android:enableOnBackInvokedCallback="true" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".ExplainActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".QuickActionActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".CityActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".PermissionsActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".UsageActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".AnswersActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".SearchBarActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".SyncActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".BackupActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".IconsActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AiLauncher.Settings" />
         <!-- Makes cards and folders from a sentence, or from text shared by another app. Shared text is only shown until the user says so -->
-        <activity android:name=".MakerActivity" android:exported="true" android:label="Tiffin home screen" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Tiffin.Settings">
+        <activity android:name=".MakerActivity" android:exported="true" android:label="AI Launcher home screen" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AiLauncher.Settings">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <activity android:name=".AboutActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
+        <activity android:name=".AboutActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.AiLauncher.Settings" />
     </application>
 </manifest>
 

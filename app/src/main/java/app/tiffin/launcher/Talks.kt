@@ -9,7 +9,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Something added to a question. [file] is its name in Tiffin's own storage: a picture, a PDF, or the words that were in it. */
+/** Something added to a question. [file] is its name in AI Launcher's own storage: a picture, a PDF, or the words that were in it. */
 class Doc(val kind: Piece.Kind, val name: String, val file: String, val note: String = "")
 
 /** What one model said to one question. */

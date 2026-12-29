@@ -138,7 +138,7 @@ class AnswerBody(private val act: HomeActivity, private val look: Look, private 
     }
 }
 
-fun Context.copy(s: CharSequence) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Tiffin", s.toString()))
+fun Context.copy(s: CharSequence) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("AI Launcher", s.toString()))
 
 /** A service's letter on its own colour, in place of a logo. */
 class MarkDrawable(private val s: Service, private val ring: Int = 0) : Drawable() {

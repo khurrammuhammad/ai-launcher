@@ -60,7 +60,7 @@ var Store.foldDock: Boolean
     get() = sp.getBoolean("honorDock", true)
     set(v) = sp.edit().putBoolean("honorDock", v).remove("dockMisses").apply()
 
-/** Times in a row that Tiffin didn't come back after waking Honor's dock. At 3 it has given up on that. */
+/** Times in a row that AI Launcher didn't come back after waking Honor's dock. At 3 it has given up on that. */
 var Store.dockMisses: Int
     get() = sp.getInt("dockMisses", 0)
     set(v) = sp.edit().putInt("dockMisses", v).apply()
@@ -179,7 +179,7 @@ class PairActivity : Activity() {
 
     override fun onMultiWindowModeChanged(on: Boolean, c: Configuration) {
         super.onMultiWindowModeChanged(on, c)
-        android.util.Log.i("TiffinLauncher", "pair: split $on")
+        android.util.Log.i("AiLauncher", "pair: split $on")
         if (on) ui.postDelayed({ first() }, 350)
     }
 

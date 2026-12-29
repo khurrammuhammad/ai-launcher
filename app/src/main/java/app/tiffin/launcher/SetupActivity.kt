@@ -87,8 +87,8 @@ class SetupActivity : GuidePage() {
     }
 
     private fun welcome(col: LinearLayout) {
-        hero(col, "home", "Welcome to Tiffin", "A calm home screen that sizes your apps by how much you use them. Let's set it up. It takes about two minutes, and you can skip any step.")
-        col.addView(text(this, "What should Tiffin call you?", 15f, look.text, true).apply { setPadding(dpi(8), dpi(10), dpi(8), dpi(10)) })
+        hero(col, "home", "Welcome to AI Launcher", "A calm home screen that sizes your apps by how much you use them. Let's set it up. It takes about two minutes, and you can skip any step.")
+        col.addView(text(this, "What should AI Launcher call you?", 15f, look.text, true).apply { setPadding(dpi(8), dpi(10), dpi(8), dpi(10)) })
         field(col, "Your name (optional)", store.userName, android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS) { store.userName = it.trim(); store.save() }
         note(col, "It's only used in the greeting, and stays on this phone.")
         buttons("Next", { next() }, "Skip setup") { dir = 1; go(DONE) }
@@ -112,7 +112,7 @@ class SetupActivity : GuidePage() {
     // ---- home screen apps
 
     private fun apps(col: LinearLayout) {
-        hero(col, "grid", "Apps on your home screen", "Pick the ones you want close. Tiffin gives the most-used ones bigger tiles, and you can change this any time.")
+        hero(col, "grid", "Apps on your home screen", "Pick the ones you want close. AI Launcher gives the most-used ones bigger tiles, and you can change this any time.")
         val usage = Ask.USAGE.on(this)
         if (AppRepo.apps.isEmpty() || (usage && week == null)) {
             note(col, "Looking at your apps…")
@@ -235,7 +235,7 @@ class SetupActivity : GuidePage() {
     }
 
     private fun money(col: LinearLayout) {
-        hero(col, "chart", "Currencies to follow", "A line under the clock shows what one US dollar is worth. Tiffin starts with the dollar and your phone's own currency.")
+        hero(col, "chart", "Currencies to follow", "A line under the clock shows what one US dollar is worth. AI Launcher starts with the dollar and your phone's own currency.")
         val list = currencies()
         card(col, null) {
             for (c in list) row(Money.name(c), c)
@@ -260,10 +260,10 @@ class SetupActivity : GuidePage() {
 
     private fun done(col: LinearLayout) {
         val home = QuickAction.isHome(this)
-        hero(col, "check", if (home) "Tiffin is ready" else "Make Tiffin your home app", if (home) "Everything you chose is on your home screen." else "Then the Home button brings you to Tiffin. You can go back to your old home screen in Android's settings at any time.")
+        hero(col, "check", if (home) "AI Launcher is ready" else "Make AI Launcher your home app", if (home) "Everything you chose is on your home screen." else "Then the Home button brings you to AI Launcher. You can go back to your old home screen in Android's settings at any time.")
         point(col, "plus", "Hold an empty spot to add apps and widgets, or to open Launcher settings.")
         point(col, "list", "Swipe up for all your apps and search.")
-        point(col, "moon", "Double-tap an empty spot to turn the screen off. Tiffin explains how to switch this on the first time.")
+        point(col, "moon", "Double-tap an empty spot to turn the screen off. AI Launcher explains how to switch this on the first time.")
         if (home) buttons("Go to my home screen", { finishSetup() })
         else buttons("Set as home app", { waiting = true; startActivityForResult(QuickAction.homeRequest(this), HOME) }, "Not now") { finishSetup() }
     }

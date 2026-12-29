@@ -138,7 +138,7 @@ object Describe {
     /** What the model is told. It may only name kinds, settings, shelves and apps from these lists; everything is checked again when it comes back. */
     private fun brief(store: Store, model: ShelfModel, apps: List<AppEntry>?): String {
         val now = LocalDateTime.now()
-        return "You turn one request into changes to a phone's home screen in the Tiffin launcher. Answer only with the JSON asked for.\n" +
+        return "You turn one request into changes to a phone's home screen in the AI Launcher app. Answer only with the JSON asked for.\n" +
             "Now: $now (${now.dayOfWeek}), time zone ${ZoneId.systemDefault()}, locale ${Locale.getDefault()}.\n\n" +
             "Each step has \"do\": card, folder or setting. Leave fields a step doesn't use as empty strings, empty lists or 0. Prefer one step. At most 5.\n\n" +
             "Cards (\"kind\"):\n" +
@@ -230,7 +230,7 @@ object Describe {
         .put("from", if (c.kind == CardKind.RATES) c.base else c.from).put("yearly", c.yearly).put("amount", c.amount)
         .put("items", JSONArray(when (c.kind) { CardKind.LIST -> c.items.map { it.first }; CardKind.CLOCKS -> c.zones.map { "${it.first}|${it.second}" }; CardKind.RATES -> c.to; else -> emptyList() })).toString()
 
-    /** Reads the answer and keeps only what Tiffin knows how to do. Null when it can't be read at all. */
+    /** Reads the answer and keeps only what AI Launcher knows how to do. Null when it can't be read at all. */
     fun read(store: Store, model: ShelfModel, json: String, was: CardSpec?): Plan? = try {
         val o = JSONObject(json)
         val a = o.getJSONArray("steps")

@@ -99,7 +99,7 @@ class Store private constructor(val ctx: Context) {
         get() = sp.getBoolean("themed", true)
         set(v) = sp.edit().putBoolean("themed", v).apply()
 
-    /** The colour of glass, icons and buttons: "" is Tiffin's own, "auto" follows the wallpaper, else a colour. */
+    /** The colour of glass, icons and buttons: "" is AI Launcher's own, "auto" follows the wallpaper, else a colour. */
     var tone: String
         get() = sp.getString("tone", "") ?: ""
         set(v) = sp.edit().putString("tone", v).apply()
@@ -109,7 +109,7 @@ class Store private constructor(val ctx: Context) {
         get() = if (sp.contains("toneSeed")) sp.getInt("toneSeed", 0) else null
         set(v) = sp.edit().apply { if (v == null) remove("toneSeed") else putInt("toneSeed", v) }.apply()
 
-    /** The wallpaper Tiffin set last, the number Android gave it, and whether its dark version is on. */
+    /** The wallpaper AI Launcher set last, the number Android gave it, and whether its dark version is on. */
     var wall: String
         get() = sp.getString("wall", "") ?: ""
         set(v) = sp.edit().putString("wall", v).apply()

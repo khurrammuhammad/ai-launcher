@@ -64,7 +64,7 @@ class AccountsTest {
     @Test fun firstSignIn() {
         val s = SignIn(door(), "dynamic", phone = "urn:uuid:1", port = 0)
         val q = Accounts.query(s.url.substringAfter('?'))
-        assertEquals("Tiffin", q["agent_name_hint"]); assertEquals("urn:uuid:1", q["ext_agent_host_id"]); assertEquals("S256", q["code_challenge_method"]); assertEquals("https://api/v1", q["resource"])
+        assertEquals("AI Launcher", q["agent_name_hint"]); assertEquals("urn:uuid:1", q["ext_agent_host_id"]); assertEquals("S256", q["code_challenge_method"]); assertEquals("https://api/v1", q["resource"])
         assertTrue(q["redirect_uri"]!!.matches(Regex("http://127\\.0\\.0\\.1:\\d+/auth/callback")))
         reply = { tokens(jwt(q["nonce"]!!)) }
         val (l, e) = run(s) { "code=abc&state=${it["state"]}&client_id=oaiapp_1" }

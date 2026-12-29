@@ -218,7 +218,7 @@ class IconsActivity : PageActivity() {
         val p = k.firstOrNull() ?: return@showPicker
         pool.execute {
             val ok = Icons.load(this, p) != null
-            ui.post { if (!isDestroyed) { if (ok) { Icons.choose(store, p) } else android.widget.Toast.makeText(this, "Tiffin can't read that pack", android.widget.Toast.LENGTH_LONG).show(); build() } }
+            ui.post { if (!isDestroyed) { if (ok) { Icons.choose(store, p) } else android.widget.Toast.makeText(this, "AI Launcher can't read that pack", android.widget.Toast.LENGTH_LONG).show(); build() } }
         }
     }
 
@@ -250,7 +250,7 @@ class IconsActivity : PageActivity() {
     private fun grid(e: AppEntry, p: Pair<String, String>) {
         pool.execute {
             val pack = Icons.load(this, p.first)
-            ui.post { if (!isDestroyed) if (pack != null) show(e, p.second, pack) else android.widget.Toast.makeText(this, "Tiffin can't read that pack", android.widget.Toast.LENGTH_LONG).show() }
+            ui.post { if (!isDestroyed) if (pack != null) show(e, p.second, pack) else android.widget.Toast.makeText(this, "AI Launcher can't read that pack", android.widget.Toast.LENGTH_LONG).show() }
         }
     }
 

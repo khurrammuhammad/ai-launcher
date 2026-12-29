@@ -131,7 +131,7 @@ object Net {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 10_000
-        c.setRequestProperty("User-Agent", "Tiffin/1.0")
+        c.setRequestProperty("User-Agent", "AI-Launcher/1.0")
         try {
             if (c.responseCode !in 200..299) throw java.io.IOException("HTTP ${c.responseCode}")
             return c.inputStream.bufferedReader().use { it.readText() }

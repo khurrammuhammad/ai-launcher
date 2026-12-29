@@ -201,7 +201,7 @@ class Meter(ctx: Context, private val ink: Int, private val frac: Float) : View(
     }
 }
 
-/** One of Tiffin's own cards, drawn from its [CardSpec]. */
+/** One of AI Launcher's own cards, drawn from its [CardSpec]. */
 @SuppressLint("ViewConstructor")
 class CardView(ctx: Context, private val store: Store, private var look: Look) : HoldFrame(ctx) {
     interface Host { fun onCardTap(v: CardView, spec: CardSpec); fun onCardChanged(v: CardView, spec: CardSpec) }

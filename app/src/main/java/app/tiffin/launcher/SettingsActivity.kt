@@ -49,14 +49,14 @@ class SettingsActivity : PageActivity() {
                 stepper("Big tiles", "Your most used apps", store.bigCount, 0..4) { store.bigCount = it }
                 stepper("Medium tiles", "The next most used", store.medCount, 0..9) { store.medCount = it }
             }
-            link("Wallpaper studio", "Make a wallpaper and match Tiffin's colours to it") { HomeActivity.wantsStudio = true; startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
+            link("Wallpaper studio", "Make a wallpaper and match AI Launcher's colours to it") { HomeActivity.wantsStudio = true; startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
             toggle("Colours from the wallpaper", "Glass, icons and buttons take on its main colour", store.tone.isNotEmpty()) { store.tone = if (it) "auto" else "" }
             toggle("Themed icons", "One colour glyphs that match your wallpaper", store.themed) { store.themed = it; store.touchDrawer() }
             link("Icons and names", Icons.packs(this@SettingsActivity).firstOrNull { it.first == Icons.chosen }?.second ?: "Icon packs, and single apps your own way") { startActivity(Intent(this@SettingsActivity, IconsActivity::class.java)) }
             toggle("Shortcuts on big tiles", "What an app offers, such as a new message, right on its tile", store.tileActions) { store.tileActions = it; store.save() }
             toggle("Lock the layout", "Nothing can be moved, resized or removed by accident", store.locked) { store.locked = it }
         }
-        card(col, "Make your own") { link("Create with Tiffin", "Cards, folders and changes, just by describing them") { startActivity(MakerActivity.of(this@SettingsActivity)) } }
+        card(col, "Make your own") { link("Create with AI", "Cards, folders and changes, just by describing them") { startActivity(MakerActivity.of(this@SettingsActivity)) } }
         if (Fold.canFold(this)) card(col, "Unfolded") {
             toggle("Two pages side by side", "The clock and a board on the left, your tiles on the right", store.foldTwo) { store.foldTwo = it; build() }
             if (store.foldTwo) {
@@ -64,7 +64,7 @@ class SettingsActivity : PageActivity() {
                 for ((k, name, sub) in listOf(Triple("media", "Now playing", "Needs notification access"), Triple("hours", "Weather for the next hours", null), Triple("recent", "Where you left off", "Needs usage access"), Triple("pairs", "Side by side", "Pairs of apps that open together")))
                     toggle(name, sub, k in store.foldCards) { on -> store.foldCards = if (on) store.foldCards + k else store.foldCards - k }
             }
-            if (Fold.hidesDock(this@SettingsActivity)) toggle("Show Honor's dock", "Under Tiffin's own dock, and in your apps", store.foldDock) { store.foldDock = it }
+            if (Fold.hidesDock(this@SettingsActivity)) toggle("Show Honor's dock", "Under AI Launcher's own dock, and in your apps", store.foldDock) { store.foldDock = it }
             toggle("Turn with the phone", "Only while it is unfolded and auto-rotate is on", store.foldTurn) { store.foldTurn = it }
         }
         card(col, "News, a swipe to the right") {

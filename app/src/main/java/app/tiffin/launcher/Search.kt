@@ -26,9 +26,9 @@ sealed class Hit {
     class Web(val query: String, val play: Boolean) : Hit()
     /** Something inside an app that it offers itself, such as a new message or a playlist. */
     class Shortcut(val s: android.content.pm.ShortcutInfo, val app: String) : Hit()
-    /** A page of the phone's settings, or of Tiffin's. */
+    /** A page of the phone's settings, or of AI Launcher's. */
     class Setting(val title: String, val sub: String, val glyph: String, val go: (HomeActivity) -> Unit) : Hit()
-    /** A sentence Tiffin understood: a card, a folder or a setting. */
+    /** A sentence AI Launcher understood: a card, a folder or a setting. */
     class Make(val plan: Plan, val title: String, val sub: String, val glyph: String) : Hit()
     /** A sentence about the home screen that needs a closer look. */
     class Create(val query: String) : Hit()

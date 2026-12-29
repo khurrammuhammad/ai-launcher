@@ -59,7 +59,7 @@ class SignIn(private val door: Door, private val client: String, private val ten
             "code_challenge_method" to "S256", "code_challenge" to b64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())))
         if (door.resource.isNotEmpty()) q["resource"] = door.resource
         if (phone.isNotEmpty()) q["ext_agent_host_id"] = phone
-        if (door.client.isNotEmpty() && client == door.client) q["agent_name_hint"] = "Tiffin"
+        if (door.client.isNotEmpty() && client == door.client) q["agent_name_hint"] = "AI Launcher"
         if (idHint.isNotEmpty()) q["id_token_hint"] = idHint
         if (door.service == Service.COPILOT) q["prompt"] = "select_account"
         return door.authorize + "?" + Accounts.form(q)
@@ -87,8 +87,8 @@ class SignIn(private val door: Door, private val client: String, private val ten
         val at = first.split(' ').getOrNull(1) ?: return null
         val q = Accounts.query(at.substringAfter('?', ""))
         if (!first.startsWith("GET ") || at.substringBefore('?') != door.path || q["state"] != state) { say(s, 404, "Nothing here"); return null }
-        return try { trade(q).also { say(s, 200, "You're signed in. Go back to Tiffin.") } }
-        catch (e: Exception) { say(s, 200, "Tiffin couldn't sign you in. Go back to it to see why."); throw e }
+        return try { trade(q).also { say(s, 200, "You're signed in. Go back to AI Launcher.") } }
+        catch (e: Exception) { say(s, 200, "AI Launcher couldn't sign you in. Go back to it to see why."); throw e }
     }
 
     private fun line(s: Socket): String {
@@ -98,7 +98,7 @@ class SignIn(private val door: Door, private val client: String, private val ten
     }
 
     private fun say(s: Socket, code: Int, words: String) = try {
-        val b = "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Tiffin</title></head><body style='background:#14171d;color:#fff;font:18px sans-serif;display:grid;place-items:center;height:90vh;margin:24px;text-align:center'>$words</body></html>".toByteArray()
+        val b = "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width'><title>AI Launcher</title></head><body style='background:#14171d;color:#fff;font:18px sans-serif;display:grid;place-items:center;height:90vh;margin:24px;text-align:center'>$words</body></html>".toByteArray()
         s.getOutputStream().run { write("HTTP/1.1 $code OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(b); flush() }
     } catch (_: IOException) {}
 
@@ -118,7 +118,7 @@ class SignIn(private val door: Door, private val client: String, private val ten
         val id = o.optString("id_token")
         val c = if (door.keys.isNotEmpty()) Accounts.check(id, door, mine, nonce) else Accounts.claims(id).also { if (it.optString("nonce") != nonce || it.optString("aud") != mine) throw AiError("That answer was for another sign-in. Try again") }
         if (expect.isNotEmpty() && c.optString("sub") != expect) throw AiError("That was another $name account. Choose “Use another account” to change")
-        if (door.must.isNotEmpty() && door.must !in o.optString("scope").split(' ')) throw AiError("You're signed in, but $name didn't let Tiffin use your plan. In a Business workspace an admin may have to allow it")
+        if (door.must.isNotEmpty() && door.must !in o.optString("scope").split(' ')) throw AiError("You're signed in, but $name didn't let AI Launcher use your plan. In a Business workspace an admin may have to allow it")
         return Accounts.login(o, mine, tenant, c.optString("email").ifEmpty { c.optString("preferred_username") }, c.optString("sub"), id)
     }
 
@@ -246,7 +246,7 @@ object Accounts {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000; c.readTimeout = 30_000; c.instanceFollowRedirects = false
-            c.setRequestProperty("Accept", "application/json"); c.setRequestProperty("User-Agent", "Tiffin/1.0")
+            c.setRequestProperty("Accept", "application/json"); c.setRequestProperty("User-Agent", "AI-Launcher/1.0")
             if (body != null) {
                 val b = body.toByteArray()
                 c.requestMethod = "POST"; c.doOutput = true; c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded"); c.setFixedLengthStreamingMode(b.size)

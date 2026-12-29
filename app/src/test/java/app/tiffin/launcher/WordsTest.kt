@@ -13,7 +13,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
 
-/** What Tiffin makes of the things people type. */
+/** What AI Launcher makes of the things people type. */
 class WordsTest {
     private val now = LocalDateTime.of(2026, 12, 28, 10, 0)   // a Monday
     private val here = ZonedDateTime.of(now, ZoneId.of("Australia/Sydney"))

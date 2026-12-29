@@ -70,7 +70,7 @@ class Pick(val key: String, val name: String) {
 var Store.aiPicks: List<Pick>
     get() = Pick.list(sp.getString("aiPicks", null)).ifEmpty { listOfNotNull(sp.getString("aiModel", null)?.let { Pick("claude|$it", Models.pretty(it)) }) }.filter { it.service?.let { s -> Models.on(this, s) } == true }
     set(v) = sp.edit().putString("aiPicks", Pick.json(v).toString()).apply()
-/** The model behind Create with Tiffin and the wallpaper studio. Without a choice it is the first that answers chats. */
+/** The model behind Create with AI and the wallpaper studio. Without a choice it is the first that answers chats. */
 var Store.aiMaker: Pick?
     get() = Pick.list("[${sp.getString("aiMaker", null) ?: ""}]").firstOrNull()?.takeIf { it.service?.let { s -> Models.on(this, s) } == true } ?: (aiPicks + Models.defaults(this)).firstOrNull { it.service?.wire?.let { w -> w != Wire.CURSOR && w != Wire.AGENT && w != Wire.GRAPH } == true }
     set(v) = sp.edit().apply { if (v == null) remove("aiMaker") else putString("aiMaker", v.toJson().toString()) }.apply()

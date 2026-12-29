@@ -217,7 +217,7 @@ class Listener(private val ctx: Context, private val names: List<String>, privat
 
     private fun listen(fresh: Boolean) {
         if (over) return
-        val (here, long) = ways.getOrNull(way) ?: run { close(); fail("This phone has no speech recogniser that Tiffin can use"); return }
+        val (here, long) = ways.getOrNull(way) ?: run { close(); fail("This phone has no speech recogniser that AI Launcher can use"); return }
         if (fresh || ears == null) {
             ears?.destroy()
             ears = (if (here) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx) else SpeechRecognizer.createSpeechRecognizer(ctx)).also { it.setRecognitionListener(this) }
@@ -266,7 +266,7 @@ class Listener(private val ctx: Context, private val names: List<String>, privat
             (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || any) && busy++ < 4 -> ui.postDelayed({ if (finish != null) end() else listen(true) }, 250)
             !any && way < ways.size - 1 -> next()
             else -> { val t = all(); close(); if (t.isNotEmpty()) fail("") else fail(when (e) {
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Tiffin isn't allowed to use the microphone"
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "AI Launcher isn't allowed to use the microphone"
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "Your phone can't recognise speech in its own language yet"
                 SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Your phone needs a connection to recognise speech"
                 else -> "Listening didn't work. Try again" }) }
@@ -359,7 +359,7 @@ class Dictation(private val act: Activity, private val store: Store, private val
         wave.postDelayed(idle, 2000)
     }
 
-    /** Leaving Tiffin ends it: nothing listens in the background. */
+    /** Leaving AI Launcher ends it: nothing listens in the background. */
     override fun onWindowFocusChanged(on: Boolean) { super.onWindowFocusChanged(on); if (!on && !closed) wave.postDelayed({ if (!closed && !act.hasWindowFocus() && window?.decorView?.hasWindowFocus() == false) if (tidying == null && (raw.isNotEmpty() || mic?.spoke == true)) stop() else if (tidying == null) dismiss() }, 400) }
 
     private fun show(sure: String, part: String) {

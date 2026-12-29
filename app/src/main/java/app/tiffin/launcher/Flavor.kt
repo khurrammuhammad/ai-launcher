@@ -67,7 +67,7 @@ object Flavor {
             link("Name in the greeting", store.userName.ifEmpty { "None" }, false) { nameDialog(act) }
             link("City for weather", if (locationWorks(act)) "Your location" else store.city?.name?.substringBefore(',') ?: "Not set") { go(CityActivity::class.java) }
         }
-        act.card(col, "Tiffin") {
+        act.card(col, "AI Launcher") {
             link("Permissions", "${Ask.entries.count { it.on(act) }} of ${Ask.entries.size} on") { go(PermissionsActivity::class.java) }
             link("Sync with Google Drive", "Carry your layout over to other phones") { go(SyncActivity::class.java) }
             link("Backup", "Save or restore your layout and settings") { go(BackupActivity::class.java) }
@@ -90,7 +90,7 @@ object Flavor {
     }
 }
 
-/** True when the phone can say where it is: allowed for Tiffin, and switched on. */
+/** True when the phone can say where it is: allowed for AI Launcher, and switched on. */
 fun locationWorks(ctx: Context) = Ask.LOCATION.on(ctx) && ctx.getSystemService(LocationManager::class.java).isLocationEnabled
 
 fun versionOf(ctx: Context): String = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
@@ -146,7 +146,7 @@ var Store.qaLabel: String
 var Store.qaIcon: String
     get() = sp.getString("qaIcon", "") ?: ""
     set(v) = sp.edit().putString("qaIcon", v).apply()
-/** "http…" = a web link; "app:<key>" = an app; "sc:<package>/<id>@<user>" = an app's shortcut; "do:<name>" = something Tiffin does itself. */
+/** "http…" = a web link; "app:<key>" = an app; "sc:<package>/<id>@<user>" = an app's shortcut; "do:<name>" = something AI Launcher does itself. */
 var Store.qaTarget: String?
     get() = sp.getString("qaTarget", "do:ai")
     set(v) = sp.edit().putString("qaTarget", v).apply()

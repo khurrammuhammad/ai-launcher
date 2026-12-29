@@ -6,7 +6,7 @@ import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.provider.Settings
 
-/** What else search can find: things inside apps, pages of the phone's settings and Tiffin's own. */
+/** What else search can find: things inside apps, pages of the phone's settings and AI Launcher's own. */
 object Found {
     @Volatile private var shortcuts: List<Pair<ShortcutInfo, String>> = emptyList()
     @Volatile private var at = 0L
@@ -54,26 +54,26 @@ object Found {
     private class Own(val name: String, val words: String, val glyph: String, val go: (Context) -> Intent)
     private fun page(p: String) = { c: Context -> SettingsActivity.of(c, p) }
     private fun act(k: Class<*>) = { c: Context -> Intent(c, k) }
-    private val tiffin = listOf(
-        Own("Launcher settings", "tiffin preferences options", "tune", page(SettingsActivity.MAIN)), Own("Drawer settings", "app drawer shelves columns work hours", "grid", page(SettingsActivity.DRAWER)),
+    private val ours = listOf(
+        Own("Launcher settings", "ai launcher preferences options", "tune", page(SettingsActivity.MAIN)), Own("Drawer settings", "app drawer shelves columns work hours", "grid", page(SettingsActivity.DRAWER)),
         Own("Hidden apps", "unhide", "hide", page(SettingsActivity.HIDDEN)), Own("Currencies", "exchange rates money", "swap", page(SettingsActivity.CURRENCIES)),
         Own("Icons", "icon pack themed rename", "palette", act(IconsActivity::class.java)), Own("Search bar settings", "pill lens voice", "search", act(SearchBarActivity::class.java)),
         Own("Quick actions", "tile", "bolt", act(QuickActionActivity::class.java)), Own("AI services", "answers claude openai chatgpt gemini grok meta perplexity openrouter cursor typingmind ollama api key model chats", "spark", act(AnswersActivity::class.java)), Own("AI usage and cost", "spending tokens money price bill models", "chart", act(UsageActivity::class.java)),
         Own("City for weather", "location place", "place", act(CityActivity::class.java)), Own("Backup", "restore save layout", "undo", act(BackupActivity::class.java)),
-        Own("Sync with Google Drive", "cloud", "cloud", act(SyncActivity::class.java)), Own("Tiffin permissions", "access", "lock", act(PermissionsActivity::class.java)),
-        Own("Create with Tiffin", "card widget countdown list note clock habit new", "spark", act(MakerActivity::class.java)))
+        Own("Sync with Google Drive", "cloud", "cloud", act(SyncActivity::class.java)), Own("AI Launcher permissions", "access", "lock", act(PermissionsActivity::class.java)),
+        Own("Create with AI", "card widget countdown list note clock habit new", "spark", act(MakerActivity::class.java)))
 
     fun settings(ctx: Context, q: String): List<Hit.Setting> {
         if (q.length < 3) return emptyList()
         val s = q.removeSuffix(" settings").ifEmpty { q }
         fun score(name: String, words: String) = maxOf(Search.match(name, s).let { if (it == 1) 0 else it }, if (words.split(' ').any { it.startsWith(s) } || (s.contains(' ') && words.contains(s))) 3 else 0)
-        val own = tiffin.map { it to score(it.name, it.words) }.filter { it.second >= 3 }.map { (o, n) -> n to Hit.Setting(o.name, "Tiffin", o.glyph) { it.startActivity(o.go(it)) } }
+        val own = ours.map { it to score(it.name, it.words) }.filter { it.second >= 3 }.map { (o, n) -> n to Hit.Setting(o.name, "AI Launcher", o.glyph) { it.startActivity(o.go(it)) } }
         val out = phone.map { it to score(it.name, it.words) }.filter { it.second >= 3 && ctx.packageManager.resolveActivity(Intent(it.first.action), 0) != null }
             .map { (p, n) -> n to Hit.Setting(p.name, "Phone settings", "gear") { a -> try { a.startActivity(Intent(p.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { a.toast("Can't open that") } } }
         return (own + out).sortedByDescending { it.first }.take(4).map { it.second }
     }
 
-    /** A sentence that Tiffin can act on: a card, a folder or a setting. */
+    /** A sentence that AI Launcher can act on: a card, a folder or a setting. */
     fun make(store: Store, model: ShelfModel, query: String): Hit.Make? {
         if (query.trim().length < 4) return null
         val p = try { Describe.local(store, model, query) } catch (_: Exception) { null } ?: return null

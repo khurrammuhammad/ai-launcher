@@ -61,7 +61,7 @@ class MakerActivity : PageActivity() {
     private var stacked = false
     private val into get() = intent.getLongExtra(INTO, -1)
 
-    override fun title() = if (intent.getLongExtra(ITEM, -1) >= 0) "Edit card" else "Create with Tiffin"
+    override fun title() = if (intent.getLongExtra(ITEM, -1) >= 0) "Edit card" else "Create with AI"
     override fun stale() = body.childCount == 0
 
     override fun onCreate(b: Bundle?) {
@@ -111,7 +111,7 @@ class MakerActivity : PageActivity() {
     }
 
     private fun speakPlain() {
-        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "What should Tiffin make?")
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "What should AI Launcher make?")
         try { @Suppress("DEPRECATION") startActivityForResult(i, HEARD) } catch (_: Exception) { say("Voice typing isn't available") }
     }
 
@@ -166,7 +166,7 @@ class MakerActivity : PageActivity() {
 
     private val words get() = input.text.toString().trim()
 
-    /** While typing, whatever Tiffin understands by itself shows up at once. A card that is being shaped is left alone. */
+    /** While typing, whatever AI Launcher understands by itself shows up at once. A card that is being shaped is left alone. */
     private var live = false
     private fun typed() {
         problem = null
@@ -192,7 +192,7 @@ class MakerActivity : PageActivity() {
             words.isEmpty() -> if (item == null) "Say or type what you want" else ""
             known || live -> "Understood on this phone"
             ai -> (if (store.aiMaker?.service == Service.OWN) "Sent to $who" else if (store.aiMaker?.service?.let { Accounts.plan(store, it) } == true) "Sent to $who with your ChatGPT plan" else "Sent to $who with your own key") + if (store.aiApps) ", with your app names" else ""
-            else -> "Tiffin can't make that out by itself"
+            else -> "AI Launcher can't make that out by itself"
         }
     }
 
@@ -316,7 +316,7 @@ class MakerActivity : PageActivity() {
                         val parts = t.split(',').map { it.trim() }.filter { it.isNotEmpty() }
                         val lost = parts.firstOrNull { p -> Places.find(p) == null && s.zones.none { it.first.equals(p, true) } }
                         s.zones = parts.mapNotNull { p -> s.zones.firstOrNull { it.first.equals(p, true) } ?: Places.find(p) }.distinct().take(4)
-                        bad.text = "Tiffin doesn't know $lost. Try the nearest big city"; bad.visibility = if (lost == null) View.GONE else View.VISIBLE
+                        bad.text = "AI Launcher doesn't know $lost. Try the nearest big city"; bad.visibility = if (lost == null) View.GONE else View.VISIBLE
                         again()
                     })
                     pad.addView(bad)

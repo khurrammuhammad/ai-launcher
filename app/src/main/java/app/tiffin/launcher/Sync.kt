@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
 
 /**
  * Keeps the layout in one file that the user picks, in Google Drive or anywhere else the phone's file picker reaches.
- * Tiffin never sees the account. Each phone has its own part of the file, so two phones can share it without
+ * AI Launcher never sees the account. Each phone has its own part of the file, so two phones can share it without
  * overwriting each other, and either can take over the other's layout.
  */
 object Sync {
@@ -49,7 +49,7 @@ object Sync {
         app = ctx.applicationContext
         listener = SharedPreferences.OnSharedPreferenceChangeListener { _, k -> if (uri(app) != null && (k == null || Backup.keeps(k))) { main.removeCallbacks(soon); main.postDelayed(soon, 20_000) } }
             .also { Store.get(app).sp.registerOnSharedPreferenceChangeListener(it) }
-        // Something may have changed right before Tiffin was last stopped.
+        // Something may have changed right before AI Launcher was last stopped.
         if (uri(app) != null) main.postDelayed(soon, 20_000)
     }
 
@@ -93,10 +93,10 @@ object Sync {
     }
 
     private fun why(e: Exception) = when (e) {
-        is NotOurs -> "That file isn't from Tiffin, so it was left alone"
-        is SecurityException -> "Tiffin may no longer open the file. Choose it again"
+        is NotOurs -> "That file isn't from AI Launcher, so it was left alone"
+        is SecurityException -> "AI Launcher may no longer open the file. Choose it again"
         is java.io.FileNotFoundException -> "The file couldn't be opened. It may have been removed, or the phone is offline"
-        else -> "The file couldn't be saved. Tiffin tries again after the next change"
+        else -> "The file couldn't be saved. AI Launcher tries again after the next change"
     }
 
     fun save(always: Boolean) {
@@ -133,9 +133,9 @@ class SyncActivity : PageActivity() {
             note(col, "Keep your layout in a file in your Google Drive. It is saved again whenever you change something, and a new phone can pick up from it.")
             card(col, null) {
                 link("Start a new sync file", "In the file picker, open the menu and choose Drive") {
-                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "tiffin-sync.json"), NEW)
+                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "ai-launcher-sync.json"), NEW)
                 }
-                link("Use a sync file from another phone", "Choose tiffin-sync.json in Drive") { open() }
+                link("Use a sync file from another phone", "Choose the sync file you made there, in Drive") { open() }
             }
         } else {
             val err = Sync.error(this)
@@ -176,7 +176,7 @@ class SyncActivity : PageActivity() {
         }.setNegativeButton("Cancel", null).show()
     }
 
-    private fun take(uri: Uri) = try { Sync.use(this, uri) } catch (_: SecurityException) { say("That app doesn't let Tiffin keep the file open. Choose another place") }
+    private fun take(uri: Uri) = try { Sync.use(this, uri) } catch (_: SecurityException) { say("That app doesn't let AI Launcher keep the file open. Choose another place") }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {

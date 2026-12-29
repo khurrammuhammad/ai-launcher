@@ -193,7 +193,7 @@ object News {
     }
 }
 
-/** What a swipe to the right opens: the Google app when this is on, or else Tiffin's own page of news. */
+/** What a swipe to the right opens: the Google app when this is on, or else AI Launcher's own page of news. */
 var Store.googleDiscover: Boolean
     get() = sp.getBoolean("googleDiscover", false)
     set(v) = sp.edit().putBoolean("googleDiscover", v).apply()
@@ -239,7 +239,7 @@ object Pictures {
     private fun load(url: String): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000; c.readTimeout = 10_000
-        c.setRequestProperty("User-Agent", "Tiffin/1.0")
+        c.setRequestProperty("User-Agent", "AI-Launcher/1.0")
         try {
             if (c.responseCode != 200 || c.contentLength > MOST) throw java.io.IOException("HTTP ${c.responseCode}")
             val out = java.io.ByteArrayOutputStream()

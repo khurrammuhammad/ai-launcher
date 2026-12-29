@@ -59,7 +59,7 @@ class CentreTile(private val act: HomeActivity, look: Look) {
                 val s = QuickAction.shortcut(act, t)
                 when {
                     s != null -> AppRepo.startShortcut(act, s, v)
-                    !QuickAction.isHome(act) -> act.toast("Make Tiffin your home app to use app shortcuts")
+                    !QuickAction.isHome(act) -> act.toast("Make AI Launcher your home app to use app shortcuts")
                     else -> { act.toast("That shortcut isn't there any more"); edit() }
                 }
             }
@@ -75,7 +75,7 @@ class CentreTile(private val act: HomeActivity, look: Look) {
 object QuickAction {
     const val EMPTY = "Add a quick action"
 
-    /** Things Tiffin can do by itself: key, name and icon. */
+    /** Things AI Launcher can do by itself: key, name and icon. */
     val BUILT_IN = listOf(
         Triple("do:ai", "Ask AI", "spark"), Triple("do:voice", "Talk to AI", "mic"), Triple("do:lens", "Google Lens", "scan"),
         Triple("do:torch", "Torch", "light"), Triple("do:timer", "New timer", "clock"), Triple("do:event", "New event", "calendar"),
@@ -165,7 +165,7 @@ object QuickAction {
         val t = store.qaTarget
         val onTile = { target: String, name: String -> set(act, target, name) }
         act.card(col, "A tap opens") {
-            link("One of Tiffin's own", if (t?.startsWith("do:") == true) store.qaName else "Ask AI, torch, timer and more") { pickBuiltIn(act, onTile) }
+            link("One of AI Launcher's own", if (t?.startsWith("do:") == true) store.qaName else "Ask AI, torch, timer and more") { pickBuiltIn(act, onTile) }
             link("A web link", if (t?.startsWith("http") == true) t else "A page you use every day") { webDialog(act, onTile) }
             link("An app", if (t?.startsWith("app:") == true) store.qaName else "Any app on this phone") { pickApp(act, onTile) }
             link("An app's shortcut", if (t?.startsWith("sc:") == true) store.qaName else "Such as New note or Scan") { pickShortcut(act, onTile) }
@@ -175,7 +175,7 @@ object QuickAction {
             for (m in more) row(m.name, null, iconOf(act, act.pal, look.text, m.target) ?: Glyph("star", look.text)).addView(act.pill("Remove") { store.qaMore = more.filter { it !== m }; act.build() })
             if (more.size < 8) link("Add another", "Up to eight") {
                 val add = { target: String, name: String -> store.qaMore = store.qaMore.filter { it.target != target } + More(target, name); act.build() }
-                val kinds = listOf(PickRow("do", "One of Tiffin's own", "Ask AI, torch, timer and more"), PickRow("web", "A web link"), PickRow("app", "An app"), PickRow("sc", "An app's shortcut", "Such as New note or Scan"))
+                val kinds = listOf(PickRow("do", "One of AI Launcher's own", "Ask AI, torch, timer and more"), PickRow("web", "A web link"), PickRow("app", "An app"), PickRow("sc", "An app's shortcut", "Such as New note or Scan"))
                 showPicker(act, act.pal, "Add a quick action", kinds, false) { k ->
                     when (k.firstOrNull()) { "do" -> pickBuiltIn(act, add); "web" -> webDialog(act, add); "app" -> pickApp(act, add); "sc" -> pickShortcut(act, add) }
                 }
@@ -255,8 +255,8 @@ object QuickAction {
 
     private fun pickShortcut(act: PageActivity, done: (String, String) -> Unit) {
         if (!isHome(act)) {
-            MaterialAlertDialogBuilder(act).setTitle("Make Tiffin your home app first")
-                .setMessage("Android only shows apps' shortcuts to the home app you use. Choose Tiffin on the next screen, then come back here.")
+            MaterialAlertDialogBuilder(act).setTitle("Make AI Launcher your home app first")
+                .setMessage("Android only shows apps' shortcuts to the home app you use. Choose AI Launcher on the next screen, then come back here.")
                 .setPositiveButton("Continue") { _, _ -> act.startActivityForResult(homeRequest(act), 0) }
                 .setNegativeButton("Not now", null).show()
             return

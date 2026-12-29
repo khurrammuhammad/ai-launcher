@@ -52,7 +52,7 @@ object WallWords {
         return Known(looks, names, words.all { it in places || it in shapes || it in quiet || it in gloomy })
     }
 
-    private val brief = "You design phone wallpapers for the Tiffin launcher. You can't make images: you choose one of its drawings and set it up, and the phone draws it. Answer only with the JSON asked for.\n\n" +
+    private val brief = "You design phone wallpapers for the AI Launcher app. You can't make images: you choose one of its drawings and set it up, and the phone draws it. Answer only with the JSON asked for.\n\n" +
         "\"colours\" are always five hex colours like #1B1740, in this order: 1 deep background, 2 lighter background or horizon, 3 highlight, 4 middle tone, 5 darkest tone in front.\n\nDrawings (\"style\"):\n" +
         "- aurora: large soft glowing clouds of colours 2, 3 and 4 over colour 1.\n- dunes: a sky from colour 1 at the top to colour 2 at the horizon, a sun or moon in colour 3, and six layered hills from colour 4 to colour 5. Also for sea, mountains and landscapes.\n" +
         "- waves: nine flowing ribbons running from the light colours down to the dark ones.\n- paper: big overlapping cut-out shapes with soft shadows, on colour 2.\n- dots: a dot-matrix field, bright dots in 2 and 3 on dark 1.\n" +

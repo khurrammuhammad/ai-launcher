@@ -136,7 +136,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         const val GSA = "com.google.android.googlequicksearchbox"
         const val LENS = "com.google.ar.lens"
         const val CHROME = "com.android.chrome"
-        const val TAG = "Tiffin"
+        const val TAG = "AiLauncher"
         private const val AIR_RETRY = 3 * 60_000L
         private const val TO_HOME = "toHome"
         /** The copy of the home screen that receives widget updates and dots. There are two with [DeskActivity]. */
@@ -1670,7 +1670,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         store.usageAsked = true
         MaterialAlertDialogBuilder(this)
             .setTitle("Usage access")
-            .setMessage("Tiffin can size your tiles by today's screen time for each app. If you skip this, it counts how often you open each app from the launcher instead.")
+            .setMessage("AI Launcher can size your tiles by today's screen time for each app. If you skip this, it counts how often you open each app from the launcher instead.")
             .setPositiveButton("Open settings") { _, _ ->
                 try {
                     startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName")))
@@ -1756,7 +1756,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     /** A menu on the AI page. */
     fun aiMenu(v: View, entries: List<MenuEntry>, head: MenuHead?) = showMenu(AppRepo.rectOf(v), entries, head)
 
-    /** Dictation of Tiffin's own. Where that can't work, or isn't allowed the microphone, the phone's voice typing takes over. */
+    /** Dictation of AI Launcher's own. Where that can't work, or isn't allowed the microphone, the phone's voice typing takes over. */
     fun speakPrompt() {
         if (!Dictation.can(this)) speakPlain()
         else if (!Dictation.allowed(this)) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), Dictation.MIC)
@@ -1818,7 +1818,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     private var torchOn = false
 
-    /** The quick actions Tiffin does itself. */
+    /** The quick actions AI Launcher does itself. */
     fun quickDo(what: String) {
         when (what) {
             "do:ai" -> openAi()
@@ -2302,7 +2302,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastAdminAsk < 3000) return
         lastAdminAsk = now
-        Toast.makeText(this, "Turn on Tiffin in Accessibility to enable double tap to sleep", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Turn on AI Launcher in Accessibility to enable double tap to sleep", Toast.LENGTH_LONG).show()
         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
     override fun placing() = false
@@ -2419,7 +2419,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (Flavor.explainContacts(this)) return
         MaterialAlertDialogBuilder(this)
             .setTitle("Search your contacts too?")
-            .setMessage("Tiffin can show people from your contacts next to your apps. Names are only read on this phone, while you search. If you say no, search simply leaves contacts out.")
+            .setMessage("AI Launcher can show people from your contacts next to your apps. Names are only read on this phone, while you search. If you say no, search simply leaves contacts out.")
             .setPositiveButton("Continue") { _, _ -> requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQ_CONTACTS) }
             .setNegativeButton("No thanks", null)
             .show()

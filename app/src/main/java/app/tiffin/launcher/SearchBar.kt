@@ -32,7 +32,7 @@ var Store.searchWidth: Int
 var Store.searchHeight: Int
     get() = sp.getInt("searchHeight", 1).coerceIn(0, 2)
     set(v) = sp.edit().putInt("searchHeight", v).apply()
-/** 0 Google, 1 the search in Tiffin's drawer, 2 the AI page. */
+/** 0 Google, 1 the search in AI Launcher's drawer, 2 the AI page. */
 var Store.searchTap: Int
     get() = sp.getInt("searchTap", 0).coerceIn(0, 2)
     set(v) = sp.edit().putInt("searchTap", v).apply()
@@ -121,7 +121,7 @@ class SearchBarActivity : PageActivity() {
             link("Text", store.searchHint.ifEmpty { "None" }, false) { words() }
         }
         card(col, "What it does") {
-            choice("A tap opens", listOf("Google", "Tiffin search", "Ask AI"), store.searchTap) { store.searchTap = it }
+            choice("A tap opens", listOf("Google", "App search", "Ask AI"), store.searchTap) { store.searchTap = it }
             for ((k, name) in listOf("ask" to "Ask AI button", "lens" to "Google Lens button", "mic" to "Voice search button"))
                 toggle(name, null, k in store.searchIcons) { on -> store.searchIcons = if (on) store.searchIcons + k else store.searchIcons - k; preview() }
         }

@@ -438,7 +438,7 @@ object Wires {
 
     /** Sends a request and checks that it was accepted. Without a [body] it is a GET. */
     private fun call(s: Service, url: String, key: String, body: JSONObject?, line: Line?, sse: Boolean = false, plan: Boolean = false): HttpURLConnection {
-        if (!allowed(url)) throw AiError("Tiffin only uses http for a server in your own network. Use https")
+        if (!allowed(url)) throw AiError("AI Launcher only uses http for a server in your own network. Use https")
         val c = URL(url).openConnection() as HttpURLConnection
         line?.hold { c.disconnect() }
         c.connectTimeout = 15_000
@@ -446,7 +446,7 @@ object Wires {
         c.readTimeout = if (body == null && !sse) 20_000 else 600_000
         // A key never follows a redirect to another address.
         c.instanceFollowRedirects = false
-        c.setRequestProperty("User-Agent", "Tiffin/1.0")
+        c.setRequestProperty("User-Agent", "AI-Launcher/1.0")
         c.setRequestProperty("Accept", if (sse) "text/event-stream" else "application/json")
         if (key.isNotEmpty()) when (s.wire) {
             Wire.GEMINI -> c.setRequestProperty("x-goog-api-key", key)
@@ -485,7 +485,7 @@ object Wires {
         if (plan) return AiError(limits(kind) ?: when {
             code == 401 -> Accounts.ended(s)
             code == 429 -> "Too many requests to ${s.app}, or you've reached a limit of your plan. Try again in a moment"
-            code in 300..399 -> "${s.title} sent this somewhere else, so Tiffin stopped"
+            code in 300..399 -> "${s.title} sent this somewhere else, so AI Launcher stopped"
             code >= 500 -> "${s.title} $BUSY"
             code == 403 && s == Service.COPILOT -> "Microsoft didn't allow this. Your account needs a Microsoft 365 Copilot licence, and your organisation has to approve the app" + if (said.isEmpty()) "" else ". It said: $said"
             said.isNotEmpty() -> "${s.app}: $said"
@@ -496,7 +496,7 @@ object Wires {
             code == 401 || l.contains("api key not valid") || l.contains("incorrect api key") || l.contains("invalid_api_key") -> "Your ${s.title} key wasn't accepted. Check it in AI services"
             code == 402 || l.contains("insufficient_quota") || l.contains("credit balance") || l.contains("insufficient credits") -> "Your ${s.title} account is out of credit"
             code == 429 -> "Too many requests to ${s.called}, or your limit is used up. Try again in a moment"
-            code in 300..399 -> "${s.title} sent this somewhere else, so Tiffin stopped"
+            code in 300..399 -> "${s.title} sent this somewhere else, so AI Launcher stopped"
             code >= 500 -> "${s.title} $BUSY"
             said.isNotEmpty() -> "${s.title}: $said"
             code == 403 -> "Your ${s.title} key isn't allowed to do this"

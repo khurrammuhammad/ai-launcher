@@ -5,10 +5,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Release signing. TIFFIN_SIGNING names a properties file, kept outside this project, with
+// Release signing. AI_LAUNCHER_SIGNING names a properties file, kept outside this project, with
 // storeFile (relative to that file), storePassword, keyAlias and keyPassword.
 // Without it, a release build is signed with your own debug key.
-val signing = System.getenv("TIFFIN_SIGNING")?.let { File(it) }?.takeIf { it.exists() }
+val signing = System.getenv("AI_LAUNCHER_SIGNING")?.let { File(it) }?.takeIf { it.exists() }
 val keys = Properties().apply { signing?.inputStream()?.use { load(it) } }
 
 android {
@@ -19,8 +19,8 @@ android {
         applicationId = "app.tiffin.launcher2"
         minSdk = 34
         targetSdk = 35
-        versionCode = 20
-        versionName = "3.9"
+        versionCode = 21
+        versionName = "4.0"
     }
     signingConfigs {
         if (signing != null) create("release") {
