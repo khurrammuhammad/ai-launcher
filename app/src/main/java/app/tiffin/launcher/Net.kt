@@ -126,6 +126,8 @@ class Air(val aqi: Int, val time: Long) {
 
 object Net {
     fun get(url: String): String {
+        // Only a server of the user's own may be reached without encryption, and that isn't done here.
+        if (!url.startsWith("https://")) throw java.io.IOException("not https")
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 10_000

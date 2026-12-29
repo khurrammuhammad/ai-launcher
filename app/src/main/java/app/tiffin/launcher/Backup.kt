@@ -6,10 +6,10 @@ import org.json.JSONObject
 
 /** Everything Tiffin remembers, as one file the user keeps. */
 object Backup {
-    private val skip = setOf("weather", "rates", "ratesTs", "drawerSpot", "counts", "feed", "feedTs", "news", "recentPrompts", ApiKey.PREF,
+    private val skip = setOf("weather", "rates", "ratesTs", "drawerSpot", "counts", "feed", "feedTs", "news", "recentPrompts", "aiOwn", "aiPane",
         "opens", "stackNow", "stackHabit", "seen", "aiApps", "resetTs", "resetDay", "rankTs", "bigCount", "medCount", "toneSeed", "wall", "wallId", "wallNight", "wallLight", "wallSeed", "wallW", "wallH", "lockWall", "lockWallId", "lockWallNight")
     /** False for what only means something on this phone, or changes all the time. */
-    fun keeps(key: String) = key !in skip && !key.startsWith("asked") && !key.startsWith("refused") && key != "contactsAsked" && key != "usageAsked"
+    fun keeps(key: String) = key !in skip && !key.startsWith(ApiKey.PREF) && !key.startsWith("asked") && !key.startsWith("refused") && key != "contactsAsked" && key != "usageAsked"
 
     /** Work apps are known by a number that differs between phones, so the file says which number was whose. */
     private fun serials(ctx: Context) = JSONArray().put(AppRepo.serialOfMe(ctx)).put(work(ctx))
