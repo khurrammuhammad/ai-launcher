@@ -899,8 +899,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     private fun reshape(c: Configuration, animate: Boolean) {
         val w = store.foldTwo && Fold.roomy(c)
         val s = w && store.foldStand && fold.standing && fold.crease != null
-        // Folded, the home screen stays upright. Unfolded, it may turn with the phone.
-        val turn = if (Fold.roomy(c) && store.foldTurn) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        val turn = Fold.turn(this, store)
         if (requestedOrientation != turn) requestedOrientation = turn
         shownFold = store.foldLook()
         if (w == wide && s == stand) return

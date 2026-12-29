@@ -40,6 +40,7 @@ abstract class PageActivity : Activity() {
         super.onCreate(b)
         store = Store.get(this)
         pal = Pal(this)
+        turn()
         window.setDecorFitsSystemWindows(false)
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = PageBack(getColor(R.color.settings_bg)) }
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -50,14 +51,15 @@ abstract class PageActivity : Activity() {
             background = ripple(look.press, inside(GlassDrawable(look, dp(21f), false, dp(1f)), dpi(3)), inside(rect(-1, dp(21f)), dpi(3)))
             setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(dpi(48), dpi(48)))
-        bar.addView(text(this, title(), 22f, look.text, true).apply { setPadding(dpi(10), 0, dpi(16), 0); isAccessibilityHeading = true; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        heading = text(this, title(), 22f, look.text, true).apply { setPadding(headingAt(), 0, dpi(16), 0); isAccessibilityHeading = true; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        bar.addView(heading)
         root.addView(bar, LinearLayout.LayoutParams(-1, dpi(64)).apply { marginStart = dpi(12) })
         body = FrameLayout(this)
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         root.setOnApplyWindowInsetsListener { _, i ->
             val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             val k = i.getInsets(WindowInsets.Type.ime())
-            root.setPadding(0, s.top, 0, 0)
+            root.setPadding(s.left, s.top, s.right, 0)
             body.setPadding(0, 0, 0, max(0, k.bottom))
             bottom = s.bottom
             pad()
@@ -75,9 +77,24 @@ abstract class PageActivity : Activity() {
 
     /** How much width the page has, in dp. On an unfolded phone or a tablet the cards stay as wide as is comfortable to read. */
     protected open fun room() = resources.configuration.screenWidthDp
+    protected fun column() = FrameLayout.LayoutParams(if (room() > 620) dpi(560) else -1, -1, Gravity.CENTER_HORIZONTAL)
+
+    private lateinit var heading: TextView
+    /** On a wide page the title stands above the column, not in the far corner. */
+    private fun headingAt() = dpi(max(10, if (room() > 620) (room() - 560) / 2 - 42 else 0))
+
+    /** The page turned, or the phone was folded. It stays as it is, with what was typed, and only finds its new width. */
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        turn()
+        heading.setPadding(headingAt(), 0, dpi(16), 0)
+        body.getChildAt(0)?.layoutParams = column()
+    }
 
     /** Pages are rebuilt on return so counts such as "2 hidden" stay right. */
-    override fun onResume() { super.onResume(); if (stale()) build() }
+    override fun onResume() { super.onResume(); turn(); if (stale()) build() }
+
+    private fun turn() { val t = Fold.turn(this, store); if (requestedOrientation != t) requestedOrientation = t }
     protected open fun stale() = true
 
     fun build() {
@@ -87,7 +104,7 @@ abstract class PageActivity : Activity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val sv = ScrollView(this).apply { clipToPadding = false; isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dpi(18)); overScrollMode = View.OVER_SCROLL_NEVER; setPadding(dpi(16), dpi(2), dpi(16), 0); addView(col) }
         scroller = sv
-        body.addView(sv, FrameLayout.LayoutParams(if (room() > 620) dpi(560) else -1, -1, Gravity.CENTER_HORIZONTAL))
+        body.addView(sv, column())
         fill(col)
         pad()
         if (y > 0) sv.post { sv.scrollTo(0, y) }

@@ -91,6 +91,13 @@ object Fold {
     fun canFold(ctx: Context) = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
     /** Room for two pages next to each other. */
     fun roomy(c: Configuration) = c.screenWidthDp >= 600 && c.screenHeightDp >= 600
+    /** The same for the screen itself. An upright page on a tablet lying on its side gets a narrow window, which says nothing about the screen. */
+    fun big(act: Activity): Boolean {
+        val m = act.display?.mode ?: return roomy(act.resources.configuration)
+        return minOf(m.physicalWidth, m.physicalHeight) >= 600 * act.resources.displayMetrics.density
+    }
+    /** Folded, everything stays upright. Unfolded and on a tablet it may turn. */
+    fun turn(act: Activity, store: Store) = if (big(act) && store.foldTurn) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 }
 
 /** Follows how the phone is held, and how far it is open while it moves. */
@@ -236,6 +243,13 @@ class Board(private val act: HomeActivity) : ScrollView(act) {
             col.addView(c, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = act.dpi(8) })
             c.setOnLongClickListener { act.panelMenu(k, c); true }
         }
+    }
+
+    /** Where there is nothing to scroll or to hold, a touch belongs to the home screen under it. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN && (col.height <= height || e.y + scrollY > col.bottom)) return false
+        return super.onTouchEvent(e)
     }
 
     private fun card() = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(act.dpi(14), act.dpi(9), act.dpi(14), act.dpi(9)); visibility = GONE }

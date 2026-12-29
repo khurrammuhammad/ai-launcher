@@ -119,6 +119,8 @@ class SetupActivity : PageActivity() {
 
     private fun frame() {
         root.removeAllViews()
+        (body.parent as? ViewGroup)?.removeView(body)
+        beside = wide; typing = false
         backdrop = Backdrop(PageBack(getColor(R.color.settings_bg)))
         root.background = backdrop
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(10), dpi(6), dpi(10), 0) }
@@ -160,6 +162,20 @@ class SetupActivity : PageActivity() {
 
     /** The buttons are never wider than what is above them. */
     private fun foot() = LinearLayout.LayoutParams(if (room() > 620) dpi(560) else -1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL }
+
+    /** Which of the two layouts is on screen. */
+    private var beside = false
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        stageRun?.cancel()
+        if (beside == wide) {
+            footer.layoutParams = foot()
+            if (!wide) stage.layoutParams = stage.layoutParams.apply { height = high(step) }
+            return
+        }
+        frame(); chrome(); repaint(wall); build(); show()
+        root.requestApplyInsets()
+    }
 
     /** How tall the small home screen is on a page. */
     private fun high(s: String): Int {

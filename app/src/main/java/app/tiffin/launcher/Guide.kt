@@ -34,15 +34,18 @@ abstract class GuidePage : PageActivity() {
         track = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         root.addView(track, 0, LinearLayout.LayoutParams(-1, dpi(4)).apply { setMargins(dpi(22), dpi(16), dpi(22), dpi(8)) })
         footer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(14), dpi(8), dpi(14), dpi(8)) }
-        root.addView(footer, LinearLayout.LayoutParams(-1, -2))
+        root.addView(footer, foot())
         // Nothing takes the keyboard by itself when a page opens.
         root.isFocusableInTouchMode = true
         root.setOnApplyWindowInsetsListener { _, i ->
             val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            root.setPadding(0, s.top, 0, max(s.bottom, i.getInsets(WindowInsets.Type.ime()).bottom))
+            root.setPadding(s.left, s.top, s.right, max(s.bottom, i.getInsets(WindowInsets.Type.ime()).bottom))
             WindowInsets.CONSUMED
         }
     }
+
+    private fun foot() = LinearLayout.LayoutParams(column().width, -2).apply { gravity = Gravity.CENTER_HORIZONTAL }
+    override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); footer.layoutParams = foot() }
 
     protected fun progress(at: Int, of: Int) {
         track.removeAllViews()

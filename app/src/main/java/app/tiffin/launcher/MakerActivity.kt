@@ -91,6 +91,13 @@ class MakerActivity : PageActivity() {
     override fun onResume() { super.onResume(); if (::input.isInitialized) state() }
     override fun onDestroy() { stop?.invoke(); super.onDestroy() }
 
+    /** Unfolded, there is room for bigger pieces. */
+    private var broad = false
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        if (broad != c.screenWidthDp > 500 && ::result.isInitialized) { draw(); state() }
+    }
+
     private fun choose(s: CardSpec, w: Int = s.kind.sx, h: Int = s.kind.sy) {
         // In a stack, the stack has the size.
         spec = s; sx = home?.spanX ?: w; sy = home?.spanY ?: h; steps = emptyList(); said = ""; problem = null
@@ -235,6 +242,7 @@ class MakerActivity : PageActivity() {
 
     private fun draw() {
         if (!::result.isInitialized) return
+        broad = resources.configuration.screenWidthDp > 500
         result.removeAllViews(); preview = null; add = null
         if (said.isNotEmpty()) result.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; setPadding(dpi(10), dpi(4), dpi(10), dpi(12))
@@ -249,7 +257,7 @@ class MakerActivity : PageActivity() {
 
     private fun ideas() {
         result.addView(text(this, "Or start from one of these", 13f, withAlpha(look.text, 0xA0), true).apply { setPadding(dpi(8), dpi(8), 0, dpi(10)) })
-        val wide = if (resources.configuration.screenWidthDp > 500) 3 else 2
+        val wide = if (broad) 3 else 2
         for (part in CardKind.entries.chunked(wide)) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (k in part) row.addView(LinearLayout(this).apply {

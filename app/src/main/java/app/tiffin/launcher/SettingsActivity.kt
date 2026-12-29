@@ -94,7 +94,7 @@ class SettingsActivity : PageActivity() {
         col.addView(places, LinearLayout.LayoutParams(-1, -2))
         val sv = ScrollView(this).apply { clipToPadding = false; isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dpi(18)); overScrollMode = View.OVER_SCROLL_NEVER; setPadding(dpi(16), dpi(2), dpi(16), 0); addView(col) }
         scroller = sv
-        body.addView(sv, FrameLayout.LayoutParams(if (resources.configuration.screenWidthDp > 620) dpi(560) else -1, -1, Gravity.CENTER_HORIZONTAL))
+        body.addView(sv, column())
         // The keyboard waits until the field is tapped.
         root.isFocusableInTouchMode = true
         shownFor = null
@@ -186,15 +186,16 @@ class SettingsActivity : PageActivity() {
             toggle("Shortcuts on big tiles", null, store.tileActions) { store.tileActions = it; store.save() }
         }
         card(col, "Make your own") { link("Create with AI", "Describe a card, folder or change") { startActivity(MakerActivity.of(this@SettingsActivity)) } }
-        if (Fold.canFold(this)) card(col, "Unfolded") {
+        val folds = Fold.canFold(this)
+        if (folds || Fold.big(this)) card(col, if (folds) "Unfolded" else "Big screen") {
             toggle("Two pages side by side", null, store.foldTwo) { store.foldTwo = it; build() }
             if (store.foldTwo) {
-                toggle("Clock stand", "Half open on a table, the clock fills the upper half.", store.foldStand) { store.foldStand = it }
+                if (folds) toggle("Clock stand", "Half open on a table, the clock fills the upper half.", store.foldStand) { store.foldStand = it }
                 for ((k, name, sub) in listOf(Triple("media", "Now playing", "Needs notification access."), Triple("hours", "Weather for the next hours", null), Triple("recent", "Where you left off", "Needs usage access."), Triple("pairs", "Side by side", "Pairs of apps that open together.")))
                     if (k != "media" || Ask.BADGES.built(this@SettingsActivity)) toggle(name, sub, k in store.foldCards) { on -> store.foldCards = if (on) store.foldCards + k else store.foldCards - k }
             }
             if (Fold.hidesDock(this@SettingsActivity)) toggle("Show Honor's dock", "Under AI Launcher's own dock, and in your apps.", store.foldDock) { store.foldDock = it }
-            toggle("Turn with the phone", "Only while auto-rotate is on.", store.foldTurn) { store.foldTurn = it }
+            toggle(if (folds) "Turn with the phone" else "Turn with the tablet", "Only while auto-rotate is on.", store.foldTurn) { store.foldTurn = it; requestedOrientation = Fold.turn(this@SettingsActivity, store) }
         }
     }
 
@@ -351,7 +352,7 @@ class SettingsActivity : PageActivity() {
         }
         scroller = rv
         col.addView(rv, LinearLayout.LayoutParams(-1, 0, 1f))
-        body.addView(col, FrameLayout.LayoutParams(-1, -1))
+        body.addView(col, column())
 
         val ad = CurrencyAdapter()
         fun list() {
@@ -467,7 +468,7 @@ class SettingsActivity : PageActivity() {
             "News" to "feed discover", "Permissions" to "access allow privacy", "Sync & backup" to "drive cloud restore export", "About" to "version licence license",
             "Lock layout" to "freeze fixed move unlock edit", "Tiles" to "arrange order sort automatic manual", "Big tiles" to "size count number", "Medium tiles" to "size count number", "Drag to arrange" to "move resize",
             "Create with AI" to "card widget countdown list habit describe", "Two pages side by side" to "unfolded split screen beside dual fold tablet", "Side by side" to "beside split screen pair two multitask", "Clock stand" to "table dock flex fold",
-            "Turn with the phone" to "rotate rotation landscape", "Now playing" to "music media", "Where you left off" to "recent apps", "Wallpaper studio" to "background photo generate",
+            "Turn with the phone" to "rotate rotation landscape", "Turn with the tablet" to "rotate rotation landscape", "Now playing" to "music media", "Where you left off" to "recent apps", "Wallpaper studio" to "background photo generate",
             "Match the wallpaper's colour" to "color accent tint dynamic material", "Themed icons" to "monochrome material", "Icons and names" to "icon pack rename label", "Reduce transparency" to "blur glass solid opaque accessibility contrast battery",
             "Swipe up to type" to "keyboard search", "Labels" to "names text", "Hidden apps" to "unhide show", "Hidden shelves" to "unhide show", "Work hours mode" to "focus schedule", "Background" to "solid frosted blur",
             "Name in the greeting" to "user hello", "City for weather" to "location place temperature", "Air quality for sensitive groups" to "aqi pollution smoke", "Base currency" to "money exchange rate dollar", "Currencies" to "money exchange rates",
