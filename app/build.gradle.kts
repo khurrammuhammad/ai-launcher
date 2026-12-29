@@ -54,6 +54,8 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.core:core-ktx:1.13.1")
+    // Shows a page of the user's own browser over the launcher
+    implementation("androidx.browser:browser:1.8.0")
     // Tells how a folding phone is held, and where its crease is
     implementation("androidx.window:window:1.3.0")
     implementation("androidx.window:window-java:1.3.0")

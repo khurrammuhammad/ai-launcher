@@ -354,6 +354,7 @@ class ModelPicker(private val act: HomeActivity, private val look: Look, chosen:
             if (l.isEmpty() && every.isNotEmpty()) continue
             if (l.isEmpty()) { if (q.isEmpty() && only != "stars") out.add { text(act, Models.trouble[s] ?: if (Models.busy(s)) "Loading ${s.title}…" else "No models from ${s.title}", 13.5f, look.sub).apply { setPadding(act.dpi(10), act.dpi(14), act.dpi(10), act.dpi(10)) } }; continue }
             head("${s.title}  ·  ${every.size}")
+            if (s == Service.OPENAI && Accounts.plan(store, s)) out.add { text(act, "Using ChatGPT plan  ·  Manage usage", 13f, ACCENT, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(10), 0, act.dpi(10), 0); layoutParams = FrameLayout.LayoutParams(-1, act.dpi(38)); background = ripple(look.press, null, rect(-1, act.dp(14f))); setOnClickListener { Sites.show(act, AnswersActivity.USAGE, false) } } }
             val short = q.isEmpty() && only == "all" && l.size > 6
             for (m in if (short) l.take(5) else l) { val p = Pick(m.key, Models.show(m)); out.add { row(p, m) } }
             if (short) out.add { text(act, "All ${every.size} from ${s.title}", 13.5f, ACCENT, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(48), 0, 0, 0); layoutParams = FrameLayout.LayoutParams(-1, act.dpi(42)); background = ripple(look.press, null, rect(-1, act.dp(14f))); setOnClickListener { only = s.id; refresh() } } }

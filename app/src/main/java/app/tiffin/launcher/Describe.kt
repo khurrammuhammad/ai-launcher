@@ -180,18 +180,19 @@ object Describe {
         val ui = Handler(Looper.getMainLooper())
         val who = store.aiMaker; val s = who?.service
         if (s == null) { done(null, "Add an AI service first, in Launcher settings › AI services"); return {} }
-        val key = ApiKey.read(store, s) ?: ""; val base = Models.base(store, s); val out = Models.find(store, who)?.out ?: 0L
+        val base = Models.base(store, s); val out = Models.find(store, who)?.out ?: 0L
         val line = Line()
         Thread {
             var plan: T? = null; var note: String? = null
             try {
+                val pass = Accounts.pass(store, s)
                 // Claude can be held to the form. The others are shown it.
                 val all = if (s == Service.CLAUDE) system else "$system\n\nAnswer with one JSON object and nothing else: no explanation and no code fence. It has to fit this JSON Schema:\n${JSONObject(form)}"
                 // A reply that doesn't keep to the form is thrown away and asked for once more.
                 for (n in 1..2) {
                     val got = StringBuilder()
-                    val ear = object : Ear { override fun text(s: String) { got.append(s) } }
-                    val a = Asking(s, key, base, who.id, listOf(Said(true, words)), all, false, "", out)
+                    val ear = object : Ear { override fun text(s: String) { got.append(s) }; override fun whole(s: String) { got.setLength(0); got.append(s) } }
+                    val a = Asking(s, pass.key, base, who.id, listOf(Said(true, words)), all, false, "", out, pass.plan)
                     val why = if (s == Service.CLAUDE) Claude.ask(a, ear, line, form) else Wires.ask(a, ear, line)
                     if (line.cut) return@Thread
                     plan = objects(got.toString()).firstNotNullOfOrNull(read)

@@ -195,7 +195,6 @@ object Runs {
         stop(answer)
         answer.text = ""; answer.note = null; answer.sources = emptyList(); answer.took = 0; answer.doing = "Thinking"
         val line = Line(); lines[answer] = line
-        val key = if (s == Service.OWN) ApiKey.read(store, s) ?: "" else ApiKey.read(store, s)
         val m = Models.find(store, answer.by)
         val base = Models.base(store, s); val web = store.aiWeb || s == Service.PERPLEXITY
         // An agent only knows what it was asked itself. After a detour through another model it starts again, with everything said so far.
@@ -217,15 +216,16 @@ object Runs {
             }
             val ear = object : Ear {
                 override fun text(s: String) { if (s.isEmpty()) return; text.append(s); doing = "Writing"; push() }
+                override fun whole(s: String) { text.setLength(0); text(s) }
                 override fun doing(s: String) { if (doing != s) { doing = s; push(true) } }
                 override fun source(s: Source) { if (from.size < 40) from.putIfAbsent(s.url, s) }
                 override fun thread(id: String) { ui.post { talk.threads[answer.by.key] = id } }
             }
             try {
-                if (key == null) throw AiError("Your ${s.title} key is missing. Add it in AI services")
+                val pass = Accounts.pass(store, s)
                 val left = LinkedHashSet<String>()
                 val said = copy.heard(at, answer.by) { d -> Attach.pieces(app, d, s, m, left) }
-                val a = Asking(s, key, base, answer.by.id, said, SYSTEM, web, thread, m?.out ?: 0L)
+                val a = Asking(s, pass.key, base, answer.by.id, said, SYSTEM, web, thread, m?.out ?: 0L, pass.plan)
                 note = if (s == Service.CLAUDE) Claude.ask(a, ear, line) else Wires.ask(a, ear, line)
                 note = listOfNotNull(note, *left.toTypedArray()).joinToString(". ").ifEmpty { null }
             } catch (e: OutOfMemoryError) { note = "The files in this chat are too big for this phone" }

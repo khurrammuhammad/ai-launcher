@@ -33,13 +33,17 @@ object ApiKey {
     private fun pref(s: Service) = if (s == Service.CLAUDE) PREF else "$PREF.${s.id}"
     fun isSet(store: Store, s: Service) = store.sp.contains(pref(s))
 
-    fun save(store: Store, s: Service, key: String) {
+    fun save(store: Store, s: Service, key: String) = seal(store, pref(s), key)
+    fun read(store: Store, s: Service): String? = open(store, pref(s))
+
+    /** Writes [words] encrypted under [name], and is only done once they are on disk. */
+    fun seal(store: Store, name: String, words: String) {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, secret()) }
-        store.sp.edit().putString(pref(s), Base64.encodeToString(c.iv + c.doFinal(key.toByteArray()), Base64.NO_WRAP)).apply()
+        store.sp.edit().putString(name, Base64.encodeToString(c.iv + c.doFinal(words.toByteArray()), Base64.NO_WRAP)).commit()
     }
 
-    fun read(store: Store, s: Service): String? = try {
-        val b = Base64.decode(store.sp.getString(pref(s), null)!!, Base64.NO_WRAP)
+    fun open(store: Store, name: String): String? = try {
+        val b = Base64.decode(store.sp.getString(name, null)!!, Base64.NO_WRAP)
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, secret(), GCMParameterSpec(128, b, 0, 12)) }
         String(c.doFinal(b, 12, b.size - 12))
     } catch (_: Exception) { null }
@@ -68,7 +72,7 @@ var Store.aiPicks: List<Pick>
     set(v) = sp.edit().putString("aiPicks", Pick.json(v).toString()).apply()
 /** The model behind Create with Tiffin and the wallpaper studio. Without a choice it is the first that answers chats. */
 var Store.aiMaker: Pick?
-    get() = Pick.list("[${sp.getString("aiMaker", null) ?: ""}]").firstOrNull()?.takeIf { it.service?.let { s -> Models.on(this, s) } == true } ?: (aiPicks + Models.defaults(this)).firstOrNull { it.service?.wire?.let { w -> w != Wire.CURSOR && w != Wire.AGENT } == true }
+    get() = Pick.list("[${sp.getString("aiMaker", null) ?: ""}]").firstOrNull()?.takeIf { it.service?.let { s -> Models.on(this, s) } == true } ?: (aiPicks + Models.defaults(this)).firstOrNull { it.service?.wire?.let { w -> w != Wire.CURSOR && w != Wire.AGENT && w != Wire.GRAPH } == true }
     set(v) = sp.edit().apply { if (v == null) remove("aiMaker") else putString("aiMaker", v.toJson().toString()) }.apply()
 var Store.aiStars: Set<String>
     get() = sp.getStringSet("aiStars", null) ?: emptySet()
@@ -80,6 +84,10 @@ var Store.aiApps: Boolean
 var Store.aiWeb: Boolean
     get() = sp.getBoolean("aiWeb", false)
     set(v) = sp.edit().putBoolean("aiWeb", v).apply()
+/** Uses the signed-in ChatGPT plan rather than the key, when there are both. */
+var Store.aiPlan: Boolean
+    get() = sp.getBoolean("aiPlan", true)
+    set(v) = sp.edit().putBoolean("aiPlan", v).apply()
 var Store.aiKeep: Boolean
     get() = sp.getBoolean("aiKeep", true)
     set(v) = sp.edit().putBoolean("aiKeep", v).apply()
@@ -108,7 +116,7 @@ object Models {
     /** Called on the main thread when a list has changed or a try has ended. */
     val watchers = LinkedHashSet<() -> Unit>()
 
-    fun on(store: Store, s: Service) = when (s) { Service.OWN -> store.aiOwn.isNotEmpty(); Service.TYPINGMIND -> ApiKey.isSet(store, s) && store.aiAgents.isNotEmpty(); else -> ApiKey.isSet(store, s) }
+    fun on(store: Store, s: Service) = when (s) { Service.OWN -> store.aiOwn.isNotEmpty(); Service.TYPINGMIND -> ApiKey.isSet(store, s) && store.aiAgents.isNotEmpty(); Service.COPILOT -> Accounts.on(store, s); else -> ApiKey.isSet(store, s) || Accounts.on(store, s) }
     fun connected(store: Store) = Service.entries.filter { on(store, it) }
     fun base(store: Store, s: Service) = when (s) { Service.OWN -> store.aiOwn; Service.TYPINGMIND -> if (store.aiEurope) "https://api.eu.typingmind.com" else s.base; else -> s.base }
 
@@ -134,7 +142,7 @@ object Models {
                 val kept = had ?: load(app, s)
                 if (had == null && kept != null) ui.post { if (shelves[s] == null) { shelves[s] = kept; tell() } }
                 if (kept != null && System.currentTimeMillis() - kept.at < age) { ui.post { asking.remove(s); tell() }; return@execute }
-                val err = try { fetch(app, store, s, ApiKey.read(store, s) ?: "", base(store, s), kept); null } catch (e: Exception) { e }
+                val err = try { val p = Accounts.pass(store, s); fetch(app, store, s, p.key, base(store, s), kept, p.plan); null } catch (e: Exception) { e }
                 ui.post { asking.remove(s); if (err == null) trouble.remove(s) else trouble[s] = explain(s, err); tell() }
             }
         }
@@ -150,8 +158,8 @@ object Models {
         }
     }
 
-    private fun fetch(app: Context, store: Store, s: Service, key: String, base: String, had: Shelf?) {
-        val list = if (s == Service.CLAUDE) Claude.models(key) else Wires.models(s, key, base)
+    private fun fetch(app: Context, store: Store, s: Service, key: String, base: String, had: Shelf?, plan: Boolean = false) {
+        val list = if (s == Service.CLAUDE) Claude.models(key) else Wires.models(s, key, base, plan)
         if (list.isEmpty()) throw AiError("${s.title} didn't name any models")
         val now = System.currentTimeMillis()
         // Everything in the first list is old news. After that, what wasn't there before is new.
@@ -189,7 +197,7 @@ object Models {
         return when (s) {
             Service.CLAUDE -> main.firstOrNull { it.id.contains("opus") }
             Service.GEMINI -> main.filter { it.id.startsWith("gemini") }.maxByOrNull { version(it.id) * 10 + (if (it.id.contains("pro")) 1 else 0) }
-            Service.OPENAI -> main.filter { it.id.startsWith("gpt") && !it.id.contains("pro") }.maxByOrNull { version(it.id) }
+            Service.OPENAI -> if (list.isNotEmpty() && list.all { it.made < 0 }) null else main.filter { it.id.startsWith("gpt") && !it.id.contains("pro") }.maxByOrNull { version(it.id) }
             Service.OPENROUTER -> list.find { it.id == "openrouter/auto" }
             Service.PERPLEXITY -> list.find { it.id.startsWith("perplexity/") }
             else -> null

@@ -7,16 +7,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** The ways of talking to an AI service. Most have settled on one of a few. */
-enum class Wire { CLAUDE, RESPONSES, CHAT, GEMINI, CURSOR, AGENT }
+enum class Wire { CLAUDE, RESPONSES, CHAT, GEMINI, CURSOR, AGENT, GRAPH }
 
 /**
- * An AI service that can be used with the user's own key. No model is named here: each service is asked what it has.
+ * An AI service that can be used with the user's own key, or for some with an account they sign in to. No model is named here: each service is asked what it has.
  * [mark] and [colour] stand in for its logo.
  */
 enum class Service(val id: String, val title: String, val mark: String, val colour: Int, val wire: Wire, val base: String, val keys: String, val about: String) {
     CLAUDE("claude", "Claude", "C", 0xFFE08A6B.toInt(), Wire.CLAUDE, "https://api.anthropic.com/v1", "https://platform.claude.com/settings/keys", "Anthropic"),
     OPENAI("openai", "OpenAI", "O", 0xFF5FC9A8.toInt(), Wire.RESPONSES, "https://api.openai.com/v1", "https://platform.openai.com/api-keys", "The models behind ChatGPT"),
     GEMINI("gemini", "Gemini", "G", 0xFF8AB4F8.toInt(), Wire.GEMINI, "https://generativelanguage.googleapis.com/v1beta", "https://aistudio.google.com/apikey", "Google"),
+    COPILOT("copilot", "Microsoft Copilot", "Co", 0xFF7FC4F0.toInt(), Wire.GRAPH, "https://graph.microsoft.com/beta", "https://entra.microsoft.com", "Microsoft 365 Copilot, with a work account"),
     GROK("grok", "Grok", "X", 0xFFD5D8DE.toInt(), Wire.RESPONSES, "https://api.x.ai/v1", "https://console.x.ai", "xAI"),
     META("meta", "Meta Muse", "M", 0xFF6FA8FF.toInt(), Wire.RESPONSES, "https://api.meta.ai/v1", "https://dev.meta.ai", "Meta Model API"),
     PERPLEXITY("perplexity", "Perplexity", "P", 0xFF5CC8D7.toInt(), Wire.RESPONSES, "https://api.perplexity.ai/v1", "https://console.perplexity.ai", "Answers from the web, with sources"),
@@ -27,6 +28,9 @@ enum class Service(val id: String, val title: String, val mark: String, val colo
 
     /** The name in the middle of a sentence. */
     val called get() = if (this == OWN) "your server" else title
+
+    /** What people call the app, and so the subscription, that belongs to it. */
+    val app get() = when (this) { OPENAI -> "ChatGPT"; COPILOT -> "Copilot"; else -> title }
 
     companion object { fun of(id: String) = entries.find { it.id == id } }
 }
@@ -51,19 +55,23 @@ class Said(val mine: Boolean, val pieces: List<Piece>) {
 class Source(val title: String, val url: String)
 
 /** Everything a service needs to answer. [thread] is the conversation as the service itself knows it, for those that keep one. */
-class Asking(val service: Service, val key: String, val base: String, val model: String, val turns: List<Said>, val system: String = "", val web: Boolean = false, val thread: String = "", val out: Long = 0L)
+class Asking(val service: Service, val key: String, val base: String, val model: String, val turns: List<Said>, val system: String = "", val web: Boolean = false, val thread: String = "", val out: Long = 0L,
+    /** Whether [key] is the pass of a signed-in account and not an API key. */
+    val plan: Boolean = false)
 
 /** Hears an answer as it is written. Called off the main thread. */
 interface Ear {
     fun text(s: String)
+    /** The answer so far, for a service that changes words it already sent. */
+    fun whole(s: String)
     /** What the service is busy with before or between words. */
     fun doing(s: String) {}
     fun source(s: Source) {}
     fun thread(id: String) {}
 }
 
-/** A failure in words for the user. [code] is the HTTP status, or 0. */
-class AiError(message: String, val code: Int = 0) : IOException(message)
+/** A failure in words for the user. [code] is the HTTP status, or 0, and [kind] the service's own name for what went wrong. */
+class AiError(message: String, val code: Int = 0, val kind: String = "") : IOException(message)
 
 /** A request on its way, which can be cut off from another thread. */
 class Line {
@@ -86,12 +94,18 @@ object Wires {
         Wire.GEMINI -> gemini(a, ear, line)
         Wire.CURSOR -> cursor(a, ear, line)
         Wire.AGENT -> agent(a, ear, line)
+        Wire.GRAPH -> copilot(a, ear, line)
     }
 
     // ---- which models there are
 
+    /** In place of a date, for a list that comes with the best first. */
+    private const val ORDERED = -1L
+
     /** Asks the service for its models, newest first. It fails when the key isn't accepted. */
-    fun models(s: Service, key: String, base: String): List<LiveModel> {
+    fun models(s: Service, key: String, base: String, plan: Boolean = false): List<LiveModel> {
+        if (s == Service.OPENAI && plan) return json(s, "$base/models", key, Line(), true).list("models").filter { it.optString("visibility") == "list" && it.say("slug").isNotEmpty() }
+            .map { m -> LiveModel(s, m.getString("slug"), m.say("display_name").ifEmpty { m.getString("slug") }, ORDERED) }.distinctBy { it.id }
         val line = Line()
         val got: List<LiveModel> = when (s) {
             Service.GEMINI -> ArrayList<LiveModel>().also { all ->
@@ -116,6 +130,8 @@ object Wires {
                 }
             }
             Service.CURSOR -> json(s, "$base/models", key, line).list("items").map { m -> LiveModel(s, m.getString("id"), m.optString("displayName").ifEmpty { m.getString("id") }, 0, true, false) }
+            // Copilot picks the model behind it by itself.
+            Service.COPILOT -> listOf(LiveModel(s, "m365", "Microsoft 365 Copilot", 0, false, false))
             Service.CLAUDE, Service.TYPINGMIND -> emptyList()
             else -> json(s, "$base/models", key, line).list("data").map { m -> LiveModel(s, m.getString("id"), m.getString("id"), m.optLong("created"), null, if (s == Service.OWN) false else null, m.optLong("context_length"), 0, price(m.optJSONObject("pricing"))) }
         }
@@ -141,7 +157,7 @@ object Wires {
 
     private fun responses(a: Asking, ear: Ear, line: Line): String? {
         val input = JSONArray()
-        if (a.system.isNotEmpty()) input.put(JSONObject().put("type", "message").put("role", "system").put("content", a.system))
+        if (a.system.isNotEmpty() && !a.plan) input.put(JSONObject().put("type", "message").put("role", "system").put("content", a.system))
         for (t in a.turns) {
             val m = JSONObject().put("type", "message").put("role", if (t.mine) "user" else "assistant")
             if (!t.mine || t.pieces.all { it.kind == Piece.Kind.TEXT }) m.put("content", t.text)
@@ -153,10 +169,12 @@ object Wires {
             input.put(m)
         }
         val body = JSONObject().put("model", a.model).put("input", input).put("stream", true).put("store", false)
+        if (a.system.isNotEmpty() && a.plan) body.put("instructions", a.system)
         if (a.web) body.put("tools", JSONArray().put(JSONObject().put("type", "web_search")))
         var note: String? = null
-        var any = false
+        var any = false; var ended = false
         fun finish(r: JSONObject?) {
+            ended = true
             if (r == null) return
             for (item in r.list("output")) {
                 item.list("results").forEach { source(it, ear) }
@@ -169,7 +187,7 @@ object Wires {
             if (r.optString("status") == "incomplete") note = if (r.optJSONObject("incomplete_details")?.optString("reason")?.contains("filter") == true) "${a.service.title} stopped this answer" else CUT
             r.optJSONObject("error")?.let { throw AiError(words(a.service, it, a.key)) }
         }
-        willing(a, body, line) { b -> stream(a.service, "${a.base}/responses", a.key, b, line) { name, o ->
+        willing(a, body, line) { b -> stream(a.service, "${a.base}/responses", a.key, b, line, a.plan) { name, o ->
             when (o.optString("type").ifEmpty { name }) {
                 "response.output_text.delta", "response.refusal.delta" -> { any = true; ear.text(o.optString("delta")) }
                 // Two messages in one answer are two paragraphs
@@ -184,6 +202,7 @@ object Wires {
                 "" -> if (o.has("output")) finish(o)
             }
         } }?.let { note = note ?: it }
+        if (a.plan && !ended && !line.cut) note = "The connection was lost, so this answer isn't finished"
         return note
     }
 
@@ -297,6 +316,41 @@ object Wires {
         return null
     }
 
+    // ---- Microsoft 365 Copilot, which keeps the conversation itself
+
+    private fun copilot(a: Asking, ear: Ear, line: Line): String? {
+        val sent = a.turns.last().text
+        fun go(talk: String, first: Boolean) {
+            val body = JSONObject().put("message", JSONObject().put("text", sent)).put("locationHint", JSONObject().put("timeZone", java.util.TimeZone.getDefault().id))
+            val also = JSONArray()
+            if (a.system.isNotEmpty()) also.put(JSONObject().put("text", a.system))
+            if (first && a.turns.size > 1) also.put(JSONObject().put("text", "The conversation so far:\n\n" + a.turns.dropLast(1).joinToString("\n\n") { (if (it.mine) "User: " else "Assistant: ") + it.text }))
+            if (also.length() > 0) body.put("additionalContext", also)
+            if (!a.web) body.put("contextualResources", JSONObject().put("webContext", JSONObject().put("isWebEnabled", false)))
+            var last = ""
+            stream(a.service, "${a.base}/copilot/conversations/$talk/chatOverStream", a.key, body, line, true) { _, o ->
+                o.optJSONObject("error")?.let { throw AiError(words(a.service, it, a.key, true)) }
+                // Each event has the messages as they are now. The question itself can be among them, always before the answer.
+                val l = o.list("messages")
+                val m = l.lastOrNull()?.takeIf { l.size > 1 || it.say("text").trim() != sent.trim() } ?: return@stream
+                val now = tidy(m.say("text"))
+                if (now.startsWith(last)) ear.text(now.substring(last.length)) else ear.whole(now)
+                last = now
+                m.list("attributions").forEach { s -> if (s.say("seeMoreWebUrl").startsWith("http") && (s.say("attributionType") == "citation" || s.say("providerDisplayName").isNotEmpty())) ear.source(Source(s.say("providerDisplayName"), s.say("seeMoreWebUrl"))) }
+            }
+        }
+        ear.doing("Asking Copilot")
+        if (a.thread.isNotEmpty()) try { go(a.thread, false); return null } catch (e: AiError) { if (e.code !in listOf(404, 410)) throw e }
+        val talk = read(call(a.service, "${a.base}/copilot/conversations", a.key, JSONObject(), line, plan = true)).say("id")
+        if (talk.isEmpty()) throw AiError("Copilot didn't start a conversation. Try again")
+        ear.thread(talk)
+        go(talk, true)
+        return null
+    }
+
+    /** Copilot marks people, files and sources in its own way. */
+    private fun tidy(s: String) = s.replace(Regex("</?(?:Person|Event|File|Email|Message|Meeting|Chat|Channel|Team|Site|Link)>"), "").replace(Regex(" ?\\[\\^\\d+\\^]"), "")
+
     // ---- the network
 
     private const val CUT = "This answer was cut off because it got too long"
@@ -309,14 +363,14 @@ object Wires {
         for (n in 0..2) try { go(body); return note } catch (e: AiError) {
             val m = e.message.orEmpty().lowercase()
             if (line.cut || e.code !in listOf(400, 404, 422)) throw e
-            if (body.has("tools") && Regex("tool|search|ground|function").containsMatchIn(m)) { body.remove("tools"); note = "This model can't search the web, so it answered from memory" }
+            if (body.has("tools") && Regex("tool|search|ground|function").containsMatchIn(m + e.kind)) { body.remove("tools"); note = "This model can't search the web, so it answered from memory" }
             else if (body.has("store") && m.contains("store")) body.remove("store")
             else throw e
         }
         throw AiError("${a.service.title} couldn't answer that")
     }
 
-    private fun stream(s: Service, url: String, key: String, body: JSONObject, line: Line, on: (String, JSONObject) -> Unit) = events(call(s, url, key, body, line, true), line, on)
+    private fun stream(s: Service, url: String, key: String, body: JSONObject, line: Line, plan: Boolean = false, on: (String, JSONObject) -> Unit) = events(call(s, url, key, body, line, true, plan), line, on)
 
     /** Reads a stream of server-sent events. A server that answers in one piece instead is read as one event without a name. */
     private fun events(c: HttpURLConnection, line: Line, on: (String, JSONObject) -> Unit) {
@@ -341,14 +395,14 @@ object Wires {
         } finally { c.disconnect() }
     }
 
-    private fun json(s: Service, url: String, key: String, line: Line) = read(call(s, url, key, null, line))
+    private fun json(s: Service, url: String, key: String, line: Line, plan: Boolean = false) = read(call(s, url, key, null, line, false, plan))
     private fun read(c: HttpURLConnection): JSONObject = try {
         val t = c.inputStream.bufferedReader().use { it.readText() }
         try { if (t.isBlank()) JSONObject() else JSONObject(t) } catch (_: org.json.JSONException) { throw AiError("That address didn't answer like an AI service") }
     } finally { c.disconnect() }
 
     /** Sends a request and checks that it was accepted. Without a [body] it is a GET. */
-    private fun call(s: Service, url: String, key: String, body: JSONObject?, line: Line?, sse: Boolean = false): HttpURLConnection {
+    private fun call(s: Service, url: String, key: String, body: JSONObject?, line: Line?, sse: Boolean = false, plan: Boolean = false): HttpURLConnection {
         if (!allowed(url)) throw AiError("Tiffin only uses http for a server in your own network. Use https")
         val c = URL(url).openConnection() as HttpURLConnection
         line?.hold { c.disconnect() }
@@ -375,7 +429,7 @@ object Wires {
         if (code in 200..299) return c
         val t = try { c.errorStream?.bufferedReader()?.use { it.readText().take(20_000) } ?: "" } catch (_: IOException) { "" }
         c.disconnect()
-        throw refused(s, code, t, key)
+        throw refused(s, code, t, key, plan)
     }
 
     /** Keys and questions go over plain http only to the phone itself or the network it is in. */
@@ -387,11 +441,22 @@ object Wires {
         return n.size == 4 && n.all { it in 0..255 } && (n[0] == 10 || n[0] == 127 || n[0] == 192 && n[1] == 168 || n[0] == 172 && n[1] in 16..31 || n[0] == 100 && n[1] in 64..127)
     }
 
-    fun refused(s: Service, code: Int, body: String, key: String): AiError {
+    fun refused(s: Service, code: Int, body: String, key: String, plan: Boolean = false): AiError {
         val o = try { JSONObject(body) } catch (_: Exception) { try { JSONArray(body).optJSONObject(0) } catch (_: Exception) { null } }
         val e = o?.optJSONObject("error") ?: o
         val said = detail(e, key)
         val l = (said + " " + body.take(2000)).lowercase()
+        val kind = e?.say("code") ?: ""
+        if (plan) return AiError(limits(kind) ?: when {
+            code == 401 -> Accounts.ended(s)
+            code == 429 -> "Too many requests to ${s.app}, or you've reached a limit of your plan. Try again in a moment"
+            code in 300..399 -> "${s.title} sent this somewhere else, so Tiffin stopped"
+            code >= 500 -> "${s.title} $BUSY"
+            code == 403 && s == Service.COPILOT -> "Microsoft didn't allow this. Your account needs a Microsoft 365 Copilot licence, and your organisation has to approve the app" + if (said.isEmpty()) "" else ". It said: $said"
+            said.isNotEmpty() -> "${s.app}: $said"
+            code == 403 -> "Your ${s.app} plan isn't allowed to do this"
+            else -> "${s.app} couldn't answer that (error $code)"
+        }, code, kind + " " + (e?.say("param") ?: ""))
         return AiError(when {
             code == 401 || l.contains("api key not valid") || l.contains("incorrect api key") || l.contains("invalid_api_key") -> "Your ${s.title} key wasn't accepted. Check it in AI services"
             code == 402 || l.contains("insufficient_quota") || l.contains("credit balance") || l.contains("insufficient credits") -> "Your ${s.title} account is out of credit"
@@ -404,7 +469,15 @@ object Wires {
         }, code)
     }
 
-    private fun words(s: Service, e: JSONObject, key: String) = detail(e, key).let { if (it.isEmpty()) "${s.title} couldn't finish this answer" else if (it.contains("overloaded", true)) "${s.title} $BUSY" else "${s.title}: $it" }
+    /** What stops a ChatGPT plan, which can also come up halfway an answer. */
+    private fun limits(kind: String): String? = when (kind) {
+        "subscription_sharing_usage_limit_exceeded" -> "You've reached a limit of your ChatGPT plan. See it under Manage usage, in AI services › OpenAI"
+        "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable" -> "ChatGPT can't check your plan right now. Try again in a moment"
+        "subscription_sharing_user_not_eligible" -> "Your ChatGPT account can't be used in other apps. In a Business workspace an admin has to allow it"
+        else -> null
+    }
+
+    private fun words(s: Service, e: JSONObject, key: String, plan: Boolean = false) = limits(e.say("code")) ?: detail(e, key).let { if (it.isEmpty()) "${s.title} couldn't finish this answer" else if (it.contains("overloaded", true)) "${s.title} $BUSY" else "${s.title}: $it" }
 
     /** What the service says went wrong, in one short line and without the key. */
     private fun detail(e: JSONObject?, key: String): String {

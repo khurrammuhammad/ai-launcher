@@ -28,18 +28,18 @@ class AnswersActivity : PageActivity() {
         Models.watchers.add(watcher)
         Models.refresh(this, store, 6 * 3_600_000L)
     }
-    override fun onDestroy() { Models.watchers.remove(watcher); super.onDestroy() }
+    override fun onDestroy() { Models.watchers.remove(watcher); if (isFinishing && one?.let { it in Accounts.can } == true) Accounts.cancel(); super.onDestroy() }
 
     override fun fill(col: LinearLayout) { val s = one; if (s == null) all(col) else service(col, s) }
 
     private fun about(s: Service): String {
         val n = Models.of(store, s).size
-        return Models.trouble[s] ?: if (s == Service.TYPINGMIND) "$n agent${if (n == 1) "" else "s"}" else if (n == 0) (if (Models.busy(s)) "Loading models…" else "Connected") else "$n models"
+        return Models.trouble[s] ?: if (s == Service.TYPINGMIND) "$n agent${if (n == 1) "" else "s"}" else if (n == 0) (if (Models.busy(s)) "Loading models…" else "Connected") else if (s == Service.COPILOT) "Signed in with your work account" else "$n models" + if (Accounts.plan(store, s)) "  ·  ${s.app} plan" else ""
     }
 
     private fun all(col: LinearLayout) {
         val on = Models.connected(store)
-        note(col, "Connect the services you use with your own API keys. Each one bills your account there for what you ask. A subscription to an app, such as Claude Pro or ChatGPT Plus, is separate and doesn't include a key.")
+        note(col, "Sign in with a subscription where the service allows it, or add your own API key, which that service bills by use. ChatGPT plans and Microsoft 365 Copilot can be signed in to. For the other subscriptions, open the service in a sheet from the AI page.")
         fun Card.open(s: Service, sub: String) { val r = row(s.title, sub, MarkDrawable(s)); r.background = ripple(look.press, null, rect(-1, dp(22f))); r.setOnClickListener { startActivity(Intent(this@AnswersActivity, AnswersActivity::class.java).putExtra("service", s.id)) } }
         if (on.isNotEmpty()) card(col, "Connected") { on.forEach { open(it, about(it)) } }
         card(col, if (on.isEmpty()) "Services" else "Add another") { Service.entries.filter { it !in on }.forEach { open(it, it.about) } }
@@ -59,7 +59,7 @@ class AnswersActivity : PageActivity() {
     }
 
     private fun maker() {
-        val rows = Models.connected(store).filter { it.wire != Wire.CURSOR && it.wire != Wire.AGENT }.flatMap { s -> Models.of(store, s).map { PickRow(it.key, Models.show(it), s.title, MarkDrawable(s)) } }
+        val rows = Models.connected(store).filter { it.wire != Wire.CURSOR && it.wire != Wire.AGENT && it.wire != Wire.GRAPH }.flatMap { s -> Models.of(store, s).map { PickRow(it.key, Models.show(it), s.title, MarkDrawable(s)) } }
         if (rows.isEmpty()) return
         showPicker(this, pal, "Model for Create and wallpapers", rows, false) { l -> l.firstOrNull()?.let { k -> store.aiMaker = Pick(k, rows.first { it.key == k }.title); build() } }
     }
@@ -72,24 +72,113 @@ class AnswersActivity : PageActivity() {
             Service.OWN -> "For a model that runs on your own computer, with Ollama, LM Studio or anything else that copies OpenAI's chat format. Without https, the address has to be in your own network."
             Service.PERPLEXITY -> "Every answer is looked up on the web and comes with its sources."
             Service.OPENROUTER -> "One key for models from nearly every maker."
+            Service.COPILOT -> "Microsoft 365 Copilot answers from your work emails, files, meetings and chats, and from the web if you turn that on. Microsoft offers this only for work or school accounts with a Microsoft 365 Copilot licence, and still calls it a preview."
+            Service.OPENAI -> "Sign in with your ChatGPT plan or add an API key. Either one is enough. Models show up here the day OpenAI adds them."
             else -> "${s.about}. Models show up here the day the service adds them."
         })
-        if (s == Service.OWN) card(col, "Your server") {
+        if (s in Accounts.can) account(col, s)
+        if (s == Service.COPILOT) Unit else if (s == Service.OWN) card(col, "Your server") {
             link("Address", if (checking) "Checking…" else status ?: store.aiOwn.ifEmpty { "Such as 192.168.1.20:11434" }) { enter(s) }
             if (on) link("Disconnect", "Remove", false) { store.aiOwn = ""; ApiKey.clear(store, s); status = null; Models.forget(this@AnswersActivity, s) }
         } else card(col, "API key") {
             link(if (key) "Replace the key" else "Add your key", if (checking) "Checking…" else status ?: if (key) "Saved, encrypted on this phone" else "Paste it from ${host(s.keys)}") { enter(s) }
             link("Get a key", host(s.keys)) { Ask.open(this@AnswersActivity, Intent(Intent.ACTION_VIEW, Uri.parse(s.keys))) }
-            if (key) link("Remove the key", "Remove", false) { ApiKey.clear(store, s); status = null; Models.forget(this@AnswersActivity, s) }
+            if (key) link("Remove the key", "Remove", false) { ApiKey.clear(store, s); status = null; Models.forget(this@AnswersActivity, s); Models.refresh(this@AnswersActivity, store, 0) }
         }
         if (s == Service.TYPINGMIND) card(col, "Agents") {
             for (a in store.aiAgents) link(a.name, "Remove", false) { store.aiAgents = store.aiAgents - a; Models.tell() }
             link("Add an agent", "Its ID is in the agent's settings in TypingMind") { agent() }
             toggle("Data in Europe", "For teams whose TypingMind data is kept in the EU", store.aiEurope) { store.aiEurope = it }
-        } else if (on) card(col, "Models") {
+        } else if (on && s != Service.COPILOT) card(col, "Models") {
             val l = Models.of(store, s)
             link(if (l.isEmpty()) "Models" else "${l.size} models", if (Models.busy(s)) "Updating…" else Models.trouble[s] ?: "Refresh", Models.busy(s) || Models.trouble[s] != null) { Models.refresh(this@AnswersActivity, store, 0) }
         }
+        plan(col, s)
+    }
+
+    // ---- signing in
+
+    private fun account(col: LinearLayout, s: Service) {
+        val gpt = s == Service.OPENAI; val on = Accounts.on(store, s); val busy = Accounts.trying != null
+        card(col, if (gpt) "ChatGPT plan" else "Work account") {
+            if (!gpt && !on) {
+                link("How to set it up", "Needs an administrator of your organisation, once") { steps() }
+                link("App registration", if (Accounts.app(store).first.isEmpty()) "Add the application ID" else "Saved. Tap to change it") { register() }
+            }
+            if (busy) link("Finish in the browser", "Cancel", false) { Accounts.cancel(); build() }
+            else if (on) {
+                row("Signed in", signIn ?: Accounts.who(store, s).ifEmpty { "Kept encrypted on this phone" })
+                if (gpt && ApiKey.isSet(store, s)) toggle("Use your ChatGPT plan", "When off, questions use your API key, which is billed separately", store.aiPlan) { store.aiPlan = it; Models.forget(this@AnswersActivity, s); Models.refresh(this@AnswersActivity, store, 0) }
+                if (gpt) link("Manage usage", "See and limit what Tiffin uses of your plan") { Sites.show(this@AnswersActivity, USAGE, false) }
+                link("Sign out", "Sign out", false) {
+                    Accounts.signOut(this@AnswersActivity, store, s) { ok -> signIn = if (ok) null else "Signed out here, but ChatGPT couldn't be told. You can disconnect Tiffin in ChatGPT's settings"; if (!isDestroyed) build() }
+                }
+            } else {
+                link(if (gpt) "Continue with ChatGPT" else "Sign in with Microsoft", signIn ?: if (gpt) "Plus, Pro, Business and other plans. No API key needed" else "Opens your browser") { signIn(s, false) }
+                if (Accounts.remembers(store, s)) link("Use another account", "Signs in with a different ChatGPT account or workspace") { signIn(s, true) }
+            }
+        }
+        if (gpt) note(col, "Questions you ask this way count towards your plan's limits. In a Business workspace, an admin may have to allow using the plan in other apps first.")
+    }
+
+    private var signIn: String? = null
+
+    private fun signIn(s: Service, fresh: Boolean) {
+        if (s == Service.COPILOT && Accounts.app(store).first.isEmpty()) { register(); return }
+        signIn = null
+        val url = try { Accounts.start(this, store, s, fresh) { why ->
+            signIn = why
+            if (!isDestroyed) {
+                // Closes the browser page, which is on top of this one.
+                startActivity(Intent(this, AnswersActivity::class.java).putExtra("service", s.id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                build()
+                if (why == null && s == Service.OPENAI && !store.sp.getBoolean("askedPlan", false)) {
+                    store.sp.edit().putBoolean("askedPlan", true).apply()
+                    MaterialAlertDialogBuilder(this).setTitle("You're using your ChatGPT plan").setMessage("What you ask OpenAI's models in Tiffin now counts towards your ChatGPT plan. You can see and limit that in ChatGPT's settings.")
+                        .setPositiveButton("Got it", null).setNeutralButton("Manage usage") { _, _ -> Sites.show(this, USAGE, false) }.show()
+                }
+            }
+        } } catch (_: java.io.IOException) { signIn = "Signing in couldn't start. Try again"; build(); return }
+        build()
+        Sites.show(this, url, false)
+    }
+
+    /** What an administrator has to do once, since Microsoft lets only registered apps in. */
+    private fun steps() {
+        MaterialAlertDialogBuilder(this).setTitle("Set up Microsoft 365 Copilot").setMessage(
+            "Microsoft lets in only apps that an organisation has registered itself. An administrator does this once:\n\n" +
+            "1.  Open entra.microsoft.com › App registrations › New registration. Name it Tiffin.\n\n" +
+            "2.  Under Redirect URI, choose Public client/native and enter http://localhost\n\n" +
+            "3.  Under API permissions, add these delegated Microsoft Graph permissions: ${Door.microsoft("").scopes.split(' ').filter { it.startsWith("https") }.joinToString(", ") { it.substringAfterLast('/') }}. Then grant admin consent.\n\n" +
+            "4.  Copy the application ID and the directory ID from the overview into Tiffin.\n\n" +
+            "These permissions let Copilot look through your work emails, chats and files. Tiffin only uses them to ask Copilot.")
+            .setPositiveButton("Add the ID") { _, _ -> register() }.setNeutralButton("Copy the steps") { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Steps", "Register an app for Microsoft 365 Copilot in Tiffin\n\n1. entra.microsoft.com > App registrations > New registration, name: Tiffin\n2. Redirect URI: Public client/native, http://localhost\n3. API permissions, Microsoft Graph, delegated: ${Door.microsoft("").scopes.split(' ').filter { it.startsWith("https") }.joinToString(", ") { it.substringAfterLast('/') }}. Grant admin consent.\n4. Send me the application (client) ID and the directory (tenant) ID."))
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun register() {
+        val (c, t) = Accounts.app(store)
+        fun field(h: String, v: String) = EditText(this).apply { hint = h; setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; setText(v) }
+        val app = field("Application (client) ID", c); val dir = field("Directory (tenant) ID", t)
+        ask("App registration", listOf(app, dir)) {
+            val a = app.text.toString().trim(); val d = dir.text.toString().trim()
+            val id = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+            signIn = if (!id.matches(a)) "That isn't an application ID" else if (d.isNotEmpty() && !Regex("[A-Za-z0-9.-]+").matches(d)) "That isn't a directory ID" else { Accounts.setApp(store, a, d); null }
+            build()
+        }
+    }
+
+    /** For subscriptions that only work in the service's own pages. */
+    private fun plan(col: LinearLayout, s: Service) {
+        if (s !in Sites.list) return
+        note(col, when (s) {
+            Service.CLAUDE -> "Anthropic doesn't allow other apps to use a Claude Pro or Max plan, so here it takes a key. Max, Ultra and Team plans come with monthly API credit that works with one. To use your plan as it is, open Claude in a sheet."
+            Service.GROK -> "xAI lets only a few apps it has chosen use a Grok subscription, and Tiffin isn't one of them. To use your subscription, open Grok in a sheet."
+            Service.COPILOT -> "Microsoft has no way in for the personal Copilot. Open it in a sheet instead."
+            else -> "You can also open ${s.app} in a sheet over Tiffin."
+        } + " That is the service's own page in your browser, signed in as you are there. Those chats aren't saved in Tiffin.")
+        card(col, "In a sheet") { link("Open ${s.app}", "With the account your browser is signed in to") { Sites.open(this@AnswersActivity, s) } }
     }
 
     private fun host(u: String) = Uri.parse(u).host ?: ""
@@ -141,6 +230,8 @@ class AnswersActivity : PageActivity() {
                 s == Service.TYPINGMIND -> "Saved. Now add an agent"
                 else -> "Works. Saved, encrypted on this phone"
             }
+            // The list that was just read is the key's own.
+            if (saved && Accounts.plan(store, s)) { Models.forget(this, s); Models.refresh(this, store, 0) }
             if (saved && store.aiPicks.isEmpty()) Models.defaults(store).firstOrNull()?.let { store.aiPicks = listOf(it) }
         }
     }
@@ -155,6 +246,7 @@ class AnswersActivity : PageActivity() {
     }
 
     companion object {
+        const val USAGE = "https://chatgpt.com/settings/usage"
         /** "192.168.1.20:11434" as a whole address. */
         fun address(typed: String): String {
             var s = typed.trim().trimEnd('/')

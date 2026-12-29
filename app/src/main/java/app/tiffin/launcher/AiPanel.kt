@@ -61,7 +61,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
 
     private val homeCol = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val home = scroller(homeCol)
-    private val welcome = column(); private val recent = column(); private val apps = column(); private val saved = column(); private val reading = column()
+    private val welcome = column(); private val recent = column(); private val sheets = column(); private val apps = column(); private val saved = column(); private val reading = column()
     private val chatCol = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val chat = scroller(chatCol).apply { visibility = GONE }
     private val cards = HashMap<Answer, AnswerCard>()
@@ -118,7 +118,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         bar.addView(title, LinearLayout.LayoutParams(0, act.dpi(44), 1f))
         bar.addView(gear); bar.addView(plus)
         main.addView(bar, LinearLayout.LayoutParams(-1, act.dpi(56)))
-        for (v in listOf(welcome, recent, apps, saved, reading)) homeCol.addView(v, LinearLayout.LayoutParams(-1, -2))
+        for (v in listOf(welcome, recent, sheets, apps, saved, reading)) homeCol.addView(v, LinearLayout.LayoutParams(-1, -2))
         val middle = FrameLayout(act)
         middle.addView(home, LayoutParams(-1, -1)); middle.addView(chat, LayoutParams(-1, -1))
         middle.addView(jump, LayoutParams(act.dpi(42), act.dpi(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = act.dpi(10) })
@@ -234,7 +234,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     private fun pills() {
         pill.removeAllViews()
         val l = members
-        if (!ready) pill.addView(text(act, "Connect AI", 13.5f, ACCENT, true).apply { setPadding(act.dpi(4), 0, 0, 0) })
+        if (!ready) pill.addView(text(act, "Connect", 13.5f, ACCENT, true).apply { setPadding(act.dpi(4), 0, 0, 0) })
         else {
             l.take(4).forEachIndexed { i, p -> p.service?.let { s -> pill.addView(ImageView(act).apply { setImageDrawable(MarkDrawable(s, 0xFF2A2F39.toInt())) }, LinearLayout.LayoutParams(act.dpi(25), act.dpi(25)).apply { if (i > 0) marginStart = -act.dpi(8) }) } }
             pill.addView(text(act, if (l.isEmpty()) (if (Models.busy()) "Loading models…" else "Choose a model") else if (l.size == 1) l[0].name else "${l.size} models", 13.5f, look.text, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(act.dpi(7), 0, act.dpi(5), 0) }, LinearLayout.LayoutParams(-2, -2, 1f))
@@ -268,6 +268,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         MenuEntry("Photos", glyph = "image", tile = true) { act.choosePhotos() },
         MenuEntry("Files", glyph = "folder", tile = true) { act.chooseFiles() },
         MenuEntry("Paste", glyph = "paste", tile = true) { put(Assistants.fill(act, "{clipboard}"), true) },
+        MenuEntry("Ask in a sheet", glyph = "web") { act.aiMenu(v, Sites.list.map { s -> MenuEntry(s.app, glyph = "web") { sheet(s) } }, null) },
         MenuEntry("Save as a prompt", glyph = "star") { act.savePrompt(input.text.toString().trim(), null) { showSaved() } },
     ) + store.prompts.take(4).map { p -> MenuEntry(p.title, glyph = "spark") { put(Assistants.fill(act, p.text)) } }, null)
 
@@ -445,7 +446,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         arrange(); nameChat(); pills()
         chat.visibility = GONE; jump.visibility = GONE; home.visibility = VISIBLE; home.scrollTo(0, 0)
         cards.clear(); chatCol.removeAllViews()
-        showWelcome(); showRecent(); showApps(); showSaved(); showReading()
+        showWelcome(); showRecent(); showSheets(); showApps(); showSaved(); showReading()
     }
 
     /** Brings the page up to date. Called as it starts to slide in. */
@@ -474,7 +475,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
             Service.entries.filter { it != Service.OWN }.forEachIndexed { i, s -> row.addView(ImageView(act).apply { setImageDrawable(MarkDrawable(s, 0xFF232833.toInt())) }, LinearLayout.LayoutParams(act.dpi(32), act.dpi(32)).apply { if (i > 0) marginStart = -act.dpi(5) }) }
             addView(row)
             addView(text(act, "All your AI models in one place", 18f, look.text, true).apply { setPadding(0, act.dpi(14), 0, act.dpi(6)) })
-            addView(text(act, "Add your own key for Claude, OpenAI, Gemini, Grok, Meta, Perplexity, OpenRouter, Cursor or TypingMind. Ask one model, or several at once, and read the answers right here.", 14f, look.sub).apply { setLineSpacing(0f, 1.18f) })
+            addView(text(act, "Sign in with your ChatGPT plan or Microsoft 365 Copilot, or add your own key for Claude, OpenAI, Gemini, Grok, Meta, Perplexity, OpenRouter, Cursor or TypingMind. Ask one model, or several at once, and read the answers right here.", 14f, look.sub).apply { setLineSpacing(0f, 1.18f) })
             addView(text(act, "Connect a service", 14.5f, ACCENT, true).apply { setPadding(0, act.dpi(14), 0, 0) })
             setOnClickListener { settings() }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = act.dpi(6) })
@@ -502,6 +503,25 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
             setPadding(act.dpi(12), act.dpi(8), act.dpi(12), act.dpi(8)); background = ripple(look.press, null, rect(-1, act.dp(16f))); setOnClickListener { tap() }
         })
     }
+
+    /** The services' own pages, for plans that can't be used from another app. */
+    private fun showSheets() {
+        sheets.removeAllViews()
+        sheets.addView(head("Use a plan you already pay for"))
+        val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(act.dpi(8), 0, act.dpi(8), 0) }
+        for (s in Sites.list) row.addView(LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(6), 0, act.dpi(16), 0)
+            background = ripple(look.press, rect(0x1AFFFFFF, act.dp(22f)), rect(-1, act.dp(22f)))
+            addView(ImageView(act).apply { setImageDrawable(MarkDrawable(s)) }, LinearLayout.LayoutParams(act.dpi(30), act.dpi(30)).apply { marginEnd = act.dpi(9) })
+            addView(text(act, s.app, 14.5f, look.text, true))
+            contentDescription = "Open ${s.app} in a sheet"
+            setOnClickListener { sheet(s) }
+        }, LinearLayout.LayoutParams(-2, act.dpi(44)).apply { marginEnd = act.dpi(8) })
+        sheets.addView(HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; addView(row) })
+    }
+
+    /** Opens the service's page with what is in the box, which stays there until it is sent here or cleared. */
+    private fun sheet(s: Service) { hideKeyboard(); Sites.open(act, s, input.text.toString()) }
 
     fun showApps() {
         apps.removeAllViews()

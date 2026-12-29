@@ -40,6 +40,7 @@ class ServicesTest {
     private class Heard : Ear {
         val t = StringBuilder(); val s = ArrayList<Source>(); val d = ArrayList<String>(); var th = ""
         override fun text(s: String) { t.append(s) }
+        override fun whole(s: String) { t.setLength(0); t.append(s) }
         override fun source(s: Source) { this.s.add(s) }
         override fun doing(s: String) { d.add(s) }
         override fun thread(id: String) { th = id }
@@ -151,5 +152,64 @@ class ServicesTest {
     @Test fun plainHttpStaysHome() {
         for (u in listOf("https://x.com", "http://localhost:1/v1", "http://192.168.1.5:11434/v1", "http://10.0.0.2", "http://172.20.1.1", "http://pc.local/v1")) assertTrue(u, Wires.allowed(u))
         for (u in listOf("http://x.com", "http://8.8.8.8", "http://172.40.1.1", "http://192.168.evil.com", "http://10.0.0.2@evil.com/", "ftp://localhost", "")) assertFalse(u, Wires.allowed(u))
+    }
+
+    // ---- subscriptions
+
+    private fun plan(s: Service, web: Boolean = false, turns: List<Said> = listOf(Said(true, "Hi")), thread: String = "", h: Heard = Heard()): Pair<Heard, String?> =
+        h to Wires.ask(Asking(s, "test-pass-1", base, "m1", turns, "Be brief", web, thread, plan = true), h, Line())
+
+    @Test fun chatGptPlan() {
+        sse("""{"type":"response.output_text.delta","delta":"Hello"}""", """{"type":"response.completed","response":{"status":"completed","output":[]}}""")
+        val (h, note) = plan(Service.OPENAI, true)
+        assertEquals("Hello", h.t.toString()); assertNull(note)
+        val b = got.single().second!!
+        assertEquals("Be brief", b.getString("instructions")); assertFalse(b.toString().contains("\"system\"")); assertFalse(b.getBoolean("store")); assertTrue(b.getBoolean("stream"))
+        replies.clear(); sse("""{"type":"response.output_text.delta","delta":"Hel"}""")
+        assertTrue(plan(Service.OPENAI).second!!.contains("isn't finished"))
+    }
+
+    @Test fun chatGptPlanModels() {
+        json("""{"models":[{"slug":"gpt-9-b","display_name":"GPT-9 B","visibility":"list"},{"slug":"hid","display_name":"H","visibility":"hide"},{"slug":"gpt-9-a","visibility":"list"}]}""")
+        val l = Wires.models(Service.OPENAI, "p", base, true)
+        assertEquals(listOf("gpt-9-b", "gpt-9-a"), l.map { it.id }); assertEquals("GPT-9 B", l[0].name); assertEquals("gpt-9-b", Models.best(Service.OPENAI, l)!!.id)
+    }
+
+    @Test fun chatGptPlanTrouble() {
+        fun why(code: Int, body: String) = fails { replies.clear(); json(body, code); plan(Service.OPENAI) }.message!!
+        assertTrue(why(429, """{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"x"}}""").contains("limit of your ChatGPT plan"))
+        assertTrue(why(403, """{"error":{"code":"subscription_sharing_user_not_eligible","message":"x"}}""").contains("admin"))
+        assertTrue(why(401, """{"detail":"no"}""").contains("Sign in again"))
+        replies.clear(); sse("""{"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"x"}}}""")
+        assertTrue(fails { plan(Service.OPENAI) }.message!!.contains("limit of your ChatGPT plan"))
+        // A tool the plan doesn't take is left out and the question asked again.
+        replies.clear(); got.clear(); json("""{"error":{"code":"subscription_sharing_unsupported_capability","param":"tools","message":"Not supported"}}""", 400)
+        sse("""{"type":"response.output_text.delta","delta":"Ok"}""", """{"type":"response.completed","response":{"status":"completed"}}""")
+        val (h, note) = plan(Service.OPENAI, true)
+        assertEquals("Ok", h.t.toString()); assertTrue(note!!.contains("from memory")); assertFalse(got.last().second!!.has("tools"))
+    }
+
+    private fun said(vararg t: String) = """{"id":"c1","messages":[${t.joinToString(",") { """{"text":${JSONObject.quote(it)},"attributions":[{"attributionType":"citation","providerDisplayName":"Plan","seeMoreWebUrl":"https://x.y/p"}]}""" }}]}"""
+
+    @Test fun copilot() {
+        json("""{"id":"c1"}""", 201)
+        sse(said("You have"), said("You have <Event>one</Event> meeting[^1^]"), """{"id":"c1","messages":[]}""", said("Hi", "You've one meeting"))
+        val (h, note) = plan(Service.COPILOT, turns = listOf(Said(true, "One"), Said(false, "Two"), Said(true, "Hi")))
+        assertEquals("You've one meeting", h.t.toString()); assertNull(note); assertEquals("c1", h.th); assertEquals("Plan", h.s.first().title)
+        assertEquals("POST /copilot/conversations", got[0].first); assertEquals("POST /copilot/conversations/c1/chatOverStream", got[1].first); assertEquals("Bearer test-pass-1", got[1].third["authorization"])
+        val b = got[1].second!!
+        assertEquals("Hi", b.getJSONObject("message").getString("text")); assertTrue(b.getJSONObject("locationHint").getString("timeZone").isNotEmpty())
+        assertTrue(b.getJSONArray("additionalContext").toString().contains("Assistant: Two")); assertFalse(b.getJSONObject("contextualResources").getJSONObject("webContext").getBoolean("isWebEnabled"))
+    }
+
+    @Test fun copilotGoesOn() {
+        sse(said("Sure"))
+        val (h, _) = plan(Service.COPILOT, true, thread = "c7")
+        assertEquals("Sure", h.t.toString()); assertEquals("POST /copilot/conversations/c7/chatOverStream", got.single().first); assertFalse(got.single().second!!.has("contextualResources"))
+        // A conversation Microsoft has dropped is started again.
+        replies.clear(); got.clear(); json("""{"error":{"code":"notFound","message":"x"}}""", 404); json("""{"id":"c8"}""", 201); sse(said("Again"))
+        val (g, _) = plan(Service.COPILOT, thread = "c7"); assertEquals("Again", g.t.toString()); assertEquals("c8", g.th)
+        replies.clear(); json("""{"error":{"code":"Forbidden","message":"No licence"}}""", 403)
+        assertTrue(fails { plan(Service.COPILOT) }.message!!.contains("Copilot licence"))
     }
 }

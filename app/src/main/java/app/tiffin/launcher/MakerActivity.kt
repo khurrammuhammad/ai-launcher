@@ -180,7 +180,7 @@ class MakerActivity : PageActivity() {
             problem != null -> problem
             words.isEmpty() -> if (item == null) "Say or type what you want" else ""
             known || live -> "Understood on this phone"
-            ai -> (if (store.aiMaker?.service == Service.OWN) "Sent to $who" else "Sent to $who with your own key") + if (store.aiApps) ", with your app names" else ""
+            ai -> (if (store.aiMaker?.service == Service.OWN) "Sent to $who" else if (store.aiMaker?.service?.let { Accounts.plan(store, it) } == true) "Sent to $who with your ChatGPT plan" else "Sent to $who with your own key") + if (store.aiApps) ", with your app names" else ""
             else -> "Tiffin can't make that out by itself"
         }
     }
