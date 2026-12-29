@@ -2884,9 +2884,12 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val all = store.homeItems().filter { it !== item && Stacks.fits(it) }
         if (all.isEmpty()) { toast("There are no other widgets or cards on the home screen"); return }
         showPicker(this, pal, "Move into this stack", all.map { PickRow("${it.id}", labelFor(it), partAbout(it), partIcon(it)) }, true, emptySet(), "Stack") { sel ->
+            val from = all.filter { "${it.id}" in sel }.map { it.page }.toSet()
             var at = item; var n = 0
             for (i in all) if ("${i.id}" in sel && Stacks.roomFor(at, i)) { val top = Stacks.parts(i).first().id; at = Stacks.put(store.items, at, i) { store.nextId() }; Stacks.show(store, at.id, top, true); n++ }
             if (n == 0) return@showPicker
+            // A page that only had what moved in here goes with it.
+            while (store.pages > 1 && store.pages - 1 in from && store.homeItems().none { it.page == store.pages - 1 }) store.pages--
             if (n < sel.size) toast("A stack holds up to ${Stacks.MOST}")
             if (commitRebuild("Stacked")) undoSnack("Stacked")
         }

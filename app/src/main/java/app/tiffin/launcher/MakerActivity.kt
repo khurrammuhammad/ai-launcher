@@ -74,7 +74,7 @@ class MakerActivity : PageActivity() {
             val s = CardSpec.from(item?.data)
             if (s == null) { finish(); return }
             (home ?: item!!).let { choose(s, it.spanX, it.spanY) }
-        }
+        } else if (into >= 0) home = store.items.firstOrNull { it.id == into }
         build()
         // Text shared from another app is only ever shown here. It goes nowhere until the user says so.
         val shared = if (intent.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.take(4000) else null
@@ -91,7 +91,10 @@ class MakerActivity : PageActivity() {
     override fun onResume() { super.onResume(); if (::input.isInitialized) state() }
     override fun onDestroy() { stop?.invoke(); super.onDestroy() }
 
-    private fun choose(s: CardSpec, w: Int = s.kind.sx, h: Int = s.kind.sy) { spec = s; sx = w; sy = h; steps = emptyList(); said = ""; problem = null }
+    private fun choose(s: CardSpec, w: Int = s.kind.sx, h: Int = s.kind.sy) {
+        // In a stack, the stack has the size.
+        spec = s; sx = home?.spanX ?: w; sy = home?.spanY ?: h; steps = emptyList(); said = ""; problem = null
+    }
 
     private fun type() = input.postDelayed({ input.requestFocus(); getSystemService(InputMethodManager::class.java).showSoftInput(input, 0) }, 250)
     private fun hideKeys() { input.clearFocus(); getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(input.windowToken, 0) }

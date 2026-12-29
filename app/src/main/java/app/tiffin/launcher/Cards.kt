@@ -175,6 +175,9 @@ class FitColumn(ctx: Context) : LinearLayout(ctx) {
     init { orientation = VERTICAL }
     override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(c, l, t, r, b)
+        // Centred, a list that is too long would start above the top.
+        val over = if (childCount > 0) minOf(0, getChildAt(0).top) else 0
+        if (over < 0) for (i in 0 until childCount) getChildAt(i).offsetTopAndBottom(-over)
         for (i in 0 until childCount) getChildAt(i).let { it.visibility = if (it.bottom <= b - t + 1) VISIBLE else INVISIBLE }
     }
 }
@@ -208,6 +211,8 @@ class CardView(ctx: Context, private val store: Store, private var look: Look) :
     private var sx = 3
     private var sy = 2
     private var shown = ""
+    /** Two rows can be too low for three lines of text on a full page. */
+    private val low get() = sy > 1 && height in 1 until context.dpi(106)
     private val body = FrameLayout(ctx)
     private val ink get() = look.text
     private val sub get() = withAlpha(look.text, 0xBE)
@@ -235,6 +240,8 @@ class CardView(ctx: Context, private val store: Store, private var look: Look) :
 
     fun bind(s: CardSpec, w: Int, h: Int) { spec = s; sx = w; sy = h; draw() }
 
+    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) { super.onSizeChanged(w, h, oldW, oldH); post { draw() } }
+
     /** Time moves on: draws again when something on the card reads differently now. */
     fun tick() = draw()
 
@@ -250,7 +257,7 @@ class CardView(ctx: Context, private val store: Store, private var look: Look) :
             CardKind.RATES -> store.ratesTs
             else -> ""
         }
-        return "${spec.toJson()}|$sx|$sy|${look.light}|$time|${android.text.format.DateFormat.is24HourFormat(context)}"
+        return "${spec.toJson()}|$sx|$sy|$low|${look.light}|$time|${android.text.format.DateFormat.is24HourFormat(context)}"
     }
 
     private fun draw() {
@@ -412,8 +419,10 @@ class CardView(ctx: Context, private val store: Store, private var look: Look) :
         val hours = w.ahead(System.currentTimeMillis()).take(if (sx >= 6) 7 else 4)
         if (sy == 1) { body.addView(line { addView(t(w.emoji(), 22f)); addView(dot(temp, 26f).apply { setPadding(context.dpi(8), 0, context.dpi(8), 0) }); addView(t(w.condition(), 13f, sub, lines = 2), wide) }, LayoutParams(-1, -1)); return }
         column {
-            addView(head(city))
-            addView(line { addView(big(temp, 48), LinearLayout.LayoutParams(-2, -1)); addView(t(w.emoji() + "  " + w.condition(), 13f, sub, lines = 2).apply { setPadding(context.dpi(10), 0, 0, 0) }, wide) }, fill)
+            val tight = low && hours.isNotEmpty() && sx >= 3
+            addView(if (tight) head("$city · ${w.condition()}", temp) else head(city))
+            if (tight) addView(View(context), fill)
+            else addView(line { addView(big(temp, 48), LinearLayout.LayoutParams(-2, -1)); addView(t(w.emoji() + "  " + w.condition(), 13f, sub, lines = 2).apply { setPadding(context.dpi(10), 0, 0, 0) }, wide) }, fill)
             if (hours.isNotEmpty() && sx >= 3) addView(line {
                 for (h in hours) addView(column0 {
                     gravity = Gravity.CENTER_HORIZONTAL
@@ -471,10 +480,10 @@ class CardView(ctx: Context, private val store: Store, private var look: Look) :
             if (sy > 1) addView(head(spec.title.ifBlank { "Today" }))
             addView(FitColumn(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                for ((g, l) in s) addView(line {
+                for ((g, l) in s) { val words = t(l, 14f, ink, lines = if (sx >= 5) 1 else 2); addView(line {
                     addView(ImageView(context).apply { setImageDrawable(Glyph(g, sub)) }, LinearLayout.LayoutParams(context.dpi(17), context.dpi(17)).apply { marginEnd = context.dpi(11) })
-                    addView(t(l, 14f, ink, lines = if (sx >= 5) 1 else 2), wide)
-                }, LinearLayout.LayoutParams(-1, context.dpi(if (sx >= 5) 26 else 36)))
+                    addView(words, wide)
+                }, LinearLayout.LayoutParams(-1, if (sx >= 5) context.dpi(26) else max(context.dpi(41), words.lineHeight * 2 + context.dpi(3)))) }
             }, fill.apply { topMargin = context.dpi(if (sy > 1) 5 else 0) })
         }
     }

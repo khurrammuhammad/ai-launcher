@@ -38,7 +38,7 @@ fun showPicker(
         FrameLayout.LayoutParams(act.dpi(22), act.dpi(22)).apply { gravity = Gravity.CENTER_VERTICAL; leftMargin = act.dpi(14) })
     box.addView(holder, LinearLayout.LayoutParams(-1, act.dpi(48)).apply { bottomMargin = act.dpi(8) })
     val lv = ListView(act).apply { divider = null; isVerticalScrollBarEnabled = false }
-    box.addView(lv, LinearLayout.LayoutParams(-1, act.dpi(360)))
+    box.addView(lv, LinearLayout.LayoutParams(-1, act.dpi(if (rows.size > 5) 360 else 64 * rows.size.coerceAtLeast(2))))
 
     var dialog: androidx.appcompat.app.AlertDialog? = null
     val adapter = object : BaseAdapter() {
