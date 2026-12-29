@@ -464,7 +464,7 @@ class Studio(private val act: HomeActivity, private val host: Host) : FrameLayou
         fun switch(name: String, sub: String, on: Boolean, set: (Boolean) -> Unit) = col.addView(LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(4), 0, 0, 0)
             addView(LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; addView(text(act, name, 14.5f, Color.WHITE)); addView(text(act, sub, 12f, soft).apply { setPadding(0, dpi(2), 0, 0) }) }, LinearLayout.LayoutParams(0, -2, 1f))
-            val s = com.google.android.material.materialswitch.MaterialSwitch(act).apply { isChecked = on; contentDescription = name; setOnCheckedChangeListener { _, v -> set(v) } }
+            val s = Switch(act).apply { isChecked = on; contentDescription = name; setOnCheckedChangeListener { _, v -> set(v) } }
             addView(s); setOnClickListener { s.toggle() }
         }, LinearLayout.LayoutParams(-1, dpi(54)))
         switch("Themed icons", "One colour, to go with the wallpaper", store.themed) { store.themed = it; host.restyle() }

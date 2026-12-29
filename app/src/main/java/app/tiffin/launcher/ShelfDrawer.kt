@@ -923,8 +923,9 @@ class ShelfDrawer(private val act: Activity, private val store: Store, private v
     private val wm = act.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
     fun applyBackground() {
-        blurOn = !store.drawerSolid && wm.isCrossWindowBlurEnabled
-        scrim.setBackgroundColor(if (store.drawerSolid) 0xFF0D0F14.toInt() else if (blurOn) 0x8F0B0E15.toInt() else 0xD60B0E15.toInt())
+        val plain = store.drawerSolid || Feel.solid
+        blurOn = !plain && wm.isCrossWindowBlurEnabled
+        scrim.setBackgroundColor(if (plain) 0xFF0D0F14.toInt() else if (blurOn) 0x8F0B0E15.toInt() else 0xD60B0E15.toInt())
         if (!blurOn && blurStep != 0) setBlur(0)
     }
 

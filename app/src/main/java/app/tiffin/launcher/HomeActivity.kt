@@ -301,7 +301,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         afterwards?.let { (s, back) -> afterwards = null; root.post { say(s, back) } }
         if (late) worker.execute {
             AppRepo.load(applicationContext)
-            ui.post { if (!isDestroyed) { if (dropUninstalled()) populate(false); drawer.refresh(); refreshBoard(); if (ai.isOpen) ai.showApps() } }
+            ui.post { if (!isDestroyed) { if (dropUninstalled()) populate(false); drawer.refresh(); refreshBoard(); if (ai.isOpen) ai.showExtras() } }
         } else drawer.refresh()
     }
 
@@ -494,7 +494,12 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     }
 
     /** Picks up what was changed in Launcher settings, touching only what depends on it. */
+    private var shownSolid: Boolean? = null
     private fun applySettings() {
+        // Every piece of glass is made for the one or the other.
+        val solid = shownSolid
+        shownSolid = store.plainGlass
+        if (solid != null && solid != store.plainGlass) { root.post { recreate() }; return }
         if (store.tone.isEmpty() != (shownTone == null)) freshColours()
         Rank.trimPins(store)
         Rank.fillCounts(this, store)
@@ -567,7 +572,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     override fun onBackPressed() = handleBack()
 
     private fun handleBack() {
-        if (menuCard != null || frame != null) dismissMenu()
+        if (menuCard != null || frame != null) { if ((menuCard as? GlassMenu)?.back() != true) dismissMenu() }
         else if (folderView != null) closeFolder()
         else if (pagesView != null) closePages()
         else if (studio != null) { if (studio?.back() == false) closeStudio() }
@@ -835,8 +840,8 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
         // --- search pill
         searchPill = SearchPill(this).apply {
-            setOnClickListener { when (store.searchTap) { 1 -> drawer.openSearch(); 2 -> openAi(); else -> openGoogleSearch() } }
-            ask.setOnClickListener { openAi() }
+            setOnClickListener { when (store.searchTap) { 1 -> drawer.openSearch(); 2 -> openAi(true); else -> openGoogleSearch() } }
+            ask.setOnClickListener { openAi(true) }
             lens.setOnClickListener { openLens() }
             mic.setOnClickListener { openVoiceSearch() }
             for (v in listOf(this, ask, lens, mic)) v.setOnLongClickListener { searchMenu(); true }
@@ -866,7 +871,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         root.addView(news, FrameLayout.LayoutParams(-1, -1))
         ai = AiPanel(this)
         ai.onProgress = { p -> besideHome(p, -1) }
-        ai.onRest = { applyBars() }
+        ai.onRest = { open -> applyBars(); ai.rested(open) }
         root.addView(ai, FrameLayout.LayoutParams(-1, -1))
         overlay = FrameLayout(this)
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
@@ -972,14 +977,14 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     fun boardMenu(e: AppEntry, v: View) {
         hold(null, e, null)
-        showMenu(AppRepo.rectOf(v), shortcutEntries(e, null) + listOfNotNull(MenuEntry("Add", glyph = "plus", tile = true) { addToHome(e) }, widgetsEntry(e), besideEntry(e)), headFor(e), lift = v)
+        showMenu(AppRepo.rectOf(v), shortcutEntries(e, null) + listOfNotNull(MenuEntry("Add to Home", glyph = "plus") { addToHome(e) }, widgetsEntry(e), moreEntry(besideEntry(e), iconEntry(e))), headFor(e), lift = v)
     }
 
     // ---- two apps side by side
 
     fun pairIcon(a: AppEntry, b: AppEntry): Drawable = Pairs.icon(this, IconCache.forApp(this, a, pal, store.themed), IconCache.forApp(this, b, pal, store.themed))
 
-    private fun besideEntry(e: AppEntry): MenuEntry? = if (!Pairs.fits(e)) null else MenuEntry("Beside", glyph = "split", tile = true) {
+    private fun besideEntry(e: AppEntry): MenuEntry? = if (!Pairs.fits(e)) null else MenuEntry("Split screen", glyph = "split", away = true) {
         pickApp("Open beside ${e.label}", { it.key != e.key && Pairs.fits(it) }) { o -> Pairs.open(this, e, o) }
     }
 
@@ -991,13 +996,13 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     fun pairMenu(a: AppEntry, b: AppEntry, at: Rect) {
         val now = a.key to b.key
         showMenu(at, listOf(
-            MenuEntry("Add", glyph = "plus", tile = true) {
+            MenuEntry("Add to Home", glyph = "plus") {
                 if (blocked()) return@MenuEntry
                 val it = Item(store.nextId(), "pair", "home", -1, -1).apply { pkg = a.pkg; cls = a.cls; user = a.serial; sid = b.key; tier = 1; base = 1; page = pageFor(2, 1) }
                 store.items.add(it); commitRebuild(); showPage(it.page)
             },
-            MenuEntry("Swap sides", glyph = "swap", tile = true) { store.pairs = store.pairs.map { if (it == now) it.second to it.first else it }.distinct(); board.showPairs() },
-            MenuEntry("Remove", glyph = "delete", tile = true, danger = true) { store.pairs = store.pairs.filter { it != now }; board.showPairs() }), MenuHead("${a.label} + ${b.label}", "Side by side", pairIcon(a, b)))
+            MenuEntry("Swap sides", glyph = "swap") { store.pairs = store.pairs.map { if (it == now) it.second to it.first else it }.distinct(); board.showPairs() }, MenuEntry.LINE,
+            MenuEntry("Remove pair", glyph = "delete", danger = true) { store.pairs = store.pairs.filter { it != now }; board.showPairs() }), MenuHead("${a.label} + ${b.label}", "Side by side", pairIcon(a, b)))
     }
 
     // ---- the clock, the weather, the rates and the panels under them
@@ -1005,13 +1010,13 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     private fun clockMenu(v: View) {
         v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         showMenu(AppRepo.rectOf(v), listOf(
-            MenuEntry("Alarms", glyph = "bell", tile = true) { openClockAlarms() },
-            MenuEntry("Timer", glyph = "clock", tile = true) { quickDo("do:timer") },
-            MenuEntry("Calendar", glyph = "calendar", tile = true) { openCalendarToday() },
+            MenuEntry("Alarms", glyph = "bell") { openClockAlarms() },
+            MenuEntry("Timer", glyph = "clock") { quickDo("do:timer") },
+            MenuEntry("Calendar", glyph = "calendar") { openCalendarToday() },
             MenuEntry("Count down to a day", glyph = "glass") { startActivity(MakerActivity.of(this, "Countdown to ")) },
             MenuEntry("Another city's time", glyph = "web") { startActivity(MakerActivity.of(this, "World clock ")) },
-            MenuEntry("", sep = true),
-            MenuEntry("Launcher settings", glyph = "tune") { openSettings(SettingsActivity.MAIN) },
+            MenuEntry.LINE,
+            MenuEntry("At a glance settings", glyph = "tune", away = true) { openSettings(SettingsActivity.GLANCE) },
         ), MenuHead("Clock and date", null, glyphPlate("clock")), lift = v)
     }
 
@@ -1021,16 +1026,16 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     }
 
     private fun weatherEntries() = listOf(
-        MenuEntry("Forecast", glyph = "sun", tile = true) { openWeather() },
-        MenuEntry("Refresh", glyph = "refresh", tile = true) { refreshWeather(true) },
-        MenuEntry("Place", glyph = "place", tile = true) { startActivity(Intent(this, CityActivity::class.java)) })
+        MenuEntry("Forecast", glyph = "sun") { openWeather() },
+        MenuEntry("Refresh", glyph = "refresh") { refreshWeather(true) },
+        MenuEntry("Place", glyph = "place") { startActivity(Intent(this, CityActivity::class.java)) })
 
     private fun ratesMenu() {
         ratesLine.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         showMenu(AppRepo.rectOf(ratesLine), listOf(
-            MenuEntry("Convert", glyph = "swap", tile = true) { openRatesConverter() },
-            MenuEntry("Refresh", glyph = "refresh", tile = true) { refreshRates(true) },
-            MenuEntry("Currencies", glyph = "tune", tile = true) { openSettings(SettingsActivity.CURRENCIES) },
+            MenuEntry("Convert", glyph = "swap") { openRatesConverter() },
+            MenuEntry("Refresh", glyph = "refresh") { refreshRates(true) },
+            MenuEntry("Currencies", glyph = "tune") { openSettings(SettingsActivity.CURRENCIES) },
         ), MenuHead("Exchange rates", "From ${Money.name(store.baseCurrency)}", glyphPlate("chart")), lift = ratesLine)
     }
 
@@ -1043,10 +1048,10 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val was = store.foldCards
         showMenu(AppRepo.rectOf(v), (when (key) {
             "hours" -> weatherEntries()
-            "pairs" -> listOf(MenuEntry("New pair", glyph = "plus", tile = true) { newPair() })
+            "pairs" -> listOf(MenuEntry("New pair", glyph = "plus") { newPair() })
             else -> emptyList()
-        }) + MenuEntry("Hide", glyph = "hide", tile = true) { if (!blocked()) { set(was - key, "$name hidden"); undoSnack("$name hidden") } } +
-            MenuEntry("", sep = true) + names.map { (k, n) -> MenuEntry(n.first, glyph = n.second, on = k in was) { if (!blocked()) { if (k in was) set(was - k, "${n.first} hidden") else set(was + k, "${n.first} shown") } } },
+        }) + MenuEntry("Hide this panel", glyph = "hide") { if (!blocked()) { set(was - key, "$name hidden"); undoSnack("$name hidden") } } +
+            MenuEntry.LINE + names.map { (k, n) -> MenuEntry(n.first, glyph = n.second, on = k in was) { if (!blocked()) { if (k in was) set(was - k, "${n.first} hidden") else set(was + k, "${n.first} shown") } } },
             MenuHead(name, "Pick the panels you want here", glyphPlate(glyph)), lift = v)
     }
 
@@ -1082,13 +1087,13 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         searchPill.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         hold(null, null, searchPill, search = true)
         showMenu(AppRepo.rectOf(searchPill), listOf(
-            MenuEntry("Customise", glyph = "tune", tile = true) { startActivity(Intent(this, SearchBarActivity::class.java)) },
-            MenuEntry("Lens", glyph = "scan", tile = true) { openLens() },
-            MenuEntry("Voice", glyph = "mic", tile = true) { openVoiceSearch() },
-            MenuEntry("Hide", glyph = "hide", tile = true) { val was = store.searchPos; store.searchPos = 4; placeSearch(); snack("Search bar hidden", "Undo") { store.searchPos = was; placeSearch() } },
+            MenuEntry("Customise", glyph = "tune", away = true) { startActivity(Intent(this, SearchBarActivity::class.java)) },
+            MenuEntry("Lens", glyph = "scan") { openLens() },
+            MenuEntry("Voice", glyph = "mic") { openVoiceSearch() },
+            MenuEntry.LINE,
         ) + listOf("At the top", "Under the clock", "Above the dock", "Below the dock").mapIndexed { i, s ->
             MenuEntry(s, glyph = listOf("up", "clock", "grid", "down")[i], on = store.searchPos == i) { store.searchPos = i; placeSearch() }
-        }, MenuHead("Search bar", if (store.locked) null else "Or drag it where you want it", glyphPlate("search")), lift = searchPill)
+        } + MenuEntry.LINE + MenuEntry("Hide search bar", glyph = "hide") { val was = store.searchPos; store.searchPos = 4; placeSearch(); snack("Search bar hidden", "Undo") { store.searchPos = was; placeSearch() } }, MenuHead("Search bar", if (store.locked) null else "Or drag it where you want it", glyphPlate("search")), lift = searchPill)
     }
 
     // ------------------------------------------------------------------ pages
@@ -1156,11 +1161,13 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
                     .setMessage((if (on.size == 1) "The one thing on it leaves" else "The ${on.size} things on it leave") + " the home screen. No app is uninstalled.")
                     .setPositiveButton("Remove") { _, _ -> go() }.setNegativeButton("Cancel", null).show()
             }
-            override fun tools() = listOf<Triple<String, String, () -> Unit>>(
-                Triple("grid", "Widgets") { leavePages(); pickWidget() },
-                Triple("image", "Wallpaper") { leavePages(); openStudio() },
-                Triple("search", "Search bar") { leavePages(); startActivity(Intent(this@HomeActivity, SearchBarActivity::class.java)) },
-                Triple("tune", "Settings") { leavePages(); openSettings(SettingsActivity.MAIN) })
+            override fun tools() = listOfNotNull<Triple<String, String, (() -> Unit)?>>(
+                if (store.locked) Triple("lock", "Unlock") { leavePages(); lock(false) } else null,
+                if (store.locked) null else Triple("undo", "Undo", if (History.canUndo) ({ leavePages(); undo() }) else null),
+                if (store.locked) null else Triple("redo", "Redo", if (History.canRedo) ({ leavePages(); redo() }) else null),
+                if (store.locked) null else Triple("remove", "Remove") { leavePages(); pickRemove() },
+                if (store.locked) null else Triple("widgets", "Widgets") { leavePages(); pickWidget() },
+                Triple("tune", "Settings") { leavePages(); openSettings(SettingsActivity.HOME) })
             override fun leavePages() = closePages()
         })
         v.setInsets(sysTop, sysBottom)
@@ -1542,7 +1549,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     /** `tier` null hands the size back to the launcher. */
     private fun pinSize(item: Item, tier: Int?) {
-        if (store.own(item.page)) { item.tier = tier ?: 0; first("a${item.id}"); commitRebuild(); return }
+        if (store.own(item.page)) { item.tier = tier ?: 0; first("a${item.id}"); "${labelFor(item)} resized".let { if (commitRebuild(it)) undoSnack(it) }; return }
         if (tier == null) item.pinned = false
         else {
             val cap = when (tier) { 2 -> store.bigCount; 1 -> store.medCount; else -> Int.MAX_VALUE }
@@ -1553,7 +1560,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             item.tier = tier
             item.pinned = true
         }
-        commitRebuild()
+        "${labelFor(item)} resized".let { if (commitRebuild(it)) undoSnack(it) }
     }
 
     // ------------------------------------------------------------------ launching
@@ -1729,7 +1736,8 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     val shelfModel get() = drawer.model
 
-    fun openAi() { ai.refresh(); ai.settle(true, 0f) }
+    /** With [type] the keyboard comes along. */
+    fun openAi(type: Boolean = false) { ai.refresh(); if (type) ai.typeSoon(); ai.settle(true, 0f) }
 
     /** Keeps an answer on the home screen: as a checklist when it is a list, or else as a note. */
     fun keepAnswer(q: String, answer: String) {
@@ -1782,7 +1790,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             .setPositiveButton("Save") { _, _ ->
                 val t = body.text.toString().trim()
                 if (t.isEmpty()) return@setPositiveButton
-                val p = SavedPrompt(name.text.toString().trim().ifEmpty { t.lineSequence().first().take(40) }, t)
+                val p = SavedPrompt(name.text.toString().trim().ifEmpty { t.lineSequence().first().take(40) }, t, old?.pinned == true)
                 val list = store.prompts
                 store.prompts = if (old == null) listOf(p) + list else list.map { if (it.title == old.title && it.text == old.text) p else it }
                 done()
@@ -1793,9 +1801,15 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         fun rest() = store.prompts.filter { it.title != p.title || it.text != p.text }
         showMenu(AppRepo.rectOf(v), listOf(
-            MenuEntry("Edit", glyph = "note", tile = true) { savePrompt("", p, done) },
-            MenuEntry("To the top", glyph = "up", tile = true) { store.prompts = listOf(p) + rest(); done() },
-            MenuEntry("Delete", glyph = "delete", tile = true, danger = true) { val was = store.prompts; store.prompts = rest(); done(); snack("Prompt deleted", "Undo") { store.prompts = was; done() } },
+            MenuEntry("Edit", glyph = "note") { savePrompt("", p, done) },
+            MenuEntry(if (p.pinned) "Unpin" else "Pin under the box", glyph = "bookmark", sub = if (p.pinned) null else "Room for two") {
+                // The one pinned last goes first, and a third makes room by letting the older one go.
+                var left = if (p.pinned) 2 else 1
+                store.prompts = store.prompts.map { if (it.title == p.title && it.text == p.text) SavedPrompt(it.title, it.text, !p.pinned) else if (it.pinned && --left < 0) SavedPrompt(it.title, it.text) else it }
+                done()
+            },
+            MenuEntry("To the top", glyph = "up") { store.prompts = listOf(p) + rest(); done() },
+            MenuEntry("Delete", glyph = "delete", danger = true) { val was = store.prompts; store.prompts = rest(); done(); snack("Prompt deleted", "Undo") { store.prompts = was; done() } },
             MenuEntry("Add as a button on home", glyph = "spark") { if (!blocked()) { Describe.keep(store, CardSpec(CardKind.PROMPT).apply { title = p.title; text = p.text }); ai.hideKeyboard(); ai.settle(false, 0f); showFresh() } }
         ), MenuHead(p.title, p.text, glyphPlate("spark")))
     }
@@ -1809,7 +1823,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     fun quickMenu(v: View) {
         val list = with(QuickAction) { store.qaMore }.mapTo(ArrayList()) { m -> MenuEntry(m.name, readable(QuickAction.iconOf(this, pal, look.text, m.target))) { centre.open(v, m.target) } }
-        if (list.isNotEmpty()) list.add(MenuEntry("", sep = true))
+        if (list.isNotEmpty()) list.add(MenuEntry.LINE)
         list.add(MenuEntry("Edit quick actions", glyph = "tune") { centre.edit() })
         if (!store.locked) list.add(MenuEntry("Hide this tile", glyph = "hide") { store.qaHidden = true; store.save(); if (commitRebuild("Quick action hidden")) undoSnack("Quick action hidden") })
         hold(null, null, v, true)
@@ -1821,7 +1835,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     /** The quick actions AI Launcher does itself. */
     fun quickDo(what: String) {
         when (what) {
-            "do:ai" -> openAi()
+            "do:ai" -> openAi(true)
             "do:voice" -> { openAi(); speakPrompt() }
             "do:lens" -> openLens()
             "do:discover" -> left().settle(true, 0f)
@@ -2265,21 +2279,23 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onEmptyLongPress(x: Float, y: Float) {
         val off = store.locked
-        fun t(label: String, glyph: String, dim: Boolean = off, on: Boolean = false, go: () -> Unit) = MenuEntry(label, glyph = glyph, sep = dim, on = on, action = go)
-        showSheet(HomeSheet(this, look, "Describe a card or change…", listOf(
-            t("Widgets", "widgets") { pickWidget() },
-            t("Cards", "note") { startActivity(MakerActivity.of(this)) },
-            t("Add app", "plus") { pickApp("Add to home screen") { e -> addToHome(e) } },
-            t("Folder", "folder") { newFolder() },
-            t("Wallpaper", "image", false) { openStudio() },
-            t("Icons", "palette", false) { startActivity(Intent(this, IconsActivity::class.java)) },
-            t("Pages", "pages", false) { openPages() },
-            t("Settings", "tune", false) { openSettings(SettingsActivity.MAIN) },
-            t("Undo", "undo", off || !History.canUndo) { undo() },
-            t("Redo", "redo", off || !History.canRedo) { redo() },
-            t("Remove", "remove") { pickRemove() },
-            t(if (off) "Unlock" else "Lock", "lock", false, off) { lock(!off) },
-        ), { dismissMenu() }, { startActivity(MakerActivity.of(this).putExtra(MakerActivity.TYPE, true)) }, { startActivity(MakerActivity.of(this).putExtra(MakerActivity.SPEAK, true)) }))
+        val make = MenuEntry("Create with AI", glyph = "spark", sub = "Describe a card, folder or change", lead = true, addGlyph = "mic", addLabel = "Say it",
+            add = { startActivity(MakerActivity.of(this).putExtra(MakerActivity.SPEAK, true)) }) { startActivity(MakerActivity.of(this).putExtra(MakerActivity.TYPE, true)) }
+        val edits = if (off) emptyList() else listOf(make, MenuEntry.LINE,
+            MenuEntry("Widgets", glyph = "widgets", away = true) { pickWidget() },
+            MenuEntry("Add apps, folders or cards", glyph = "plus", into = listOf(
+                MenuEntry("App", glyph = "grid", away = true) { pickApp("Add to home screen") { e -> addToHome(e) } },
+                MenuEntry("Folder", glyph = "folder", away = true) { newFolder() },
+                MenuEntry("Card", glyph = "note", sub = "Lists, notes, countdowns and more", away = true) { startActivity(MakerActivity.of(this)) })))
+        showSheet(GlassMenu(this, look, null, edits + listOf(
+            MenuEntry("Wallpaper and icons", glyph = "image", into = listOf(
+                MenuEntry("Wallpaper studio", glyph = "image", away = true) { openStudio() },
+                MenuEntry("Icons and names", glyph = "palette", away = true) { startActivity(Intent(this, IconsActivity::class.java)) },
+                MenuEntry("Colours and glass", glyph = "layers", away = true) { openSettings(SettingsActivity.LOOK) })),
+            MenuEntry("Pages", glyph = "pages", sub = if (off) null else "Order, undo and remove", away = true) { openPages() },
+            MenuEntry.LINE,
+            MenuEntry(if (off) "Unlock layout" else "Lock layout", glyph = "lock") { lock(!off) },
+            MenuEntry("Launcher settings", glyph = "tune", away = true) { openSettings(SettingsActivity.MAIN) })) { dismissMenu() })
     }
 
     private fun lock(on: Boolean) {
@@ -2319,18 +2335,15 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onDrawerAppMenu(e: AppEntry, anchor: Rect) {
         val entries = shortcutEntries(e, null)
-        entries.add(MenuEntry("Add", glyph = "plus", tile = true) { addToHome(e) })
+        entries.add(MenuEntry("Add to Home", glyph = "plus") { addToHome(e) })
+        entries.add(MenuEntry("Move to shelf", glyph = "folder", sub = drawer.model.shelf(drawer.model.shelfOf(e))?.name?.let { "Now on $it" }, into = shelfEntries(e)))
         widgetsEntry(e)?.let { entries.add(it) }
-        besideEntry(e)?.let { entries.add(it) }
-        entries.add(MenuEntry("Hide", glyph = "hide", tile = true) { hideApp(e) })
-        uninstallEntry(e)?.let { entries.add(it) }
-        entries.add(MenuEntry("Move to shelf", glyph = "folder", sub = drawer.model.shelf(drawer.model.shelfOf(e))?.name?.let { "Now on $it" }) { shelfMenu(e, anchor) })
-        entries.add(MenuEntry("Icon and name", glyph = "palette") { startActivity(IconsActivity.of(this, e.key)) })
+        entries.add(moreEntry(besideEntry(e), iconEntry(e), MenuEntry("Hide app", glyph = "hide") { hideApp(e) }, MenuEntry.LINE, uninstallEntry(e)))
         hold(null, e, null)
         showMenu(anchor, entries, headFor(e), icon = IconCache.forApp(this, e, pal, store.themed))
     }
 
-    private fun shelfMenu(e: AppEntry, anchor: Rect) {
+    private fun shelfEntries(e: AppEntry): List<MenuEntry> {
         val now = drawer.model.shelfOf(e)
         val entries = ArrayList<MenuEntry>()
         for (s in drawer.model.shelves) {
@@ -2343,7 +2356,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
                 }
             })
         }
-        entries.add(MenuEntry("", sep = true))
+        entries.add(MenuEntry.LINE)
         entries.add(MenuEntry("New shelf…", glyph = "plus") {
             askName("New shelf", "", "Create") { name ->
                 val s = drawer.model.add(name)
@@ -2352,7 +2365,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
                 toast("${e.label} moved to $name")
             }
         })
-        showMenu(anchor, entries, MenuHead("Move ${e.label}", "Choose a shelf", IconCache.forApp(this, e, pal, store.themed)))
+        return entries
     }
 
     override fun onShelfMenu(ui: ShelfUi, anchor: Rect) {
@@ -2360,14 +2373,18 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val order = drawer.shownOrder()
         val at = order.indexOf(s.id)
         val entries = ArrayList<MenuEntry>()
-        entries.add(MenuEntry("Rename", glyph = "note", tile = true) { askName("Rename shelf", s.name, "Save") { drawer.model.rename(s.id, it); drawer.rebuild() } })
-        if (at > 0) entries.add(MenuEntry("Up", glyph = "up", tile = true) { drawer.model.move(s.id, true, order); drawer.rebuild() })
-        if (at in 0 until order.size - 1) entries.add(MenuEntry("Down", glyph = "down", tile = true) { drawer.model.move(s.id, false, order); drawer.rebuild() })
-        entries.add(MenuEntry("Hide", glyph = "hide", tile = true) {
+        entries.add(MenuEntry("Rename", glyph = "note") { askName("Rename shelf", s.name, "Save") { drawer.model.rename(s.id, it); drawer.rebuild() } })
+        if (at > 0) entries.add(MenuEntry("Move up", glyph = "up") { drawer.model.move(s.id, true, order); drawer.rebuild() })
+        if (at in 0 until order.size - 1) entries.add(MenuEntry("Move down", glyph = "down") { drawer.model.move(s.id, false, order); drawer.rebuild() })
+        entries.add(MenuEntry.LINE)
+        if (s.id != ShelfModel.MOST && !store.locked) entries.add(MenuEntry("Add to Home as a folder", glyph = "folder", sub = "It keeps up with the shelf") { addFolder(s.name, Folders.ofShelf(s.id)) })
+        entries.add(MenuEntry("New shelf", glyph = "plus") { onNewShelf() })
+        entries.add(MenuEntry("Hide shelf", glyph = "hide") {
             drawer.model.setHidden(s.id, true); drawer.rebuild()
-            snack("${s.name} is hidden", "Undo") { drawer.model.setHidden(s.id, false); drawer.rebuild() }
+            snack("${s.name} is hidden. Bring it back in App drawer settings", "Undo") { drawer.model.setHidden(s.id, false); drawer.rebuild() }
         })
-        if (s.id != ShelfModel.MOST && s.id != ShelfModel.UTILITIES) entries.add(MenuEntry("Delete", glyph = "delete", tile = true, danger = true) {
+        entries.add(MenuEntry.LINE)
+        if (s.id != ShelfModel.MOST && s.id != ShelfModel.UTILITIES) entries.add(MenuEntry("Delete shelf…", glyph = "delete", danger = true) {
             MaterialAlertDialogBuilder(this)
                 .setTitle("Delete ${s.name}?")
                 .setMessage("Its apps go back to the shelves they came from, or to Utilities. No app is uninstalled.")
@@ -2375,9 +2392,6 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
                 .setNegativeButton("Cancel", null)
                 .show()
         })
-        entries.add(MenuEntry("", sep = true))
-        if (s.id != ShelfModel.MOST) entries.add(MenuEntry("Put on home as a folder", glyph = "folder", sub = "It keeps up with the shelf") { if (!blocked()) addFolder(s.name, Folders.ofShelf(s.id)) })
-        entries.add(MenuEntry("New shelf", glyph = "plus") { onNewShelf() })
         showMenu(anchor, entries, MenuHead(s.name, if (ui.apps.size == 1) "1 app" else "${ui.apps.size} apps", glyphPlate("grid")))
     }
 
@@ -2475,6 +2489,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     // ------------------------------------------------------------------ glass menus
 
     private var lifted: View? = null
+    private var heldBy: View? = null
     private var veiled: View? = null
     private var veil: android.animation.ValueAnimator? = null
     private val screen = IntArray(2)
@@ -2488,9 +2503,9 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         veiled = behind
         // A screen reader stays in the menu too.
         behind.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        val scrim = View(this).apply { setBackgroundColor(0x66000814); alpha = 0f; isClickable = true; setOnClickListener { tap() }; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        val scrim = View(this).apply { setBackgroundColor(0x5C040B20); alpha = 0f; isClickable = true; setOnClickListener { tap() }; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         scrim.animate().alpha(1f).setDuration(180).start()
-        blurTo(behind, 0f, dp(16f), 200)
+        if (!Feel.solid) blurTo(behind, 0f, dp(16f), if (Feel.calm) 0 else 200)
         return scrim
     }
 
@@ -2508,7 +2523,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         lifted?.let { overlay.removeView(it) }; lifted = null
         if (keep) menuScrim?.setBackgroundColor(0)
         if (folderView != null) return
-        veiled?.let { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO; if (now) { veil?.cancel(); it.setRenderEffect(null) } else blurTo(it, dp(16f), 0f, 140) }
+        veiled?.let { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO; if (now) { veil?.cancel(); it.setRenderEffect(null) } else if (!Feel.solid) blurTo(it, dp(16f), 0f, if (Feel.calm) 0 else 140) }
         veiled = null
     }
 
@@ -2539,31 +2554,38 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             this@HomeActivity.overlay.addView(this, FrameLayout.LayoutParams(shot.first.width(), shot.first.height()))
             x = (shot.first.left - screen[0]).toFloat(); y = (shot.first.top - screen[1]).toFloat()
         }
-        val card = GlassMenu(this, look, head, entries, sizes, colours) { dismissMenu() }
-        val w = dpi(GlassMenu.WIDTH)
         val rootW = root.width; val rootH = root.height
+        val w = min(dpi(GlassMenu.WIDTH), rootW - dpi(24))
         // above the keyboard when it is open, so every row can be scrolled to
         val keyboard = root.rootWindowInsets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
         val top = sysTop + dpi(8); val bottom = rootH - max(sysBottom, keyboard) - dpi(8)
-        card.list.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-        val full = card.list.measuredHeight
         val gap = dpi(12)
         // Under it or above it, wherever it fits, and never over the thing itself while there is another way.
         val below = bottom - a.bottom - gap; val above = a.top - gap - top
-        var h = min(full, bottom - top)
-        var x = (a.centerX() - w / 2).coerceIn(dpi(12), max(dpi(12), rootW - w - dpi(12)))
-        var y: Int
         val beside = if (rootW >= dpi(600)) listOf(a.left - w - gap, a.right + gap).filter { it >= dpi(12) && it + w <= rootW - dpi(12) } else emptyList()
-        if (beside.isNotEmpty()) { x = if (a.centerX() > rootW / 2) beside.first() else beside.last(); y = a.centerY() - h / 2 }
-        else if (full <= below) y = a.bottom + gap
-        else if (full <= above) y = a.top - gap - full
-        else if (max(below, above) >= dpi(260)) { h = min(full, max(below, above)); y = if (below >= above) a.bottom + gap else a.top - gap - h }
-        else y = a.centerY() - h / 2
-        y = y.coerceIn(top, max(top, bottom - h))
-        if (full > h) { card.isVerticalFadingEdgeEnabled = true; card.setFadingEdgeLength(dpi(40)) }
+        // Where there is little room the app's own shortcuts give way first.
+        val room = if (beside.isNotEmpty()) bottom - top else max(below, above)
+        lateinit var card: GlassMenu
+        for (n in 2 downTo 0) {
+            card = GlassMenu(this, look, head, entries, sizes, colours, n) { dismissMenu() }
+            card.list.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            if (card.list.measuredHeight <= room || entries.none { it.short }) break
+        }
+        val full = card.list.measuredHeight
+        val x = if (beside.isNotEmpty()) (if (a.centerX() > rootW / 2) beside.first() else beside.last()) else (a.centerX() - w / 2).coerceIn(dpi(12), max(dpi(12), rootW - w - dpi(12)))
+        // A list that opens in the menu stays on the side where the menu is.
+        val side = if (beside.isNotEmpty()) 0 else if (full <= below) 1 else if (full <= above) 2 else if (max(below, above) >= dpi(260)) (if (below >= above) 1 else 2) else 0
+        fun place(full: Int): Pair<Int, Int> {
+            val h = min(full, when (side) { 1 -> below; 2 -> above; else -> bottom - top })
+            val y = when (side) { 1 -> a.bottom + gap; 2 -> a.top - gap - h; else -> a.centerY() - h / 2 }
+            return y.coerceIn(top, max(top, bottom - h)) to h
+        }
+        val (y, h) = place(full)
+        card.place = { place(it) }; card.fade(full > h)
         overlay.addView(card, FrameLayout.LayoutParams(w, h))
         card.x = x.toFloat(); card.y = y.toFloat()
         card.enter(a.exactCenterX() - x, a.exactCenterY() - y)
+        heldBy = lift
         menuCard = card; menuScrim = scrim
     }
 
@@ -2572,8 +2594,19 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         dismissMenu(true)
         val scrim = veil { dismissMenu() }
         overlay.addView(scrim, FrameLayout.LayoutParams(-1, -1))
-        overlay.addView(v, FrameLayout.LayoutParams(min(root.width - dpi(24), dpi(420)), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = sysBottom + dpi(14) })
-        (v as? HomeSheet)?.enter(); (v as? StackSheet)?.enter()
+        val low = sysBottom + dpi(14)
+        if (v is GlassMenu) {
+            val w = min(root.width - dpi(24), dpi(420))
+            v.list.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            fun place(full: Int): Pair<Int, Int> { val h = min(full, root.height - sysTop - low - dpi(8)); return root.height - low - h to h }
+            val full = v.list.measuredHeight; val (y, h) = place(full)
+            v.place = { place(it) }; v.fade(full > h)
+            // Its place is a margin, so that the way it moves in is free.
+            overlay.addView(v, FrameLayout.LayoutParams(w, h, Gravity.CENTER_HORIZONTAL).apply { topMargin = y })
+            v.rise()
+        } else overlay.addView(v, FrameLayout.LayoutParams(min(root.width - dpi(24), dpi(420)), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = low })
+        (v as? StackSheet)?.enter()
+        heldBy = null
         menuCard = v; menuScrim = scrim
     }
 
@@ -2585,9 +2618,11 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (card == null && scrim == null) return
         for (v in listOfNotNull(card, scrim)) if (now) overlay.removeView(v) else {
             v.isClickable = false; v.setOnClickListener(null)
-            v.animate().alpha(0f).setStartDelay(0).setDuration(110).withEndAction { overlay.removeView(v) }.start()
+            v.animate().alpha(0f).setStartDelay(0).setDuration(if (Feel.calm) 0 else Feel.MENU_OUT).withEndAction { overlay.removeView(v) }.apply { if (v is GlassMenu && !Feel.calm) scaleX(0.96f).scaleY(0.96f) }.start()
         }
         unveil(false, now)
+        // A screen reader goes back to what was held.
+        heldBy?.let { v -> heldBy = null; if (!now) v.postDelayed({ v.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }, 200) }
     }
 
     /** The app at the top of its menu, with what it was used for today. */
@@ -2617,7 +2652,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         root.addView(v, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = max(low, sysBottom + (if (drawer.isOpen) 0 else dpi(74))) + dpi(14)
             if (over != null) { val a = IntArray(2); val r = IntArray(2); over.getLocationInWindow(a); root.getLocationInWindow(r); bottomMargin = r[1] + root.height - a[1] + dpi(10); leftMargin = a[0] + over.width / 2 - r[0] - root.width / 2 } })
         v.alpha = 0f; v.translationY = dp(24f)
-        v.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(android.view.animation.PathInterpolator(0.2f, 1.1f, 0.3f, 1f)).start()
+        v.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(Feel.ENTER).start()
         ui.postDelayed(snackOff, getSystemService(android.view.accessibility.AccessibilityManager::class.java).getRecommendedTimeoutMillis(stay, 6).toLong())
     }
 
@@ -2656,9 +2691,9 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
                 if (store.items.any { it.type == "shortcut" && it.pkg == e.pkg && it.sid == s.id && it.user == e.serial }) toast("Already on the home screen")
                 else { val it = make().apply { page = pageFor(1, 1) }; store.items.add(it); commitRebuild("${it.label} added"); History.repin(this, store, e.pkg to e.serial); if (drawer.isOpen) drawer.close(true); showPage(it.page) }
             }
-            out.add(MenuEntry(s.shortLabel?.toString() ?: s.id, readable(AppRepo.shortcutIcon(this, s)), add = if (store.locked) null else add, hold = { _: View -> hold(null, null, null); if (!store.locked) heldMake = make }) { AppRepo.startShortcut(this, s, v ?: content) })
+            out.add(MenuEntry(s.shortLabel?.toString() ?: s.id, readable(AppRepo.shortcutIcon(this, s)), short = true, add = if (store.locked) null else add, hold = { _: View -> hold(null, null, null); if (!store.locked) heldMake = make }) { AppRepo.startShortcut(this, s, v ?: content) })
         }
-        if (out.isNotEmpty()) out.add(MenuEntry("", sep = true))
+        if (out.isNotEmpty()) out.add(MenuEntry.LINE)
         return out
     }
 
@@ -2683,7 +2718,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     /** Null for system apps, which can't be uninstalled. */
     private fun uninstallEntry(e: AppEntry): MenuEntry? {
         if (e.info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0) return null
-        return MenuEntry("Uninstall", glyph = "delete", tile = true, danger = true) {
+        return MenuEntry("Uninstall…", glyph = "delete", danger = true) {
             launchFirst(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", e.pkg, null)).putExtra(Intent.EXTRA_USER, e.user))
         }
     }
@@ -2691,15 +2726,23 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     /** Null when the app has no widgets. */
     private fun widgetsEntry(e: AppEntry): MenuEntry? {
         val any = try { awm.getInstalledProvidersForPackage(e.pkg, e.user).isNotEmpty() } catch (_: Exception) { false }
-        return if (any) MenuEntry("Widgets", glyph = "widgets", tile = true) { pickWidget(e) } else null
+        return if (any) MenuEntry("Widgets", glyph = "widgets", away = true) { pickWidget(e) } else null
     }
+
+    private fun iconEntry(e: AppEntry) = MenuEntry("Icon and name", glyph = "palette", away = true) { startActivity(IconsActivity.of(this, e.key)) }
+
+    /** What is needed less often, in a list of its own. Uninstalling is only ever there. */
+    private fun moreEntry(vararg all: MenuEntry?) = MenuEntry("More actions", glyph = "more", into = all.filterNotNull())
+
+    /** While the layout is locked this stands where the sizes and the changes would be. */
+    private fun unlockEntry() = MenuEntry("Unlock layout", glyph = "lock", sub = "To move, resize or remove things") { lock(false) }
 
     private fun hideApp(e: AppEntry, item: Item? = null) {
         store.setHidden(e.key, true)
         val on = item != null && item in store.items
         if (on) { dropItem(item!!); commitRebuild("${e.label} hidden") }
         drawer.rebuild()
-        snack("${e.label} is hidden", "Undo") { store.setHidden(e.key, false); if (on) undo(false); drawer.rebuild() }
+        snack("${e.label} is hidden. Bring it back in App drawer settings", "Undo") { store.setHidden(e.key, false); if (on) undo(false); drawer.rebuild() }
     }
 
     private fun homeMenu(item: Item, v: View) {
@@ -2708,26 +2751,24 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val off = store.locked
         val entries = if (e != null) shortcutEntries(e, v) else ArrayList()
         if (item.type == "folder") {
-            entries.add(MenuEntry("Rename", glyph = "note", tile = true) { renameFolder(item) })
-            if (Folders.shelf(item) == null) entries.add(MenuEntry("Add apps", glyph = "plus", tile = true) { fillFolder(item) })
+            entries.add(MenuEntry("Rename", glyph = "note") { renameFolder(item) })
+            if (Folders.shelf(item) == null) entries.add(MenuEntry("Add apps", glyph = "plus", away = true) { fillFolder(item) })
         }
-        if (!off) entries.add(MenuEntry("Remove", glyph = "remove", tile = true) { removeItem(item) })
+        entries.add(if (off) unlockEntry() else MenuEntry.SIZES)
+        if (item.type == "folder" && !off) entries.add(MenuEntry("Take folder apart", glyph = "grid", sub = "Its apps go on the home screen") { unpack(item) })
         if (e != null) {
             widgetsEntry(e)?.let { entries.add(it) }
-            besideEntry(e)?.let { entries.add(it) }
-            if (!off) entries.add(MenuEntry("Hide", glyph = "hide", tile = true) { hideApp(e, item) })
-            uninstallEntry(e)?.let { entries.add(it) }
-            // Android only lets the owner's own profile be opened this way.
-            if (!e.work) entries.add(MenuEntry("Notification settings", glyph = "bell") {
-                launchFirst(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, e.pkg))
-            })
-            entries.add(MenuEntry("Icon and name", glyph = "palette") { startActivity(IconsActivity.of(this, e.key)) })
+            entries.add(moreEntry(besideEntry(e),
+                // Android only lets the owner's own profile be opened this way.
+                if (e.work) null else MenuEntry("Notification settings", glyph = "bell", away = true) {
+                    launchFirst(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, e.pkg))
+                },
+                iconEntry(e), if (off) null else MenuEntry("Hide app", glyph = "hide") { hideApp(e, item) }, MenuEntry.LINE, uninstallEntry(e)))
         }
-        if (item.type == "folder" && !off) entries.add(MenuEntry("Take the folder apart", glyph = "grid", sub = "Its apps go on the home screen") { unpack(item) })
-        if (off) entries.add(MenuEntry("Unlock the layout", glyph = "lock", sub = "To move, resize or remove things") { lock(false) })
+        if (!off) { entries.add(MenuEntry.LINE); entries.add(MenuEntry("Remove from Home", glyph = "remove") { removeItem(item) }) }
         val own = store.own(item.page)
         fun size(label: String, tier: Int?, w: Int, h: Int) = SizeChoice(label, w, h, if (own || item.type != "app") item.tier == tier else if (tier == null) !item.pinned else item.pinned && item.tier == tier) {
-            if (item.type == "app") pinSize(item, tier) else { item.tier = tier ?: 0; item.base = item.tier; first(keyOf(item)); commitRebuild("${labelFor(item)} resized") }
+            if (item.type == "app") pinSize(item, tier) else { item.tier = tier ?: 0; item.base = item.tier; first(keyOf(item)); if (commitRebuild("${labelFor(item)} resized")) undoSnack("${labelFor(item)} resized") }
         }
         val sizes = if (off) emptyList() else listOfNotNull(size("Small", 0, 1, 1), size("Medium", 1, 2, 1), size("Big", 2, 2, 2), if (own || item.type != "app") null else size("By use", null, 0, 0))
         hold(item, null, v)
@@ -2747,27 +2788,22 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val off = store.locked
         val entries = if (e != null) shortcutEntries(e, v) else ArrayList()
         if (item.type == "folder") {
-            entries.add(MenuEntry("Rename", glyph = "note", tile = true) { renameFolder(item) })
-            if (Folders.shelf(item) == null) entries.add(MenuEntry("Add apps", glyph = "plus", tile = true) { fillFolder(item) })
+            entries.add(MenuEntry("Rename", glyph = "note") { renameFolder(item) })
+            if (Folders.shelf(item) == null) entries.add(MenuEntry("Add apps", glyph = "plus", away = true) { fillFolder(item) })
         }
-        if (!off) {
-            entries.add(MenuEntry("Remove", glyph = "remove", tile = true) { removeItem(item) })
-            entries.add(MenuEntry("Replace", glyph = "swap", tile = true) { pickApp("Replace in dock") { r -> store.items.remove(item); placeApp(r, "dock", slot) } })
-        }
+        entries.add(if (off) unlockEntry() else MenuEntry("Replace", glyph = "swap", away = true) { pickApp("Replace in dock") { r -> store.items.remove(item); placeApp(r, "dock", slot) } })
         if (e != null) {
             widgetsEntry(e)?.let { entries.add(it) }
-            besideEntry(e)?.let { entries.add(it) }
-            uninstallEntry(e)?.let { entries.add(it) }
-            entries.add(MenuEntry("Icon and name", glyph = "palette") { startActivity(IconsActivity.of(this, e.key)) })
+            entries.add(moreEntry(besideEntry(e), iconEntry(e), MenuEntry.LINE, uninstallEntry(e)))
         }
-        if (off) entries.add(MenuEntry("Unlock the layout", glyph = "lock") { lock(false) })
+        if (!off) { entries.add(MenuEntry.LINE); entries.add(MenuEntry("Remove from dock", glyph = "remove") { removeItem(item) }) }
         hold(item, null, v)
         showMenu(AppRepo.rectOf(v), entries, if (e != null) headFor(e) else MenuHead(labelFor(item).ifEmpty { "Dock" }, null, iconFor(item)), lift = v)
     }
 
     /** Sizes to choose from without pulling the frame. */
     private fun boxSizes(item: Item, all: List<Pair<Int, Int>>) = if (store.locked) emptyList() else all.map { (w, h) ->
-        SizeChoice("$w × $h", w, h, item.spanX == w && item.spanY == h) { item.spanX = w; item.spanY = h; first(keyOf(item)); commitRebuild("${labelFor(item).ifEmpty { "Widget" }} resized") }
+        SizeChoice("$w × $h", w, h, item.spanX == w && item.spanY == h) { item.spanX = w; item.spanY = h; first(keyOf(item)); "${labelFor(item).ifEmpty { "Widget" }} resized".let { if (commitRebuild(it)) undoSnack(it) } }
     }
 
     private fun widgetMenu(item: Item, v: View) {
@@ -2775,16 +2811,14 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val info = awm.getAppWidgetInfo(item.widgetId)
         val app = AppRepo.apps.firstOrNull { it.pkg == item.pkg && it.serial == item.user } ?: AppRepo.apps.firstOrNull { it.pkg == item.pkg }
         val entries = ArrayList<MenuEntry>()
-        if (!store.locked) entries.add(MenuEntry("Remove", glyph = "remove", tile = true) { removeItem(item) })
-        if (!store.locked) entries.add(MenuEntry("Stack", glyph = "pages", tile = true) { openStack(item) })
-        if (info?.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0) entries.add(MenuEntry("Set up", glyph = "tune", tile = true) {
+        if (info?.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0) entries.add(MenuEntry("Configure", glyph = "tune", away = true) {
             try { host.startAppWidgetConfigureActivityForResult(this, item.widgetId, 0, REQ_AGAIN, null) } catch (_: Exception) { toast("This widget can't be set up again") }
         })
-        if (app != null) {
-            entries.add(MenuEntry("Open app", icon = null, glyph = "grid", tile = true) { store.bumpLaunch(app.useKey); AppRepo.launch(this, app, v) })
-            entries.add(MenuEntry("More", glyph = "widgets", tile = true) { pickWidget(app) })
-        }
-        if (store.locked) entries.add(MenuEntry("Unlock the layout", glyph = "lock", sub = "To move, resize or remove things") { lock(false) })
+        if (app != null) entries.add(MenuEntry("Open ${app.label}", glyph = "open-app") { store.bumpLaunch(app.useKey); AppRepo.launch(this, app, v) })
+        entries.add(if (store.locked) unlockEntry() else MenuEntry.SIZES)
+        if (!store.locked) entries.add(MenuEntry("Stack widgets and cards", glyph = "layers") { openStack(item) })
+        if (app != null) entries.add(MenuEntry("More from ${app.label}", glyph = "widgets", away = true) { pickWidget(app) })
+        if (!store.locked) { entries.add(MenuEntry.LINE); entries.add(MenuEntry("Remove from Home", glyph = "remove") { removeItem(item) }) }
         hold(item, null, v)
         showMenu(AppRepo.rectOf(v).apply { inset(-dpi(8), -dpi(8)) }, entries,
             MenuHead(try { info?.loadLabel(packageManager) } catch (_: Exception) { null } ?: app?.label ?: "Widget", if (store.locked) app?.label else "Pull the sides for any size", app?.let { IconCache.forApp(this, it, pal, store.themed) } ?: glyphPlate("widgets")) ,
@@ -2819,21 +2853,23 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     /** Asks on the AI page with the user's own key, or in the assistant they use. */
     fun askAi(q: String) {
         if (Models.connected(store).isNotEmpty()) { openAi(); ai.ask(q, true) }
-        else Assistants.chosen(this, store, drawer.model)?.let { Assistants.send(this, it, q) } ?: openAi()
+        else Assistants.chosen(this, store, drawer.model)?.let { Assistants.send(this, it, q) } ?: openAi().also { ai.put(q) }
     }
 
     private fun cardMenu(item: Item, v: CardView) {
         v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         val spec = CardSpec.from(item.data) ?: return
         val entries = ArrayList<MenuEntry>()
-        entries.add(MenuEntry("Edit", glyph = "note", tile = true) { startActivity(MakerActivity.edit(this, item.id)) })
-        entries.add(MenuEntry("Refine", glyph = "spark", tile = true) { startActivity(MakerActivity.edit(this, item.id).putExtra(MakerActivity.TYPE, true)) })
-        if (!store.locked) entries.add(MenuEntry("Stack", glyph = "pages", tile = true) { openStack(item) })
-        if (!store.locked) entries.add(MenuEntry("Remove", glyph = "remove", tile = true) { removeItem(item) })
-        if (store.locked) entries.add(MenuEntry("Unlock the layout", glyph = "lock", sub = "To move, resize or remove things") { lock(false) })
-        val text = when (spec.kind) { CardKind.LIST -> spec.items.joinToString("\n") { (if (it.second) "☑ " else "☐ ") + it.first }; CardKind.NOTE -> spec.text; else -> null }
-        if (text != null) entries.add(MenuEntry("Share", glyph = "share", tile = true) { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) })
+        entries.add(MenuEntry("Edit", glyph = "note", away = true) { startActivity(MakerActivity.edit(this, item.id)) })
+        entries.add(MenuEntry("Refine with AI", glyph = "spark", away = true) { startActivity(MakerActivity.edit(this, item.id).putExtra(MakerActivity.TYPE, true)) })
         if (spec.kind == CardKind.LIST && spec.items.any { it.second }) entries.add(MenuEntry("Clear what is done", glyph = "check") { spec.items = spec.items.filter { !it.second }; item.data = spec.toJson(); if (commitRebuild("Done items cleared")) undoSnack("Done items cleared") })
+        entries.add(if (store.locked) unlockEntry() else MenuEntry.SIZES)
+        val text = when (spec.kind) { CardKind.LIST -> spec.items.joinToString("\n") { (if (it.second) "☑ " else "☐ ") + it.first }; CardKind.NOTE -> spec.text; else -> null }
+        if (text != null) entries.add(MenuEntry("Share", glyph = "share", away = true) { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) })
+        if (!store.locked) {
+            entries.add(MenuEntry("Stack widgets and cards", glyph = "layers") { openStack(item) })
+            entries.add(MenuEntry.LINE); entries.add(MenuEntry("Remove from Home", glyph = "remove") { removeItem(item) })
+        }
         hold(item, null, v)
         showMenu(AppRepo.rectOf(v).apply { inset(-dpi(8), -dpi(8)) }, entries, MenuHead(spec.name(), if (spec.title.isBlank()) "Card" else spec.kind.title, glyphPlate(spec.kind.glyph)),
             boxSizes(item, if (spec.kind.sy == 1) listOf(2 to 1, 3 to 1, 6 to 1, 2 to 2) else listOf(3 to 1, 2 to 2, 3 to 2, 3 to 3, 6 to 2)),
@@ -2847,23 +2883,24 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         val off = store.locked
         val entries = ArrayList<MenuEntry>()
-        if (!off) entries.add(MenuEntry("Edit stack", glyph = "pages", tile = true) { openStack(item) })
+        if (!off) entries.add(MenuEntry("Edit stack", glyph = "layers") { openStack(item) })
         val spec = if (kid.type == "card") CardSpec.from(kid.data) else null
         val app = if (kid.type == "widget") AppRepo.apps.firstOrNull { it.pkg == kid.pkg && it.serial == kid.user } ?: AppRepo.apps.firstOrNull { it.pkg == kid.pkg } else null
-        if (spec != null) entries.add(MenuEntry("Edit card", glyph = "note", tile = true) { startActivity(MakerActivity.edit(this, kid.id)) })
+        if (spec != null) entries.add(MenuEntry("Edit card", glyph = "note", away = true) { startActivity(MakerActivity.edit(this, kid.id)) })
         else {
             val info = awm.getAppWidgetInfo(kid.widgetId)
-            if (info?.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0) entries.add(MenuEntry("Set up", glyph = "tune", tile = true) {
+            if (info?.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0) entries.add(MenuEntry("Configure widget", glyph = "tune", away = true) {
                 try { host.startAppWidgetConfigureActivityForResult(this, kid.widgetId, 0, REQ_AGAIN, null) } catch (_: Exception) { toast("This widget can't be set up again") }
             })
-            if (app != null) entries.add(MenuEntry("Open app", glyph = "grid", tile = true) { store.bumpLaunch(app.useKey); AppRepo.launch(this, app, v) })
+            if (app != null) entries.add(MenuEntry("Open ${app.label}", glyph = "open-app") { store.bumpLaunch(app.useKey); AppRepo.launch(this, app, v) })
         }
         if (!off) {
-            entries.add(MenuEntry("Take out", glyph = "up", tile = true) { takeFromStack(item, kid) })
-            entries.add(MenuEntry("Remove", glyph = "remove", tile = true) { deleteFromStack(item, kid) })
-            entries.add(MenuEntry("Take the stack apart", glyph = "grid", sub = "Everything gets its own place again") { unstack(item) })
-            entries.add(MenuEntry("Remove the whole stack", glyph = "delete", danger = true) { removeItem(item) })
-        } else entries.add(MenuEntry("Unlock the layout", glyph = "lock", sub = "To move, resize or remove things") { lock(false) })
+            entries.add(MenuEntry.SIZES)
+            entries.add(moreEntry(MenuEntry("Take ${labelFor(kid)} out", glyph = "up", sub = "It gets its own place on the page") { takeFromStack(item, kid) },
+                MenuEntry("Remove ${labelFor(kid)}", glyph = "remove") { deleteFromStack(item, kid) },
+                MenuEntry("Take stack apart", glyph = "grid", sub = "Everything gets its own place again") { unstack(item) }))
+            entries.add(MenuEntry.LINE); entries.add(MenuEntry("Remove stack from Home", glyph = "remove") { removeItem(item) })
+        } else entries.add(unlockEntry())
         hold(item, null, v)
         showMenu(AppRepo.rectOf(v).apply { inset(-dpi(8), -dpi(8)) }, entries, MenuHead(labelFor(kid), "${item.kids.indexOf(kid) + 1} of ${item.kids.size} in this stack", partIcon(kid)),
             boxSizes(item, listOf(2 to 2, 3 to 2, 4 to 2, 6 to 2, 6 to 3)), lift = v)
@@ -2967,10 +3004,9 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             override fun holdApp(e: AppEntry, v: View) {
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 val entries = shortcutEntries(e, v)
-                if (!store.locked && Folders.shelf(item) == null) entries.add(MenuEntry("Take out", glyph = "remove", tile = true) { takeOut(item, e.key); commitRebuild("${e.label} taken out"); openAgain(item); undoSnack("${e.label} taken out") })
+                if (!store.locked && Folders.shelf(item) == null) entries.add(MenuEntry("Take out of folder", glyph = "remove") { takeOut(item, e.key); commitRebuild("${e.label} taken out"); openAgain(item); undoSnack("${e.label} taken out") })
                 widgetsEntry(e)?.let { entries.add(it) }
-                besideEntry(e)?.let { entries.add(it) }
-                uninstallEntry(e)?.let { entries.add(it) }
+                entries.add(moreEntry(besideEntry(e), iconEntry(e), MenuEntry.LINE, uninstallEntry(e)))
                 hold(null, e, null); heldFrom = item.takeIf { Folders.shelf(it) == null }
                 val r = (v as AppCell).iconRect(); val o = AppRepo.rectOf(v)
                 showMenu(r.apply { offset(o.left, o.top) }, entries, headFor(e))

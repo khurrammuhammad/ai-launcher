@@ -131,7 +131,7 @@ object Claude {
     /** A failure in words for the user. Never includes the key or the question. */
     private fun plain(e: Exception): Exception = when (e) {
         is AiError -> e
-        is UnauthorizedException -> AiError("Your Claude key wasn't accepted. Check it in AI services", 401)
+        is UnauthorizedException -> AiError("Your Claude key wasn't accepted. Check it in Ask AI settings", 401)
         is PermissionDeniedException -> AiError("Your Claude key isn't allowed to use this model", 403)
         is NotFoundException -> AiError("This model isn't available to your Claude key. Choose another", 404)
         is RateLimitException -> AiError("Too many requests to Claude, or your limit is used up. Try again in a moment", 429)

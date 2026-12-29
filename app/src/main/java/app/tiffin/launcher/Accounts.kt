@@ -206,7 +206,7 @@ object Accounts {
 
     /** The key or pass for a question. It may have to ask the service for a new pass, so call it off the main thread. */
     fun pass(store: Store, s: Service): Pass {
-        if (!plan(store, s)) return Pass(ApiKey.read(store, s) ?: if (s == Service.OWN) "" else throw AiError("Your ${s.title} key is missing. Add it in AI services"), false)
+        if (!plan(store, s)) return Pass(ApiKey.read(store, s) ?: if (s == Service.OWN) "" else throw AiError("Your ${s.title} key is missing. Add it in Ask AI settings"), false)
         synchronized(this) {
             val l = saved(store, s) ?: throw AiError(ended(s), 401)
             if (l.until - System.currentTimeMillis() > 120_000) return Pass(l.access, true)
@@ -214,7 +214,7 @@ object Accounts {
         }
     }
 
-    fun ended(s: Service) = "Your ${s.app} sign-in has ended. Sign in again in AI services"
+    fun ended(s: Service) = "Your ${s.app} sign-in has ended. Sign in again in Ask AI settings"
 
     /** Trades the refresh token for new ones. [keep] is given them, or null when the old one can never work again. */
     fun renew(d: Door, l: Login, keep: (Login?) -> Unit): Login {

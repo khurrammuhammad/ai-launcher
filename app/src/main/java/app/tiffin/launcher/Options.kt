@@ -22,6 +22,7 @@ object Options {
     val all = listOf(
         toggle("themed", "Themed icons", "palette", "themed icons", "matching icons", "monochrome icons", "one colour icons", get = { it.themed }, set = { s, v -> s.themed = v; s.touchDrawer() }),
         toggle("tone", "Colours from the wallpaper", "palette", "colours from the wallpaper", "colors from the wallpaper", "match the wallpaper", "matching colours", "matching colors", get = { it.tone.isNotEmpty() }, set = { s, v -> if (v != s.tone.isNotEmpty()) s.tone = if (v) "auto" else "" }),
+        toggle("plainGlass", "Reduce transparency", "layers", "reduce transparency", "less transparent", "transparency", get = { it.plainGlass }, set = { s, v -> s.plainGlass = v }),
         pick("search", "Search bar", "search", listOf("search bar", "search box", "search pill"), listOf("At the top", "Under the clock", "Above the dock", "At the bottom", "Hidden"), { it.searchPos }, { s, v -> s.searchPos = v.coerceIn(0, 4) }),
         toggle("swipeTypes", "Swipe up to type", "search", "swipe to type", "swipe up to type", "keyboard", get = { it.swipeTypes }, set = { s, v -> s.swipeTypes = v }),
         toggle("locked", "Lock the layout", "lock", "lock the layout", "lock layout", "layout lock", "layout", get = { it.locked }, set = { s, v -> s.locked = v }),

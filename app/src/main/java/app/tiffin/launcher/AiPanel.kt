@@ -15,7 +15,6 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.math.max
 
@@ -54,36 +53,38 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     private val pane = HistoryView(act, look, { open(it) }, { h, v -> chatMenu(h.id, v) }) { fresh() }
     private val main = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val shell = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
-    private val title = text(act, "Ask AI", 21f, look.text, true).apply {
+    private val title = text(act, "", 17f, look.text, true).apply {
         maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(6), 0, act.dpi(6), 0); isAccessibilityHeading = true
         background = ripple(look.press, null, rect(-1, act.dp(16f)))
         setOnClickListener { talk?.let { t -> chatMenu(t.id, this) } }
     }
-    private val chart = iconButton("chart", "Usage and cost", 22) { hideKeyboard(); act.startActivity(Intent(act, UsageActivity::class.java)) }
-    private val gear = iconButton("gear", "AI services", 22) { settings() }
-    private val plus = iconButton("plus", "New chat", 24) { fresh() }
+    private val plus = iconButton("plus", "New chat", 22) { fresh() }.apply { background = disc() }
 
-    private val homeCol = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-    private val home = scroller(homeCol)
-    private val welcome = column(); private val recent = column(); private val sheets = column(); private val apps = column(); private val saved = column(); private val reading = column()
+    private val hero = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; clipChildren = false
+        addView(ImageView(act).apply { setImageDrawable(Prism()) }, LinearLayout.LayoutParams(act.dpi(80), act.dpi(80)))
+        addView(text(act, "Ask AI", 37f, look.text, true).apply { gravity = Gravity.CENTER; letterSpacing = -0.03f; isAccessibilityHeading = true; setPadding(0, act.dpi(12), 0, 0) })
+    }
+    /** Under the box: the prompts that were pinned, or the way to someone who can answer. */
+    private val extras = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(act.dpi(8), 0, act.dpi(8), 0) }
     private val chatCol = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val chat = scroller(chatCol).apply { visibility = GONE }
     private val cards = HashMap<Answer, AnswerCard>()
-    private val jump = iconButton("down", "To the end", 20) { chat.smoothScrollTo(0, chatCol.height) }.apply { background = ripple(look.press, rect(look.strongFill, act.dp(21f))); visibility = GONE; elevation = act.dp(4f) }
+    private val jump = iconButton("down", "To the end", 20) { chat.smoothScrollTo(0, chatCol.height) }.apply { background = ripple(look.press, inside(android.graphics.drawable.LayerDrawable(arrayOf(rect(look.opaque, act.dp(21f)), GlassDrawable(look, act.dp(21f), true, act.dp(1f)))), act.dpi(3))); visibility = GONE; elevation = act.dp(4f) }
     private val over = FrameLayout(act).apply { visibility = GONE; isClickable = true; setBackgroundColor(0x99000000.toInt()); setOnClickListener { shut() } }
 
     private val docRow = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(act.dpi(10), act.dpi(10), act.dpi(2), 0) }
     private val docScroll = HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; visibility = GONE; addView(docRow) }
     private val input = EditText(act).apply {
         background = null
-        hint = "Ask anything"
-        setTextColor(look.text); setHintTextColor(withAlpha(look.text, 0x99))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
+        hint = "Ask anything…"
+        setTextColor(look.text); setHintTextColor(look.muted)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
         gravity = Gravity.TOP or Gravity.START
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
         minLines = 1; maxLines = 7
-        setPadding(act.dpi(18), act.dpi(14), act.dpi(18), act.dpi(6))
+        setPadding(act.dpi(20), act.dpi(18), act.dpi(20), act.dpi(10))
         // A long prompt scrolls inside its own box first.
         setOnTouchListener { v, _ -> if (v.canScrollVertically(1) || v.canScrollVertically(-1)) v.parent.requestDisallowInterceptTouchEvent(true); false }
         addTextChangedListener(object : android.text.TextWatcher {
@@ -92,11 +93,19 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
             override fun afterTextChanged(s: android.text.Editable?) = sendState()
         })
     }
-    private val web = iconButton("web", "Search the web", 21) { store.aiWeb = !store.aiWeb; webState(); act.toast(if (store.aiWeb) "Models search the web when it helps" else "Web search is off") }
+    /** Says that the web is searched, for as long as it is. */
+    private val web = LinearLayout(act).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(8), 0, act.dpi(9), 0)
+        background = slim(withAlpha(ACCENT, 0x2B), 8)
+        addView(ImageView(act).apply { setImageDrawable(Glyph("web", ACCENT)) }, LinearLayout.LayoutParams(act.dpi(16), act.dpi(16)))
+        addView(text(act, "Web", 13f, ACCENT, true).apply { setPadding(act.dpi(5), 0, 0, 0) })
+        contentDescription = "Web search is on. Tap to turn it off"
+        setOnClickListener { setWeb(false) }
+    }
     private val pill = LinearLayout(act).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(8), 0, act.dpi(12), 0)
-        background = ripple(look.press, rect(0x1FFFFFFF, act.dp(19f)), rect(-1, act.dp(19f)))
-        setOnClickListener { if (ready) pick() else settings() }
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(8), 0, act.dpi(8), 0)
+        background = slim(0, 5)
+        setOnClickListener { if (ready) pick() else chooseApp(this) }
     }
     private val sendGlyph = ImageView(act)
     private val go = FrameLayout(act).apply {
@@ -105,51 +114,58 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     }
     /** Without a key the prompt goes to an app. */
     private val toApp = text(act, "", 14.5f, ON_ACCENT, true).apply {
-        gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(act.dpi(14), 0, act.dpi(14), 0); maxWidth = act.dpi(170)
-        background = ripple(0x33000000, rect(ACCENT, act.dp(20f)))
-        setOnClickListener { target?.let { send(it) } }
+        gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(act.dpi(14), 0, act.dpi(14), 0); maxWidth = act.dpi(190)
+        background = slim(ACCENT, 5)
+        setOnClickListener { val page = sheet; if (page != null) { if (input.text.isBlank()) sheet(page) else ask(input.text.toString()) } else target?.let { send(it) } }
     }
-    private val composer = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; background = GlassDrawable(look, act.dp(26f), true, act.dp(1f)) }
+    private val composer = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; background = GlassDrawable(look, act.dp(28f), true, act.dp(1f)); elevation = act.dp(10f); outlineSpotShadowColor = 0x99000000.toInt()
+        outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, act.dp(28f)); o.alpha = 0.5f } } }
+    private val dusk = Dusk()
+    private val stage: AiStage
 
     private val watcher: () -> Unit = { if (!act.isDestroyed) { if (talk == null && wasReady != ready) showHome() else pills(); (over.getChildAt(0) as? ModelPicker)?.refresh() } }
 
     init {
-        setBackgroundColor(0xD60B0E15.toInt())
+        background = dusk
         // Keeps the keyboard away until the box is tapped.
         isFocusableInTouchMode = true
-        val bar = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(6), 0, act.dpi(6), 0) }
-        bar.addView(iconButton("list", "Chats", 23) { if (split && !crowd) { store.sp.edit().putBoolean("aiPane", !paneOn).apply(); arrange() } else history() })
-        bar.addView(title, LinearLayout.LayoutParams(0, act.dpi(44), 1f))
-        bar.addView(chart); bar.addView(gear); bar.addView(plus)
-        main.addView(bar, LinearLayout.LayoutParams(-1, act.dpi(56)))
-        for (v in listOf(welcome, recent, sheets, apps, saved, reading)) homeCol.addView(v, LinearLayout.LayoutParams(-1, -2))
-        val middle = FrameLayout(act)
-        middle.addView(home, LayoutParams(-1, -1)); middle.addView(chat, LayoutParams(-1, -1))
-        middle.addView(jump, LayoutParams(act.dpi(42), act.dpi(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = act.dpi(10) })
-        main.addView(middle, LinearLayout.LayoutParams(-1, 0, 1f))
+        val bar = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(10), 0, act.dpi(10), 0) }
+        bar.addView(iconButton("history", "Chats", 22) { if (split && !crowd) { store.sp.edit().putBoolean("aiPane", !paneOn).apply(); arrange() } else history() }.apply { background = disc() })
+        bar.addView(title, LinearLayout.LayoutParams(0, act.dpi(48), 1f).apply { marginStart = act.dpi(4); marginEnd = act.dpi(4) })
+        bar.addView(plus)
+        bar.addView(iconButton("more", "More", 22) { moreMenu(it) }.apply { background = disc() }, LinearLayout.LayoutParams(act.dpi(48), act.dpi(48)).apply { marginStart = act.dpi(2) })
+        main.addView(bar, LinearLayout.LayoutParams(-1, act.dpi(60)))
+        stage = AiStage(act, hero, chat, composer, extras, jump)
+        main.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
         composer.addView(docScroll, LinearLayout.LayoutParams(-1, -2))
         composer.addView(input, LinearLayout.LayoutParams(-1, -2))
-        val tools = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(6), 0, act.dpi(8), act.dpi(8)) }
-        tools.addView(iconButton("plus", "Add to the question", 24) { addMenu(it) })
-        tools.addView(iconButton("mic", "Speak the question", 21) { act.speakPrompt() })
-        tools.addView(web)
-        val pillBox = FrameLayout(act).apply { addView(pill, LayoutParams(-2, act.dpi(38), Gravity.END or Gravity.CENTER_VERTICAL)) }
-        tools.addView(pillBox, LinearLayout.LayoutParams(0, act.dpi(42), 1f).apply { marginStart = act.dpi(4); marginEnd = act.dpi(8) })
-        tools.addView(go, LinearLayout.LayoutParams(act.dpi(40), act.dpi(40)))
-        tools.addView(toApp, LinearLayout.LayoutParams(-2, act.dpi(40)))
+        // Attach, who answers, speak, send.
+        val tools = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(8), 0, act.dpi(8), act.dpi(7)) }
+        tools.addView(iconButton("plus", "Add to the question", 22) { addMenu(it) }.apply { background = disc() })
+        tools.addView(LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(pill, LinearLayout.LayoutParams(-2, act.dpi(48), 1f).apply { width = 0; weight = 0f })
+            addView(web, LinearLayout.LayoutParams(-2, act.dpi(48)).apply { marginStart = act.dpi(2) })
+        }.let { row -> Hug(act, row, pill) }, LinearLayout.LayoutParams(0, act.dpi(48), 1f))
+        tools.addView(iconButton("mic", "Speak the question", 21) { act.speakPrompt() }.apply { background = disc() })
+        tools.addView(go, LinearLayout.LayoutParams(act.dpi(48), act.dpi(48)).apply { marginStart = act.dpi(2) })
+        tools.addView(toApp, LinearLayout.LayoutParams(-2, act.dpi(48)).apply { marginStart = act.dpi(4) })
         composer.addView(tools, LinearLayout.LayoutParams(-1, -2))
-        main.addView(composer, LinearLayout.LayoutParams(-1, -2))
         shell.addView(pane, LinearLayout.LayoutParams(act.dpi(256), -1))
         shell.addView(main, LinearLayout.LayoutParams(0, -1, 1f))
         addView(shell, LayoutParams(-1, -1)); addView(over, LayoutParams(-1, -1))
         chat.setOnScrollChangeListener { _, _, _, _, _ -> jumpState() }
         listen()
-        arrange(); webState()
+        arrange(); nameChat(); webState()
     }
+
+    private fun disc() = ripple(look.press, inside(GlassDrawable(look, act.dp(21f), false, act.dp(1f)), act.dpi(3)), inside(rect(-1, act.dp(21f)), act.dpi(3)))
+    /** A pill that is lower than the part that can be tapped. */
+    private fun slim(color: Int, gap: Int) = act.slim(look, color, gap)
 
     /** The screen that was opened last is the one that hears about answers. */
     private fun listen() {
-        Talks.onChange = { if (!act.isDestroyed) { pane.refresh(); (over.getChildAt(0) as? HistoryView)?.refresh(); if (talk == null) showRecent(); nameChat() } }
+        Talks.onChange = { if (!act.isDestroyed) { pane.refresh(); (over.getChildAt(0) as? HistoryView)?.refresh(); nameChat() } }
         Runs.onChange = { t, a -> if (t === talk) { cards[a]?.bind(); if (!a.live) { (cards[a]?.parentTurn as? TurnView)?.foot(); sendState() }; jumpState() } }
         Models.watchers.add(watcher)
     }
@@ -157,14 +173,14 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     fun leave() { Models.watchers.remove(watcher) }
 
     private fun column() = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-    private fun scroller(v: View) = ScrollView(act).apply { overScrollMode = OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false; clipToPadding = false; addView(v) }
+    private fun scroller(v: View) = ScrollView(act).apply { overScrollMode = OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false; clipToPadding = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(act.dpi(20)); addView(v) }
 
     fun iconButton(glyph: String, label: String, size: Int, tint: Int = look.sub, tap: (View) -> Unit) = FrameLayout(act).apply {
         addView(ImageView(act).apply { setImageDrawable(Glyph(glyph, tint)) }, LayoutParams(act.dpi(size), act.dpi(size), Gravity.CENTER))
         contentDescription = label; tooltipText = label
-        background = ripple(look.press, null, rect(-1, act.dp(21f)))
+        background = ripple(look.press, null, inside(rect(-1, act.dp(21f)), act.dpi(3)))
         setOnClickListener { tap(this) }
-        layoutParams = LinearLayout.LayoutParams(act.dpi(42), act.dpi(42))
+        layoutParams = LinearLayout.LayoutParams(act.dpi(48), act.dpi(48))
     }
 
     // ---- fitting the screen
@@ -173,54 +189,60 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
 
     fun setSplit(on: Boolean) { split = on; shut(true); arrange(); if (talk != null) showTalk() }
 
-    /** Three answers next to each other need the whole width, so the list of chats opens on top instead. */
-    private val crowd get() = (talk?.turns?.lastOrNull()?.answers?.size ?: 0) >= 3
+    /** Answers next to each other need the whole width, so the list of chats opens on top instead. */
+    private val crowd get() = (talk?.turns?.lastOrNull()?.answers?.size ?: 0) >= 2
 
     private fun arrange() {
         val two = split && paneOn && !crowd
         pane.visibility = if (two) VISIBLE else GONE
         if (two) pane.refresh()
-        recent.visibility = if (two) GONE else VISIBLE
         room()
     }
 
     private fun room() {
         shell.setPadding(0, top, 0, 0)
         pane.setPadding(act.dpi(10), 0, 0, low + act.dpi(10))
-        val wide = resources.displayMetrics.widthPixels - if (pane.visibility == VISIBLE) act.dpi(256) else 0
-        val side = max(act.dpi(14), (wide - act.dpi(660)) / 2)
-        home.setPadding(side, 0, side, act.dpi(16))
-        chat.setPadding(if (columns(talk?.turns?.lastOrNull()) > 1) act.dpi(14) else side, 0, if (columns(talk?.turns?.lastOrNull()) > 1) act.dpi(14) else side, act.dpi(16))
-        (composer.layoutParams as LinearLayout.LayoutParams).setMargins(max(act.dpi(10), side - act.dpi(4)), act.dpi(4), max(act.dpi(10), side - act.dpi(4)), max(low + act.dpi(10), ime + act.dpi(8)))
-        over.setPadding(0, top, 0, max(low, ime))
+        val several = columns(talk?.turns?.lastOrNull()) > 1
+        val side = if (several) act.dpi(14) else max(act.dpi(16), (across() - act.dpi(660)) / 2)
+        chat.setPadding(side, 0, side, act.dpi(16))
+        stage.insets(low, ime)
+        over.setPadding(0, top, 0, if (ime > low) ime else 0); footing()
         shell.requestLayout()
     }
+
+    private fun across() = resources.displayMetrics.widthPixels - if (pane.visibility == VISIBLE) act.dpi(256) else 0
 
     fun setInsets(top: Int, bottom: Int, ime: Int) { this.top = top; low = bottom; this.ime = ime; room() }
 
     /** How many answers stand next to each other. */
-    fun columns(t: Turn?): Int = if (!split || t == null || t.answers.size < 2) 1 else if (t.answers.size == 4) 2 else minOf(t.answers.size, if (pane.visibility == VISIBLE) 2 else 3)
+    fun columns(t: Turn?): Int = if (!split || t == null || t.answers.size < 2) 1 else minOf(if (t.answers.size == 4) 2 else t.answers.size, (across() - act.dpi(28)) / act.dpi(320)).coerceAtLeast(1)
 
-    /** Back closes what lies over the page first. */
-    fun back(): Boolean { if (over.visibility != VISIBLE && editing != null) { stopEditing(); return true }; if (over.visibility != VISIBLE) return false; hideKeyboard(); shut(); return true }
+    /** Back closes what lies over the page first, then the keyboard. What was typed stays. */
+    fun back(): Boolean { if (over.visibility != VISIBLE && ime > low) { hideKeyboard(); return true }; if (over.visibility != VISIBLE && editing != null) { stopEditing(); return true }; if (over.visibility != VISIBLE) return false; hideKeyboard(); shut(); return true }
 
     private fun shut(now: Boolean = false) {
         val v = over.getChildAt(0) ?: return
         fun end() { over.removeAllViews(); over.visibility = GONE; over.alpha = 1f }
         hideKeyboard()
         if (now) { over.animate().cancel(); end(); return }
-        v.animate().translationY(act.dp(40f)).setDuration(130).start()
+        v.animate().translationY(act.dp(24f)).setDuration(130).start()
         over.animate().alpha(0f).setDuration(130).withEndAction { end() }.start()
     }
+
+    /** What lies over the page reaches down to the edge, with its last line above the bar of the phone. */
+    private var sole = 0
+    private fun footing() { over.getChildAt(0)?.let { it.setPadding(it.paddingLeft, it.paddingTop, it.paddingRight, sole + if (ime > low) 0 else low) } }
 
     private fun show(v: View, wide: Int) {
         hideKeyboard(); input.clearFocus()
         over.animate().cancel(); over.removeAllViews(); over.alpha = 0f; over.visibility = VISIBLE
-        v.background = topRound(0xFF171B23.toInt(), act.dp(28f)); v.isClickable = true
+        v.background = topRound(look.opaque, act.dp(28f)); v.isClickable = true
         v.clipToOutline = false
+        sole = v.paddingBottom
         over.addView(v, LayoutParams(if (split) act.dpi(wide) else -1, -1, Gravity.CENTER_HORIZONTAL).apply { topMargin = act.dpi(if (split) 24 else 10) })
-        v.translationY = act.dp(60f)
-        v.animate().translationY(0f).setDuration(240).setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start()
+        footing()
+        v.translationY = if (Feel.calm) 0f else act.dp(24f)
+        v.animate().translationY(0f).setDuration(Feel.PANEL).setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start()
         over.animate().alpha(1f).setDuration(140).start()
     }
 
@@ -238,48 +260,133 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     private fun pills() {
         pill.removeAllViews()
         val l = members; val page = sheet
-        if (!ready) pill.addView(text(act, "Connect", 13.5f, ACCENT, true).apply { setPadding(act.dpi(4), 0, 0, 0) })
+        if (!ready) pill.addView(text(act, "Choose an app", 14f, ACCENT, true).apply { setPadding(act.dpi(4), 0, act.dpi(4), 0); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         else if (page != null) {
             pill.addView(ImageView(act).apply { setImageDrawable(MarkDrawable(page)) }, LinearLayout.LayoutParams(act.dpi(25), act.dpi(25)))
-            pill.addView(text(act, page.app, 13.5f, look.text, true).apply { setPadding(act.dpi(7), 0, act.dpi(6), 0) })
-            pill.addView(ImageView(act).apply { setImageDrawable(Glyph("web", look.sub)) }, LinearLayout.LayoutParams(act.dpi(14), act.dpi(14)).apply { marginEnd = act.dpi(5) })
-            pill.addView(text(act, "▾", 12f, look.sub))
+            pill.addView(ImageView(act).apply { setImageDrawable(Glyph("open", look.sub)) }, LinearLayout.LayoutParams(act.dpi(14), act.dpi(14)).apply { marginStart = act.dpi(5) })
         } else {
-            l.take(4).forEachIndexed { i, p -> p.service?.let { s -> pill.addView(ImageView(act).apply { setImageDrawable(MarkDrawable(s, 0xFF2A2F39.toInt())) }, LinearLayout.LayoutParams(act.dpi(25), act.dpi(25)).apply { if (i > 0) marginStart = -act.dpi(8) }) } }
-            pill.addView(text(act, if (l.isEmpty()) (if (Models.busy()) "Loading models…" else "Choose a model") else if (l.size == 1) l[0].name else "${l.size} models", 13.5f, look.text, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(act.dpi(7), 0, act.dpi(5), 0) }, LinearLayout.LayoutParams(-2, -2, 1f))
-            pill.addView(text(act, "▾", 12f, look.sub))
+            // Two marks at most, so that how many there are can still be read.
+            l.distinctBy { it.service }.take(2).forEachIndexed { i, p -> p.service?.let { s -> pill.addView(ImageView(act).apply { setImageDrawable(MarkDrawable(s, look.opaque)) }, LinearLayout.LayoutParams(act.dpi(23), act.dpi(23)).apply { if (i > 0) marginStart = -act.dpi(9) }) } }
+            pill.addView(text(act, if (l.isEmpty()) (if (Models.busy()) "Loading models…" else "Choose a model") else if (l.size == 1) l[0].name else "${l.size} models", 14f, look.text, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(act.dpi(6), 0, act.dpi(3), 0) }, LinearLayout.LayoutParams(-2, -2, 1f))
+            pill.addView(ImageView(act).apply { setImageDrawable(Glyph("open", look.sub)) }, LinearLayout.LayoutParams(act.dpi(14), act.dpi(14)))
         }
         pill.contentDescription = if (page != null) "Opens in a sheet with ${page.app}. Tap to change" else if (l.isEmpty()) "Choose a model" else "Answered by " + l.joinToString(", ") { it.name } + ". Tap to change"
-        go.visibility = if (ready) VISIBLE else GONE
-        toApp.visibility = if (!ready && target != null) VISIBLE else GONE
-        web.visibility = if (ready && page == null) VISIBLE else GONE
+        toApp.text = if (page != null) "Open ${page.app} in sheet" else "Open in ${target?.label}"
+        // The app is on the button itself, and another one is a tap away under the box.
+        pill.visibility = if (!ready && target != null) GONE else VISIBLE
+        webState()
         sendState()
     }
 
-    private fun webState() {
-        (web.getChildAt(0) as ImageView).setImageDrawable(Glyph("web", if (store.aiWeb) ACCENT else look.sub))
-        web.background = ripple(look.press, if (store.aiWeb) rect(withAlpha(ACCENT, 0x2E), act.dp(21f)) else null, rect(-1, act.dp(21f)))
-        web.contentDescription = if (store.aiWeb) "Web search is on" else "Web search is off"; web.isSelected = store.aiWeb
+    private fun webState() { web.visibility = if (ready && sheet == null && store.aiWeb) VISIBLE else GONE }
+
+    private fun setWeb(on: Boolean) {
+        store.aiWeb = on; webState()
+        if (on) act.toast("Models search the web when it helps, which can cost extra") else act.snack("Web search is off", "Turn on", composer) { setWeb(true) }
     }
 
     private fun sendState() {
         val busy = talk?.let { Runs.busy(it) } == true
+        // An answer that is being written can always be stopped.
+        val elsewhere = !busy && (sheet != null || !ready && target != null)
+        go.visibility = if (elsewhere) GONE else VISIBLE; toApp.visibility = if (elsewhere) VISIBLE else GONE
         val any = busy || input.text.isNotBlank() || docs.isNotEmpty()
-        sendGlyph.setImageDrawable(if (busy) StopDrawable(ON_ACCENT) else Glyph("up", if (any) ON_ACCENT else look.sub))
-        go.background = ripple(0x33000000, rect(if (any) ACCENT else 0x1FFFFFFF, act.dp(20f)))
+        sendGlyph.setImageDrawable(if (busy) StopDrawable(ON_ACCENT) else Glyph("up", if (any) ON_ACCENT else withAlpha(look.muted, 0x90)))
+        go.background = ripple(0x33000000, inside(rect(if (any) ACCENT else look.plate, act.dp(21f)), act.dpi(3)))
         go.contentDescription = if (busy) "Stop" else "Send"
-        input.hint = sheet?.let { "Ask ${it.app} in a sheet" } ?: if (talk == null) "Ask anything" else if (members.size > 1) "Ask ${members.size} models" else "Ask a follow-up"
+        go.isEnabled = any; toApp.isEnabled = input.text.isNotBlank() || sheet != null || !ready; toApp.alpha = if (toApp.isEnabled) 1f else 0.5f
+        input.hint = if (sheet == null && members.size > 1 && ready) "Ask ${members.size} models…" else if (talk == null) "Ask anything…" else "Ask a follow-up…"
     }
 
     // ---- what goes with a question
 
-    private fun addMenu(v: View) = act.aiMenu(v, listOf(
-        MenuEntry("Photos", glyph = "image", tile = true) { act.choosePhotos() },
-        MenuEntry("Files", glyph = "folder", tile = true) { act.chooseFiles() },
-        MenuEntry("Paste", glyph = "paste", tile = true) { put(Assistants.fill(act, "{clipboard}"), true) },
-        MenuEntry("Ask in a sheet", glyph = "web") { act.aiMenu(v, Sites.list.map { s -> MenuEntry(s.app, glyph = "web") { sheet(s) } }, null) },
-        MenuEntry("Save as a prompt", glyph = "star") { act.savePrompt(input.text.toString().trim(), null) { showSaved() } },
-    ) + store.prompts.take(4).map { p -> MenuEntry(p.title, glyph = "spark") { put(Assistants.fill(act, p.text)) } }, null)
+    private fun addMenu(v: View) {
+        val page = sheet
+        val files = if (page != null) listOf(MenuEntry("Photos and files", glyph = "image", sub = "They can't go along. Add them on ${page.app}'s own page") { })
+            else if (!ready) listOf(MenuEntry("Photos and files", glyph = "image", sub = "Add them in the app itself, or connect a service") { })
+            else listOf(MenuEntry("Photos", glyph = "image", away = true) { act.choosePhotos() }, MenuEntry("Files", glyph = "folder", away = true) { act.chooseFiles() })
+        act.aiMenu(v, files + listOfNotNull(
+            MenuEntry("Paste", glyph = "paste") { put(Assistants.fill(act, "{clipboard}"), true) },
+            MenuEntry("Saved prompts", glyph = "bookmark", away = true) { prompts() },
+            if (input.text.isNotBlank()) MenuEntry("Save this as a prompt", glyph = "plus") { act.savePrompt(input.text.toString().trim(), null) { showExtras() } } else null,
+            if (ready && page == null) MenuEntry.LINE else null,
+            if (ready && page == null) MenuEntry("Web search", glyph = "web", sub = "Looks things up when it helps. This can cost extra", on = store.aiWeb) { setWeb(!store.aiWeb) } else null), null)
+    }
+
+    /** Everything about Ask AI that isn't needed to ask something. */
+    private fun moreMenu(v: View) {
+        hideKeyboard()
+        val t = talk
+        val all = Assistants.all(act, store, act.shelfModel)
+        act.aiMenu(v, listOfNotNull(
+            if (t != null) MenuEntry("This chat", glyph = "chat", into = chatEntries(t)) else null, if (t != null) MenuEntry.LINE else null,
+            MenuEntry("Saved prompts", glyph = "bookmark", away = true) { prompts() },
+            if (Talks.heads.isEmpty() && store.recentPrompts.isNotEmpty()) MenuEntry("Recent questions", glyph = "history", into = store.recentPrompts.map { s -> MenuEntry(s.replace('\n', ' ')) { put(s) } } + MenuEntry.LINE + MenuEntry("Clear", glyph = "delete") { store.clearRecentPrompts() }) else null,
+            if (store.aiReading) MenuEntry("AI papers and news", glyph = "news", away = true) { reading() } else null,
+            MenuEntry("Usage and cost", glyph = "chart", away = true) { act.startActivity(Intent(act, UsageActivity::class.java)) },
+            MenuEntry.LINE,
+            MenuEntry("Open a service in a sheet", glyph = "web", sub = "Uses a plan you already pay for", into = Sites.list.map { s -> MenuEntry(s.app, MarkDrawable(s), away = true) { sheet(s) } }),
+            if (all.isNotEmpty()) MenuEntry("Send to an app", glyph = "share", sub = "With what is in the box", into = all.take(12).map { e -> MenuEntry(e.label, IconCache.forApp(act, e, act.pal, store.themed), away = true) { send(e) } }) else null,
+            MenuEntry.LINE,
+            MenuEntry("Ask AI settings", glyph = "tune", away = true) { settings() }), null)
+    }
+
+    /** The app that gets the question while no service is connected. */
+    private fun chooseApp(v: View) {
+        val all = Assistants.all(act, store, act.shelfModel)
+        if (all.isEmpty()) { act.toast("No AI apps found. Move one to the AI shelf in the app drawer"); return }
+        act.aiMenu(v, all.take(14).map { e -> MenuEntry(e.label, IconCache.forApp(act, e, act.pal, store.themed), on = e.key == target?.key) { store.aiApp = e.key; showExtras() } }, MenuHead("Choose an app", "It opens with your question"))
+    }
+
+    // ---- lists that open over the page
+
+    private class Listing(val act: HomeActivity, val look: Look, title: String, action: String?, tap: () -> Unit) : LinearLayout(act) {
+        val col = LinearLayout(act).apply { orientation = VERTICAL; setPadding(0, act.dpi(2), 0, act.dpi(20)) }
+        init {
+            orientation = VERTICAL; setPadding(act.dpi(14), act.dpi(12), act.dpi(14), 0)
+            addView(LinearLayout(act).apply {
+                orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(text(act, title, 21f, look.text, true).apply { setPadding(act.dpi(8), 0, 0, 0); isAccessibilityHeading = true }, LayoutParams(0, -2, 1f))
+                if (action != null) addView(text(act, action, 14.5f, ACCENT, true).apply { gravity = Gravity.CENTER; setPadding(act.dpi(14), 0, act.dpi(14), 0); background = ripple(look.press, null, rect(-1, act.dp(24f))); setOnClickListener { tap() } }, LayoutParams(-2, act.dpi(48)))
+            }, LayoutParams(-1, act.dpi(56)))
+            addView(ScrollView(act).apply { overScrollMode = OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false; addView(col) }, LayoutParams(-1, 0, 1f))
+        }
+    }
+
+    private fun prompts() {
+        lateinit var l: Listing
+        fun fill() {
+            l.col.removeAllViews(); showExtras()
+            if (store.prompts.isEmpty()) l.col.addView(text(act, "Save a prompt you use often, and it waits here.", 14.5f, look.sub).apply { setPadding(act.dpi(8), act.dpi(10), act.dpi(8), 0) })
+            else l.col.addView(text(act, "Tap one to put it in the box. Hold it to edit, or to pin it under the box.", 13.5f, look.muted).apply { setPadding(act.dpi(8), 0, act.dpi(8), act.dpi(12)) })
+            for (p in store.prompts) l.col.addView(line(p.title + if (p.pinned) "  ·  Pinned" else "", p.text.replace('\n', ' '), 1, { shut(); put(Assistants.fill(act, p.text)); type() }) { v -> act.promptMenu(p, v) { fill() } })
+        }
+        l = Listing(act, look, "Saved prompts", "New") { act.savePrompt("", null) { fill() } }
+        fill(); show(l, 560)
+    }
+
+    /** The list is only fetched when it is opened. */
+    private fun reading() {
+        val l = Listing(act, look, "AI papers and news", null) {}
+        fun fill() {
+            l.col.removeAllViews()
+            val list = store.stories
+            if (list.isEmpty()) l.col.addView(text(act, if (loading) "Loading…" else "The news isn't available right now.", 14.5f, look.sub).apply { setPadding(act.dpi(8), act.dpi(10), act.dpi(8), 0) })
+            for (s in list) l.col.addView(line(s.title, s.sub, 2, { act.openUrl(s.url) }))
+        }
+        if (!loading && System.currentTimeMillis() - store.sp.getLong("feedTs", 0) > 3_600_000L) {
+            loading = true
+            Thread { val got = Assistants.stories(); act.runOnUiThread { loading = false; if (got.isNotEmpty()) store.stories = got; if (!act.isDestroyed) fill() } }.start()
+        }
+        fill(); show(l, 600)
+    }
+
+    /** Puts the keyboard up for the box. */
+    private fun type() { input.requestFocus(); input.post { act.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(input, 0) } }
+    private var typing = false
+    /** After a tap on Ask AI the box is ready to type in, as soon as the page is there. A swipe only shows the page. */
+    fun typeSoon() { typing = talk == null }
+    fun rested(open: Boolean) { if (open && typing) type(); typing = false }
 
     fun attach(uris: List<Uri>) {
         for (u in uris.take(10 - docs.size)) {
@@ -412,23 +519,29 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     }
 
     /** Has one model make a single answer out of all of them. */
-    fun merge(t: Turn) {
-        val by = t.answers.firstOrNull { it.picked }?.by ?: t.answers.firstOrNull { it.text.isNotBlank() && it.by.service?.wire != Wire.AGENT && it.by.service?.wire != Wire.CURSOR }?.by ?: t.answers.first().by
-        talk?.let { post(it, Turn("Combine the answers", emptyList(), Talk.merge(t)), listOf(by)) }
-    }
+    fun merge(t: Turn) { talk?.let { post(it, Turn("Combine the answers", emptyList(), Talk.merge(t)), listOf(merger(t))) } }
+
+    /** The model that gets all the answers to combine them. */
+    fun merger(t: Turn): Pick = t.answers.firstOrNull { it.picked }?.by ?: t.answers.firstOrNull { it.text.isNotBlank() && it.by.service?.wire != Wire.AGENT && it.by.service?.wire != Wire.CURSOR }?.by ?: t.answers.first().by
+
+    /** Asks somebody else, in place of an answer that didn't come. */
+    fun change(t: Turn, a: Answer) = show(ModelPicker(act, look, emptyList(), "Who should answer instead?") { l ->
+        val new = Answer(l.first()); val i = t.answers.indexOf(a)
+        if (i >= 0) { t.answers[i] = new; talk?.let { Runs.start(act, store, it, new) }; showTalk(t) }
+    }.also { it.done = { shut() }; it.more = { shut(); settings() } }, 600)
 
     fun keep(t: Turn, a: Answer) = act.keepAnswer(if (t.sent != null) talk?.title ?: t.text else t.text.ifBlank { talk?.title ?: "Answer" }, a.text)
 
     fun questionMenu(t: Turn, v: View) = act.aiMenu(v, listOf(
-        MenuEntry("Copy", glyph = "paste", tile = true) { act.copy(t.text) },
-        MenuEntry("Edit", glyph = "note", tile = true) {
+        MenuEntry("Copy", glyph = "copy") { act.copy(t.text) },
+        MenuEntry("Edit", glyph = "note") {
             val c = talk ?: return@MenuEntry
             Runs.stop(c)
             editing = t
             input.setText(t.text); input.setSelection(input.text.length); docs.clear(); docs.addAll(t.docs); showDocs()
             input.requestFocus()
         },
-        MenuEntry("Save", glyph = "star", tile = true) { act.savePrompt(t.text, null) { showSaved() } },
+        MenuEntry("Save as a prompt", glyph = "bookmark") { act.savePrompt(t.text, null) { showExtras() } },
     ), null)
 
     fun fresh() {
@@ -443,19 +556,20 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     }
 
     private fun chatMenu(id: String, v: View) = Talks.get(act, id) { t ->
-        if (t == null) return@get
-        act.aiMenu(v, listOfNotNull(
-            if (t.root in Talks.kept()) MenuEntry("Open the chat this came from", glyph = "branch") { root(t) } else null,
-            MenuEntry(if (t.pinned) "Unpin" else "Pin", glyph = "star", tile = true, on = t.pinned) { t.pinned = !t.pinned; Talks.save(act, store, t) },
-            MenuEntry("Rename", glyph = "note", tile = true) { rename(t) },
-            MenuEntry("Share", glyph = "share", tile = true) { share(t.script()) },
-            MenuEntry("Delete", glyph = "delete", tile = true, danger = true) {
-                val back = Talks.delete(act, id); val here = t === talk
-                if (here) { stopEditing(); talk = null; showHome() }
-                act.snack("Chat deleted", "Undo") { back(); if (here) { talk = t; showTalk() } }
-            }
-        ), MenuHead(t.title, "${t.turns.size} question${if (t.turns.size == 1) "" else "s"}" + t.cost().let { if (it > 0) "  ·  ${Usage.money(it)}" else "" }))
+        if (t != null) act.aiMenu(v, chatEntries(t), MenuHead(t.title, "${t.turns.size} question${if (t.turns.size == 1) "" else "s"}" + t.cost().let { if (it > 0) "  ·  ${Usage.money(it)}" else "" }))
     }
+
+    private fun chatEntries(t: Talk) = listOfNotNull(
+        if (t.root in Talks.kept()) MenuEntry("Open the chat this came from", glyph = "branch") { root(t) } else null,
+        MenuEntry(if (t.pinned) "Unpin" else "Pin", glyph = "bookmark", on = t.pinned) { t.pinned = !t.pinned; Talks.save(act, store, t) },
+        MenuEntry("Rename", glyph = "note") { rename(t) },
+        MenuEntry("Share", glyph = "share", away = true) { share(t.script()) },
+        MenuEntry.LINE,
+        MenuEntry("Delete", glyph = "delete", danger = true) {
+            val back = Talks.delete(act, t.id); val here = t === talk
+            if (here) { stopEditing(); talk = null; showHome() }
+            act.snack("Chat deleted", "Undo") { back(); if (here) { talk = t; showTalk() } }
+        })
 
     private fun rename(t: Talk) {
         val f = EditText(act).apply { setSingleLine(true); setText(t.title); setSelection(text.length); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
@@ -467,13 +581,31 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
 
     private fun history() { show(HistoryView(act, look, { open(it) }, { h, v -> chatMenu(h.id, v) }) { fresh() }.apply { setPadding(act.dpi(14), act.dpi(16), act.dpi(14), 0) }, 560); (over.getChildAt(0) as HistoryView).refresh() }
 
-    private fun nameChat() { val t = talk; title.text = t?.title ?: "Ask AI"; title.isClickable = t != null; title.compoundDrawablePadding = act.dpi(8); title.setCompoundDrawablesRelative(if (t?.branch == true) Glyph("branch", ACCENT).apply { setBounds(0, 0, act.dpi(18), act.dpi(18)) } else null, null, null, null); title.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (t == null) 21f else 17f); gear.visibility = if (t == null) VISIBLE else GONE; chart.visibility = gear.visibility; plus.visibility = if (t == null) GONE else VISIBLE }
+    private fun nameChat() {
+        val t = talk
+        title.text = t?.title ?: ""; title.visibility = if (t == null) INVISIBLE else VISIBLE
+        title.compoundDrawablePadding = act.dpi(8)
+        title.setCompoundDrawablesRelative(if (t?.branch == true) Glyph("branch", ACCENT).apply { setBounds(0, 0, act.dpi(18), act.dpi(18)) } else null, null, null, null)
+        plus.visibility = if (t == null) GONE else VISIBLE
+    }
+
+    /** From the page to ask on to the page to read on, and back. */
+    private fun turnTo(reading: Boolean) {
+        val to = if (reading) 1f else 0f
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (reading) 17f else 20f)
+        input.setPadding(act.dpi(20), act.dpi(if (reading) 14 else 18), act.dpi(20), act.dpi(if (reading) 6 else 10))
+        stage.talk(reading)
+        if (dusk.depth == to) return
+        if (Feel.calm || p < 1f) { dusk.depth = to; return }
+        android.animation.ValueAnimator.ofFloat(dusk.depth, to).apply { duration = Feel.PANEL; addUpdateListener { dusk.depth = it.animatedValue as Float }; start() }
+        if (reading) { chat.alpha = 0f; chat.animate().alpha(1f).setDuration(Feel.PANEL).start() }
+    }
 
     /** Draws the chat again. With [at] that question goes to the top of the page, and the answer is written under it. */
     private fun showTalk(at: Turn? = null, move: Boolean = true) {
         val t = talk ?: return
         arrange(); nameChat(); pills()
-        home.visibility = GONE; chat.visibility = VISIBLE
+        turnTo(true)
         val y = chat.scrollY
         chatCol.removeAllViews(); cards.clear()
         for (q in t.turns) chatCol.addView(TurnView(act, this, look, t, q, columns(q), q === t.turns.last(), cards), LinearLayout.LayoutParams(-1, -2))
@@ -500,9 +632,9 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
 
     private fun showHome() {
         arrange(); nameChat(); pills()
-        chat.visibility = GONE; jump.visibility = GONE; home.visibility = VISIBLE; home.scrollTo(0, 0)
+        jump.visibility = GONE; turnTo(false)
         cards.clear(); chatCol.removeAllViews()
-        showWelcome(); showRecent(); showSheets(); showApps(); showSaved(); showReading()
+        wasReady = ready; showExtras()
     }
 
     /** Brings the page up to date. Called as it starts to slide in. */
@@ -512,91 +644,37 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         Models.refresh(act, store, 6 * 3_600_000L)
         webState()
         if (talk == null) showHome() else { pills(); showTalk(null, false) }
-        if (store.aiReading && !loading && System.currentTimeMillis() - store.sp.getLong("feedTs", 0) > 3_600_000L) {
-            loading = true
-            Thread {
-                val got = Assistants.stories()
-                act.runOnUiThread { loading = false; if (got.isNotEmpty()) store.stories = got; if (!act.isDestroyed && talk == null) showReading() }
-            }.start()
-        }
-    }
-
-    private fun showWelcome() {
-        welcome.removeAllViews(); wasReady = ready
-        if (ready) return
-        welcome.addView(LinearLayout(act).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(act.dpi(18), act.dpi(18), act.dpi(18), act.dpi(16))
-            background = ripple(look.press, GlassDrawable(look, act.dp(24f), true, act.dp(1f)), rect(-1, act.dp(24f)))
-            val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
-            Service.entries.filter { it != Service.OWN }.forEachIndexed { i, s -> row.addView(ImageView(act).apply { setImageDrawable(MarkDrawable(s, 0xFF232833.toInt())) }, LinearLayout.LayoutParams(act.dpi(32), act.dpi(32)).apply { if (i > 0) marginStart = -act.dpi(5) }) }
-            addView(row)
-            addView(text(act, "All your AI models in one place", 18f, look.text, true).apply { setPadding(0, act.dpi(14), 0, act.dpi(6)) })
-            addView(text(act, "Sign in with your ChatGPT plan or Microsoft 365 Copilot, or add your own key for Claude, OpenAI, Gemini, Grok, Meta, Perplexity, OpenRouter, Cursor or TypingMind. Ask one model, or several at once, and read the answers right here.", 14f, look.sub).apply { setLineSpacing(0f, 1.18f) })
-            addView(text(act, "Connect a service", 14.5f, ACCENT, true).apply { setPadding(0, act.dpi(14), 0, 0) })
-            setOnClickListener { settings() }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = act.dpi(6) })
-    }
-
-    private fun showRecent() {
-        recent.removeAllViews()
-        val l = Talks.heads
-        if (l.isNotEmpty()) {
-            recent.addView(head("Recent chats", if (l.size > 3) "See all" else null) { history() })
-            for (h in l.take(3)) recent.addView(line(h.title, h.who + "  ·  " + ago(h.used), 1, { open(h.id) }) { v -> chatMenu(h.id, v) })
-        } else if (!ready) {
-            val r = store.recentPrompts
-            if (r.isEmpty()) return
-            recent.addView(head("Recent", "Clear") { store.clearRecentPrompts(); showRecent() })
-            for (s in r) recent.addView(line(s.replace('\n', ' '), "Tap to use again", 1, { put(s) }))
-        }
-    }
-
-    private fun head(s: String, action: String? = null, tap: () -> Unit = {}) = LinearLayout(act).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        setPadding(act.dpi(8), act.dpi(18), 0, act.dpi(6))
-        addView(text(act, s, 13f, withAlpha(look.text, 0xA8), true), LinearLayout.LayoutParams(0, -2, 1f))
-        if (action != null) addView(text(act, action, 13f, ACCENT, true).apply {
-            setPadding(act.dpi(12), act.dpi(8), act.dpi(12), act.dpi(8)); background = ripple(look.press, null, rect(-1, act.dp(16f))); setOnClickListener { tap() }
-        })
-    }
-
-    /** The services' own pages, for plans that can't be used from another app. */
-    private fun showSheets() {
-        sheets.removeAllViews()
-        sheets.addView(head("Use a plan you already pay for"))
-        val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(act.dpi(8), 0, act.dpi(8), 0) }
-        for (s in Sites.list) row.addView(LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(6), 0, act.dpi(16), 0)
-            background = ripple(look.press, rect(0x1AFFFFFF, act.dp(22f)), rect(-1, act.dp(22f)))
-            addView(ImageView(act).apply { setImageDrawable(MarkDrawable(s)) }, LinearLayout.LayoutParams(act.dpi(30), act.dpi(30)).apply { marginEnd = act.dpi(9) })
-            addView(text(act, s.app, 14.5f, look.text, true))
-            contentDescription = "Open ${s.app} in a sheet"
-            setOnClickListener { sheet(s) }
-        }, LinearLayout.LayoutParams(-2, act.dpi(44)).apply { marginEnd = act.dpi(8) })
-        sheets.addView(HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; addView(row) })
     }
 
     /** Opens the service's page with what is in the box, which stays there until it is sent here or cleared. */
     private fun sheet(s: Service) { hideKeyboard(); Sites.open(act, s, input.text.toString()) }
 
-    fun showApps() {
-        apps.removeAllViews()
-        val list = Assistants.all(act, store, act.shelfModel)
-        target = list.firstOrNull()
-        toApp.text = "Send to ${target?.label}"
+    /** What is under the box: at most two pinned prompts, and without a service the two ways to get an answer. */
+    fun showExtras() {
+        extras.removeAllViews()
+        target = if (ready) null else Assistants.all(act, store, act.shelfModel).firstOrNull()
         pills()
-        apps.addView(head(if (list.isEmpty()) "No AI apps found. Move one to the AI shelf in the app drawer" else if (ready) "Send it to an app instead" else "Tap an app to send it there. Hold to make it the first choice"))
-        val style = DrawerStyle(act, store, act.pal)
-        for (part in list.take(if (ready) 4 else 12).chunked(4)) {
-            val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
-            for (e in part) row.addView(AppCell(act, look).apply {
-                bind(e, style)
-                setOnClickListener { send(e) }
-                setOnLongClickListener { store.aiApp = e.key; showApps(); act.toast("Prompts go to ${e.label} first"); true }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            repeat(4 - part.size) { row.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f)) }
-            apps.addView(row, LinearLayout.LayoutParams(-1, -2))
-        }
+        if (!ready) extras.addView(LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            fun choice(glyph: String, s: String, tap: (View) -> Unit) = addView(text(act, s, 14.5f, look.text, true).apply {
+                gravity = Gravity.CENTER_VERTICAL; maxLines = 1; compoundDrawablePadding = act.dpi(8); setPadding(act.dpi(13), 0, act.dpi(15), 0)
+                setCompoundDrawablesRelative(Glyph(glyph, ACCENT).apply { setBounds(0, 0, act.dpi(18), act.dpi(18)) }, null, null, null)
+                background = ripple(look.press, Inset(GlassDrawable(look, act.dp(21f), false, act.dp(1f)), 0, act.dpi(3)), Inset(rect(-1, act.dp(21f)), 0, act.dpi(3)))
+                setOnClickListener { tap(it) }
+            }, LinearLayout.LayoutParams(-2, act.dpi(48)).apply { setMargins(act.dpi(4), 0, act.dpi(4), 0) })
+            choice("grid", if (target == null) "Choose an app" else "Change app") { chooseApp(it) }
+            choice("spark", "Connect a service") { settings() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = act.dpi(6) })
+        for (p in store.prompts.filter { it.pinned }.take(2)) extras.addView(LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(12), 0, act.dpi(12), 0)
+            background = ripple(look.press, null, rect(-1, act.dp(16f)))
+            addView(ImageView(act).apply { setImageDrawable(Glyph("bookmark", ACCENT)) }, LinearLayout.LayoutParams(act.dpi(20), act.dpi(20)).apply { marginEnd = act.dpi(14) })
+            addView(text(act, p.title, 15.5f, look.text).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(ImageView(act).apply { setImageDrawable(Glyph("insert", look.muted)) }, LinearLayout.LayoutParams(act.dpi(17), act.dpi(17)))
+            contentDescription = "${p.title}. Puts this prompt in the box"
+            setOnClickListener { put(Assistants.fill(act, p.text)); type() }
+            setOnLongClickListener { act.promptMenu(p, it) { showExtras() }; true }
+        }, LinearLayout.LayoutParams(-1, act.dpi(50)))
     }
 
     private fun line(title: String, sub: String, lines: Int, tap: () -> Unit, hold: ((View) -> Unit)? = null): View = LinearLayout(act).apply {
@@ -610,19 +688,22 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = act.dpi(8) }
     }
 
-    fun showSaved() {
-        saved.removeAllViews()
-        saved.addView(head("Saved prompts", "New") { act.savePrompt("", null) { showSaved() } })
-        for (p in store.prompts) saved.addView(line(p.title, p.text.replace('\n', ' '), 1, { put(Assistants.fill(act, p.text)) }) { v -> act.promptMenu(p, v) { showSaved() } })
-    }
-
     private companion object { var now: Talk? = null }
 
-    private fun showReading() {
-        reading.removeAllViews()
-        if (!store.aiReading) return
-        val list = store.stories
-        reading.addView(head(if (list.isEmpty()) (if (loading) "Loading AI news…" else "AI news isn't available right now") else "AI papers and news"))
-        for (s in list) reading.addView(line(s.title, s.sub, 2, { act.openUrl(s.url) }))
+}
+
+/** A row that is as wide as what is in it, until there is no more room. Then [give] gets narrower. */
+@android.annotation.SuppressLint("ViewConstructor")
+private class Hug(ctx: android.content.Context, private val row: LinearLayout, private val give: View) : FrameLayout(ctx) {
+    init { addView(row, LayoutParams(-2, -1)) }
+    override fun onMeasure(ws: Int, hs: Int) {
+        val w = MeasureSpec.getSize(ws); val h = MeasureSpec.getSize(hs)
+        val tall = MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
+        give.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), tall)
+        var rest = 0
+        for (i in 0 until row.childCount) row.getChildAt(i).let { v -> if (v !== give && v.visibility != GONE) { v.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), tall); val m = v.layoutParams as MarginLayoutParams; rest += v.measuredWidth + m.leftMargin + m.rightMargin } }
+        give.layoutParams.width = minOf(give.measuredWidth, maxOf(0, w - rest))
+        row.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), tall)
+        setMeasuredDimension(w, h)
     }
 }

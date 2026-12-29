@@ -25,7 +25,6 @@ import android.widget.LinearLayout
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.materialswitch.MaterialSwitch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDateTime
@@ -387,7 +386,7 @@ class StackSheet(private val act: HomeActivity, private val look: Look, private 
             names.addView(text(act, "Smart order", 15f, look.text))
             names.addView(text(act, "Brings up what fits the moment and what you usually swipe to. Learned on this phone, and only changes while you're away", 12f, withAlpha(look.text, 0xA8)).apply { setPadding(0, act.dpi(2), act.dpi(8), 0) })
             addView(names, LayoutParams(0, -2, 1f))
-            val s = MaterialSwitch(act).apply { isChecked = item.smart; contentDescription = "Smart order"; setOnCheckedChangeListener { _, on -> host.smart(on) } }
+            val s = Switch(act).apply { isChecked = item.smart; contentDescription = "Smart order"; setOnCheckedChangeListener { _, on -> host.smart(on) } }
             addView(s); setOnClickListener { s.toggle() }
         }, LayoutParams(-1, -2).apply { topMargin = act.dpi(8) })
         val row = LinearLayout(act).apply { orientation = HORIZONTAL }
@@ -480,6 +479,6 @@ class StackSheet(private val act: HomeActivity, private val look: Look, private 
 
     fun enter() {
         translationY = act.dp(90f); alpha = 0f
-        animate().alpha(1f).translationY(0f).setDuration(280).setInterpolator(PathInterpolator(0.2f, 1.1f, 0.3f, 1f)).start()
+        animate().alpha(1f).translationY(0f).setDuration(Feel.PANEL).setInterpolator(Feel.ENTER).start()
     }
 }

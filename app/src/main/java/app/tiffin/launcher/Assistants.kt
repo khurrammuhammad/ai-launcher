@@ -8,8 +8,8 @@ import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A prompt kept for later. {clipboard} in the text is swapped for what was copied last. */
-class SavedPrompt(val title: String, val text: String)
+/** A prompt kept for later. {clipboard} in the text is swapped for what was copied last. The [pinned] ones are under the box on the Ask AI page. */
+class SavedPrompt(val title: String, val text: String, val pinned: Boolean = false)
 
 /** One line of the reading list on the AI page. */
 class Story(val title: String, val sub: String, val url: String)
@@ -90,9 +90,9 @@ var Store.aiReading: Boolean
 var Store.prompts: List<SavedPrompt>
     get() = try {
         val a = JSONArray(sp.getString("prompts", null) ?: throw NoSuchElementException())
-        List(a.length()) { a.getJSONObject(it).let { o -> SavedPrompt(o.getString("t"), o.getString("p")) } }
+        List(a.length()) { a.getJSONObject(it).let { o -> SavedPrompt(o.getString("t"), o.getString("p"), o.optBoolean("k")) } }
     } catch (_: Exception) { STARTERS }
-    set(v) = sp.edit().putString("prompts", JSONArray().also { a -> v.forEach { a.put(JSONObject().put("t", it.title).put("p", it.text)) } }.toString()).apply()
+    set(v) = sp.edit().putString("prompts", JSONArray().also { a -> v.forEach { a.put(JSONObject().put("t", it.title).put("p", it.text).apply { if (it.pinned) put("k", true) }) } }.toString()).apply()
 val Store.recentPrompts: List<String>
     get() = try { JSONArray(sp.getString("recentPrompts", "[]")).let { a -> List(a.length()) { a.getString(it) } } } catch (_: Exception) { emptyList() }
 fun Store.addRecentPrompt(s: String) = sp.edit().putString("recentPrompts", JSONArray((listOf(s) + recentPrompts.filter { it != s }).take(5)).toString()).apply()

@@ -179,7 +179,7 @@ object Describe {
     fun <T : Any> request(store: Store, system: String, words: String, form: Map<String, Any>, read: (String) -> T?, done: (T?, String?) -> Unit): () -> Unit {
         val ui = Handler(Looper.getMainLooper())
         val who = store.aiMaker; val s = who?.service
-        if (s == null) { done(null, "Add an AI service first, in Launcher settings › AI services"); return {} }
+        if (s == null) { done(null, "Add an AI service first, in Launcher settings › Ask AI"); return {} }
         val base = Models.base(store, s); val out = Models.find(store, who)?.out ?: 0L
         val line = Line(); val spent = ArrayList<Spent>(); val began = System.currentTimeMillis()
         Thread {

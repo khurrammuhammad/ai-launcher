@@ -11,14 +11,14 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
-/** Launcher settings › AI services: which services are connected, and how they are used. With a "service" extra it is the page of that one. */
+/** Launcher settings › Ask AI: which services are connected, and how they are used. With a "service" extra it is the page of that one. */
 class AnswersActivity : PageActivity() {
     private val one get() = intent.getStringExtra("service")?.let { Service.of(it) }
     private var checking = false
     private var status: String? = null
     private val watcher = { if (!isDestroyed) build() }
 
-    override fun title() = one?.title ?: "AI services"
+    override fun title() = one?.title ?: "Ask AI"
 
     override fun onCreate(b: android.os.Bundle?) {
         super.onCreate(b)
@@ -49,6 +49,7 @@ class AnswersActivity : PageActivity() {
             if (on.isNotEmpty()) link("Create and wallpapers", store.aiMaker?.name ?: "Choose a model") { maker() }
             toggle("Share app names when creating", "So a model can put your apps in folders on the Create with AI page. Work apps are left out", store.aiApps) { store.aiApps = it }
         }
+        card(col, "Reading") { toggle("AI papers and news", "From Hugging Face and Hacker News, fetched when you open them.", store.aiReading) { store.aiReading = it } }
         card(col, "Dictation") {
             val ear = store.aiEar
             link("Who listens", if (ear != null) "${ear.name}. It gets the recording, which goes to Google" else if (Models.on(store, Service.GEMINI)) "Your phone. Gemini hears a lot better" else "Your phone. Connect Gemini to let it listen instead") { listener() }

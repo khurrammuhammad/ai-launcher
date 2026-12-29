@@ -53,29 +53,7 @@ object Flavor {
         return true
     }
 
-    fun settings(act: PageActivity, col: LinearLayout) {
-        val store = act.store
-        fun go(c: Class<*>) = act.startActivity(Intent(act, c))
-        act.card(col, "Quick action") {
-            link("Quick action tile", if (store.qaHidden) "Hidden" else QuickAction.label(store)) { go(QuickActionActivity::class.java) }
-        }
-        act.card(col, "Ask AI page") {
-            link("AI services", Models.connected(store).let { l -> if (l.isEmpty()) "Claude, OpenAI, Gemini, Grok and more, with your own keys" else l.joinToString(", ") { it.title } }) { go(AnswersActivity::class.java) }
-            toggle("AI papers and news", "From Hugging Face and Hacker News, when you open the page", store.aiReading) { store.aiReading = it }
-        }
-        act.card(col, "You") {
-            link("Name in the greeting", store.userName.ifEmpty { "None" }, false) { nameDialog(act) }
-            link("City for weather", if (locationWorks(act)) "Your location" else store.city?.name?.substringBefore(',') ?: "Not set") { go(CityActivity::class.java) }
-        }
-        act.card(col, "AI Launcher") {
-            link("Permissions", "${Ask.entries.count { it.on(act) }} of ${Ask.entries.size} on") { go(PermissionsActivity::class.java) }
-            link("Sync with Google Drive", "Carry your layout over to other phones") { go(SyncActivity::class.java) }
-            link("Backup", "Save or restore your layout and settings") { go(BackupActivity::class.java) }
-            link("About", "Version ${versionOf(act)}") { go(AboutActivity::class.java) }
-        }
-    }
-
-    private fun nameDialog(act: PageActivity) {
+    fun nameDialog(act: PageActivity) {
         val box = FrameLayout(act).apply { setPadding(act.dpi(24), act.dpi(8), act.dpi(24), 0) }
         val input = EditText(act).apply {
             setSingleLine(true); hint = "Your name"; setText(act.store.userName); setSelection(text.length)

@@ -13,22 +13,30 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewOutlineProvider
-import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 
 /**
- * One thing a held item can do. A [tile] is a round button in the row under the name, for what people do most; the
- * others are rows. [add] puts a plus at the end of the row, and [hold] is what holding the row does.
+ * One thing a held item can do, as a row. [add] puts a small button at the end of the row, and [hold] is what holding the
+ * row does. [into] is a list that takes the menu's place, with a way back. [away] marks a row that opens another screen.
+ * [short] is one of an app's own shortcuts: only the first ones show, and the rest go in a list of their own.
  */
 class MenuEntry(
     val label: String, val icon: Drawable? = null, val sep: Boolean = false, val glyph: String? = null, val sub: String? = null,
-    val tile: Boolean = false, val danger: Boolean = false, val on: Boolean = false, val add: (() -> Unit)? = null, val hold: ((View) -> Unit)? = null,
+    val danger: Boolean = false, val on: Boolean = false, val add: (() -> Unit)? = null, val hold: ((View) -> Unit)? = null,
+    val into: List<MenuEntry>? = null, val away: Boolean = false, val short: Boolean = false, val lead: Boolean = false,
+    val addGlyph: String = "plus", val addLabel: String? = null,
     val action: () -> Unit = {}
-)
+) {
+    companion object {
+        /** The line between two groups. */
+        val LINE = MenuEntry("", sep = true)
+        /** Where the sizes and the colours go. Without it they are at the top. */
+        val SIZES = MenuEntry("")
+    }
+}
 
 /** The top of a menu: what is being held. */
 class MenuHead(val title: String, val sub: String? = null, val icon: Drawable? = null, val info: (() -> Unit)? = null)
@@ -39,17 +47,24 @@ class SizeChoice(val label: String, val w: Int, val h: Int, val on: Boolean, val
 /** A colour to choose. 0 is plain glass. */
 class ColourChoice(val color: Int, val name: String, val on: Boolean, val pick: () -> Unit)
 
-const val DANGER = 0xFFFF8A80.toInt()
+const val DANGER = 0xFFFFABA6.toInt()
 
 /** Fills of the parts inside a menu, on top of its glass. */
-fun Look.part() = if (light) 0x0F000000 else 0x17FFFFFF
+fun Look.part() = plate
 
-/** The menu that opens next to what is held. */
+/** The menu that opens next to what is held, and the one for an empty spot. */
 @SuppressLint("ViewConstructor")
-class GlassMenu(ctx: Context, private val look: Look, head: MenuHead?, entries: List<MenuEntry>, sizes: List<SizeChoice>, colours: List<ColourChoice>, private val done: () -> Unit) : ScrollView(ctx) {
-    companion object { const val WIDTH = 304 }
-    val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(10), ctx.dpi(10), ctx.dpi(10), ctx.dpi(10)) }
-    private val danger = if (look.light) 0xFFB3261E.toInt() else DANGER
+class GlassMenu(
+    ctx: Context, private val look: Look, private val head: MenuHead?, private val entries: List<MenuEntry>, private val sizes: List<SizeChoice> = emptyList(),
+    private val colours: List<ColourChoice> = emptyList(), private val shortcuts: Int = 2, private val done: () -> Unit
+) : ScrollView(ctx) {
+    companion object { const val WIDTH = 316 }
+    var list = page()
+        private set
+    /** The place for a menu this tall: its top and its height. */
+    var place: ((Int) -> Pair<Int, Int>)? = null
+    /** Lists that were left for a deeper one, last one on top. */
+    private val trail = ArrayDeque<Pair<String, List<MenuEntry>>>()
 
     init {
         val r = ctx.dp(28f)
@@ -58,83 +73,118 @@ class GlassMenu(ctx: Context, private val look: Look, head: MenuHead?, entries: 
         overScrollMode = OVER_SCROLL_IF_CONTENT_SCROLLS
         outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, r) } }
         clipToOutline = true
-        elevation = ctx.dp(12f)
+        elevation = ctx.dp(18f)
+        outlineSpotShadowColor = 0xB3000000.toInt(); outlineAmbientShadowColor = 0x66000000
         isClickable = true
+        accessibilityPaneTitle = head?.title ?: "Home screen"
         addView(list, LayoutParams(-1, -2))
-        head?.let { header(it) }
-        val tiles = entries.filter { it.tile }
-        if (tiles.isNotEmpty()) buttons(tiles)
-        if (sizes.isNotEmpty()) sizes(sizes)
-        if (colours.isNotEmpty()) colours(colours)
-        // Rows between two dividers share a plate.
-        var plate: LinearLayout? = null
-        for (e in entries) {
-            if (e.tile) continue
-            if (e.sep) { plate = null; continue }
-            val p = plate ?: LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                background = rect(look.part(), ctx.dp(18f))
-                outlineProvider = ViewOutlineProvider.BACKGROUND; clipToOutline = true
-            }.also { plate = it; list.addView(it, LinearLayout.LayoutParams(-1, -2).apply { if (list.childCount > 0) topMargin = ctx.dpi(8) }) }
-            p.addView(row(e), LinearLayout.LayoutParams(-1, ctx.dpi(if (e.sub == null) 48 else 56)))
+        first(list)
+    }
+
+    private fun page() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, context.dpi(8), 0, context.dpi(8)) }
+
+    /** The menu as it opens. */
+    private fun first(to: LinearLayout) {
+        head?.let { header(to, it); line(to) }
+        val short = entries.filter { it.short }
+        val hidden = if (short.size > shortcuts) short.drop(shortcuts).toSet() else emptySet()
+        val shown = entries.filter { it !in hidden }.toMutableList()
+        if (hidden.isNotEmpty()) shown.add(short.size - hidden.size, MenuEntry(if (shortcuts > 0) "All shortcuts" else "Shortcuts", glyph = "apps", into = short))
+        if (MenuEntry.SIZES !in shown) strips(to)
+        rows(to, shown)
+    }
+
+    private fun strips(to: LinearLayout) { if (sizes.isNotEmpty()) sizes(to, sizes); if (colours.isNotEmpty()) colours(to, colours) }
+
+    private fun rows(to: LinearLayout, all: List<MenuEntry>) {
+        // No line at either end, and never two together.
+        var due = false; var any = false
+        for (e in all) {
+            if (e === MenuEntry.SIZES) { if (sizes.isNotEmpty() || colours.isNotEmpty()) { strips(to); any = true; due = false }; continue }
+            if (e.sep) { due = any; continue }
+            if (due) { line(to); due = false }
+            to.addView(row(e), LinearLayout.LayoutParams(-1, -2)); any = true
         }
     }
 
-    private fun header(h: MenuHead) {
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(context.dpi(6), context.dpi(2), 0, context.dpi(4)) }
-        if (h.icon != null) row.addView(ImageView(context).apply { setImageDrawable(h.icon) }, LinearLayout.LayoutParams(context.dpi(42), context.dpi(42)).apply { marginEnd = context.dpi(12) })
+    private fun line(to: LinearLayout) = to.addView(View(context).apply { setBackgroundColor(look.line) }, LinearLayout.LayoutParams(-1, maxOf(1, context.dpi(1) / 2)).apply { setMargins(context.dpi(16), context.dpi(5), context.dpi(16), context.dpi(5)) })
+
+    // ---- going deeper, and back
+
+    private fun open(title: String, all: List<MenuEntry>) { trail.addLast(title to all); swap(1) }
+
+    /** One list back. False when this is the first one. */
+    fun back(): Boolean { if (trail.isEmpty()) return false; trail.removeLast(); swap(-1); return true }
+
+    private fun swap(way: Int) {
+        val to = page()
+        val at = trail.lastOrNull()
+        if (at == null) first(to) else {
+            to.addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(context.dpi(6), 0, context.dpi(16), 0)
+                addView(round("left", "Back") { back() }, LinearLayout.LayoutParams(context.dpi(48), context.dpi(48)))
+                addView(text(context, at.first, 16.5f, look.text, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; isAccessibilityHeading = true }, LinearLayout.LayoutParams(0, -2, 1f))
+            })
+            line(to); rows(to, at.second)
+        }
+        val w = width
+        to.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val (at1, h) = place?.invoke(to.measuredHeight) ?: (y.toInt() to to.measuredHeight)
+        removeAllViews(); list = to; addView(to, LayoutParams(-1, -2)); scrollTo(0, 0)
+        fade(to.measuredHeight > h)
+        val h0 = height; val y0 = translationY; val y1 = (at1 - top).toFloat(); val p = layoutParams
+        fun set(t: Float) { p.height = (h0 + (h - h0) * t).toInt(); layoutParams = p; translationY = y0 + (y1 - y0) * t }
+        if (Feel.calm) set(1f) else {
+            android.animation.ValueAnimator.ofFloat(0f, 1f).apply { duration = 200; interpolator = Feel.ENTER; addUpdateListener { set(it.animatedValue as Float) }; start() }
+            to.alpha = 0f; to.translationX = way * context.dp(24f)
+            to.animate().alpha(1f).translationX(0f).setDuration(200).setInterpolator(Feel.ENTER).start()
+        }
+        to.post { (if (at == null) to.getChildAt(0) else (to.getChildAt(0) as LinearLayout).getChildAt(0))?.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
+    }
+
+    /** A list that is longer than its room fades out at the ends. */
+    fun fade(on: Boolean) { isVerticalFadingEdgeEnabled = on; if (on) setFadingEdgeLength(context.dpi(32)) }
+
+    // ---- the parts
+
+    private fun header(to: LinearLayout, h: MenuHead) {
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = context.dpi(56); setPadding(context.dpi(16), context.dpi(2), context.dpi(8), 0) }
+        if (h.icon != null) row.addView(ImageView(context).apply { setImageDrawable(h.icon) }, LinearLayout.LayoutParams(context.dpi(38), context.dpi(38)).apply { marginEnd = context.dpi(12) })
         val names = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         names.addView(text(context, h.title, 17f, look.text, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; isAccessibilityHeading = true })
-        if (h.sub != null) names.addView(text(context, h.sub, 12.5f, withAlpha(look.text, 0xB4)).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(0, context.dpi(3), 0, 0) })
+        if (h.sub != null) names.addView(text(context, h.sub, 13f, look.muted).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(0, context.dpi(2), 0, 0) })
         row.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
         if (h.info != null) row.addView(round("info", "App info") { done(); h.info.invoke() }, LinearLayout.LayoutParams(context.dpi(48), context.dpi(48)))
-        else row.minimumHeight = context.dpi(48)
-        list.addView(row, LinearLayout.LayoutParams(-1, -2))
+        to.addView(row, LinearLayout.LayoutParams(-1, -2))
     }
 
     private fun round(glyph: String, label: String, tap: () -> Unit) = FrameLayout(context).apply {
-        addView(ImageView(context).apply { setImageDrawable(Glyph(glyph, withAlpha(look.text, 0xC8))) }, LayoutParams(context.dpi(22), context.dpi(22), Gravity.CENTER))
-        background = ripple(look.text, null, rect(Color.WHITE, context.dp(24f)))
+        addView(ImageView(context).apply { setImageDrawable(Glyph(glyph, look.muted)) }, LayoutParams(context.dpi(22), context.dpi(22), Gravity.CENTER))
+        background = ripple(look.press, null, rect(Color.WHITE, context.dp(24f)))
         contentDescription = label
         setOnClickListener { tap() }
     }
 
-    private fun buttons(all: List<MenuEntry>) {
-        // Five fit next to each other; six and more go in two rows.
-        val across = if (all.size <= 5) all.size else 4
-        for (part in all.chunked(across)) {
-            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
-            for (e in part) row.addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, context.dpi(11), 0, context.dpi(9))
-                val tint = if (e.danger) danger else look.text
-                background = ripple(look.text, rect(if (e.on) withAlpha(ACCENT, 0x52) else if (e.danger) withAlpha(danger, 0x24) else look.part(), context.dp(18f)), rect(Color.WHITE, context.dp(18f)))
-                addView(ImageView(context).apply { setImageDrawable(e.icon ?: Glyph(e.glyph ?: "star", tint)) }, LinearLayout.LayoutParams(context.dpi(22), context.dpi(22)))
-                addView(text(context, e.label, 11.5f, tint).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, context.dpi(6), 0, 0) }, LinearLayout.LayoutParams(-1, -2))
-                contentDescription = e.label
-                setOnClickListener { done(); e.action() }
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (e !== part.first()) marginStart = context.dpi(6) })
-            repeat(across - part.size) { row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = context.dpi(6) }) }
-            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (list.childCount > 0) topMargin = context.dpi(8) })
-        }
+    private fun strip(to: LinearLayout) = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL; background = rect(look.plate, context.dp(17f)); setPadding(context.dpi(3), context.dpi(3), context.dpi(3), context.dpi(3))
+        to.addView(this, LinearLayout.LayoutParams(-1, -2).apply { setMargins(context.dpi(12), context.dpi(6), context.dpi(12), context.dpi(6)) })
     }
 
-    private fun sizes(all: List<SizeChoice>) {
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; background = rect(look.part(), context.dp(18f)); setPadding(context.dpi(4), context.dpi(4), context.dpi(4), context.dpi(4)) }
+    private fun sizes(to: LinearLayout, all: List<SizeChoice>) {
+        val row = strip(to)
         for (s in all) row.addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            val ink = if (s.on) ON_ACCENT else look.text
-            background = ripple(look.text, rect(if (s.on) ACCENT else 0, context.dp(15f)), rect(Color.WHITE, context.dp(15f)))
+            val ink = if (s.on) look.onAccent else look.text
+            background = ripple(look.press, rect(if (s.on) look.accent else 0, context.dp(14f)), rect(Color.WHITE, context.dp(14f)))
             addView(ImageView(context).apply { setImageDrawable(if (s.w == 0) Glyph("chart", ink) else CellsDrawable(s.w, s.h, ink)) }, LinearLayout.LayoutParams(context.dpi(30), context.dpi(20)))
-            addView(text(context, s.label, 11.5f, ink, s.on).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, context.dpi(4), 0, 0) })
+            addView(text(context, s.label, 12f, ink, s.on).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, context.dpi(4), 0, 0) })
             contentDescription = "Size: ${s.label}"; isSelected = s.on
             setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); done(); s.pick() }
         }, LinearLayout.LayoutParams(0, context.dpi(52), 1f))
-        list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (list.childCount > 0) topMargin = context.dpi(8) })
     }
 
-    private fun colours(all: List<ColourChoice>) {
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; background = rect(look.part(), context.dp(18f)); setPadding(context.dpi(4), 0, context.dpi(4), 0) }
+    private fun colours(to: LinearLayout, all: List<ColourChoice>) {
+        val row = strip(to)
         for (c in all) row.addView(FrameLayout(context).apply {
             addView(View(context).apply {
                 background = GradientDrawable().apply {
@@ -146,43 +196,53 @@ class GlassMenu(ctx: Context, private val look: Look, head: MenuHead?, entries: 
             contentDescription = c.name; isSelected = c.on
             setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); done(); c.pick() }
         }, LinearLayout.LayoutParams(0, context.dpi(48), 1f))
-        list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (list.childCount > 0) topMargin = context.dpi(8) })
     }
 
     private fun row(e: MenuEntry): View {
-        val tint = if (e.danger) danger else look.text
+        val tint = if (e.danger) look.danger else look.text
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(context.dpi(14), 0, if (e.add != null) 0 else context.dpi(14), 0)
-            background = ripple(look.text, null, rect(Color.WHITE, 0f))
+            minimumHeight = context.dpi(if (e.lead) 60 else if (e.sub == null) 48 else 56)
+            setPadding(context.dpi(if (e.lead) 12 else 16), context.dpi(4), if (e.add != null) context.dpi(8) else context.dpi(16), context.dpi(4))
+            background = ripple(look.press, null, rect(Color.WHITE, 0f))
             contentDescription = if (e.sub == null) e.label else "${e.label}, ${e.sub}"
             isSelected = e.on
-            setOnClickListener { done(); e.action() }
+            setOnClickListener { if (e.into != null) open(e.label, e.into) else { done(); e.action() } }
             if (e.hold != null) setOnLongClickListener { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); e.hold.invoke(it); true }
         }
-        val icon = e.icon ?: e.glyph?.let { Glyph(it, tint) }
-        val side = if (e.icon != null) 26 else 21
-        if (icon != null) row.addView(ImageView(context).apply { setImageDrawable(icon) }, LinearLayout.LayoutParams(context.dpi(side), context.dpi(side)).apply { marginEnd = context.dpi(14 + (26 - side) / 2); marginStart = context.dpi((26 - side) / 2) })
+        val icon = e.icon ?: e.glyph?.let { Glyph(it, if (e.lead) look.onAccent else tint) }
+        if (e.lead) row.addView(FrameLayout(context).apply { background = rect(look.accent, context.dp(13f)); addView(ImageView(context).apply { setImageDrawable(icon) }, FrameLayout.LayoutParams(context.dpi(22), context.dpi(22), Gravity.CENTER)) }, LinearLayout.LayoutParams(context.dpi(40), context.dpi(40)).apply { marginEnd = context.dpi(12) })
+        else if (icon != null) {
+            val side = if (e.icon != null) 26 else 21
+            row.addView(ImageView(context).apply { setImageDrawable(icon) }, LinearLayout.LayoutParams(context.dpi(side), context.dpi(side)).apply { marginEnd = context.dpi(14 + (26 - side) / 2); marginStart = context.dpi((26 - side) / 2) })
+        }
         val names = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        names.addView(text(context, e.label, 15f, tint).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-        if (e.sub != null) names.addView(text(context, e.sub, 12f, withAlpha(look.text, 0xA8)).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, context.dpi(2), 0, 0) })
+        names.addView(text(context, e.label, if (e.lead) 16.5f else 15.5f, tint, e.lead).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+        if (e.sub != null) names.addView(text(context, e.sub, 12.5f, look.muted).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(0, context.dpi(2), 0, 0) })
         row.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
-        if (e.on) row.addView(ImageView(context).apply { setImageDrawable(Glyph("check", if (look.light) 0xFF2F62B0.toInt() else ACCENT)) }, LinearLayout.LayoutParams(context.dpi(20), context.dpi(20)))
-        if (e.add != null) row.addView(round("plus", "Add ${e.label} to the home screen") { done(); e.add.invoke() }, LinearLayout.LayoutParams(context.dpi(48), context.dpi(48)))
+        if (e.on) row.addView(ImageView(context).apply { setImageDrawable(Glyph("check", look.accent)) }, LinearLayout.LayoutParams(context.dpi(20), context.dpi(20)))
+        if (e.add != null) row.addView(round(e.addGlyph, e.addLabel ?: "Add ${e.label} to Home") { done(); e.add.invoke() }, LinearLayout.LayoutParams(context.dpi(48), context.dpi(48)))
+        else if (e.into != null || e.away) row.addView(ImageView(context).apply { setImageDrawable(Glyph("right", withAlpha(look.muted, 0xB0))) }, LinearLayout.LayoutParams(context.dpi(18), context.dpi(18)))
         return row
     }
 
-    /** Grows out of the thing that is held: [px], [py] is its middle in this view's own pixels. */
+    // ---- coming and going
+
+    /** Opens as one piece from the thing that is held: [px], [py] is its middle in this view's own pixels. */
     fun enter(px: Float, py: Float) {
+        alpha = 0f
+        if (Feel.calm) { animate().alpha(1f).setDuration(90).start(); return }
         pivotX = px.coerceIn(0f, layoutParams.width.toFloat()); pivotY = py.coerceIn(0f, layoutParams.height.toFloat())
-        alpha = 0f; scaleX = 0.7f; scaleY = 0.7f
-        animate().alpha(1f).setDuration(110).start()
-        // A little past its size and back, like something with weight.
-        for (p in listOf(SCALE_X, SCALE_Y)) android.animation.ObjectAnimator.ofFloat(this, p, 0.7f, 1f).apply { duration = 300; interpolator = PathInterpolator(0.25f, 1.35f, 0.45f, 1f); start() }
-        for (i in 0 until list.childCount) list.getChildAt(i).let { v ->
-            v.alpha = 0f; v.translationY = context.dp(10f)
-            v.animate().alpha(1f).translationY(0f).setStartDelay(30L + i * 24L).setDuration(190).setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f)).start()
-        }
+        scaleX = 0.92f; scaleY = 0.92f
+        animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Feel.MENU_IN).setInterpolator(Feel.ENTER).start()
+    }
+
+    /** Comes up a little way from the bottom. */
+    fun rise() {
+        alpha = 0f
+        if (Feel.calm) { animate().alpha(1f).setDuration(90).start(); return }
+        translationY = context.dp(24f)
+        animate().alpha(1f).translationY(0f).setDuration(Feel.PANEL).setInterpolator(Feel.ENTER).start()
     }
 }
 
@@ -201,62 +261,6 @@ class CellsDrawable(private val w: Int, private val h: Int, color: Int) : Drawab
     @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
 
-/** What opens when an empty spot is held: one line to say what you want, and everything the home screen can do. */
-@SuppressLint("ViewConstructor")
-class HomeSheet(ctx: Context, look: Look, hint: String, tiles: List<MenuEntry>, private val done: () -> Unit, describe: () -> Unit, speak: () -> Unit) : LinearLayout(ctx) {
-    init {
-        orientation = VERTICAL
-        val r = ctx.dp(32f)
-        background = GlassDrawable(look, r, strong = true)
-        elevation = ctx.dp(12f)
-        outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, r) } }
-        clipToOutline = true
-        isClickable = true
-        setPadding(ctx.dpi(14), ctx.dpi(14), ctx.dpi(14), ctx.dpi(12))
-        val ask = LinearLayout(ctx).apply {
-            orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(ctx.dpi(16), 0, ctx.dpi(4), 0)
-            background = ripple(look.text, GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0x4D7FA8FF, 0x4DB58CFF, 0x40FF9EC4)).apply { cornerRadius = ctx.dp(26f) }, rect(Color.WHITE, ctx.dp(26f)))
-            contentDescription = hint
-            setOnClickListener { done(); describe() }
-        }
-        ask.addView(ImageView(ctx).apply { setImageDrawable(Glyph("spark", look.text)) }, LayoutParams(ctx.dpi(21), ctx.dpi(21)))
-        ask.addView(TextView(ctx).apply { text = hint; textSize = 15f; setTextColor(look.text); typeface = Fonts.sans; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(ctx.dpi(12), 0, 0, 0) }, LayoutParams(0, -2, 1f))
-        ask.addView(FrameLayout(ctx).apply {
-            addView(ImageView(ctx).apply { setImageDrawable(Glyph("mic", look.text)) }, FrameLayout.LayoutParams(ctx.dpi(21), ctx.dpi(21), Gravity.CENTER))
-            background = ripple(look.text, null, rect(Color.WHITE, ctx.dp(24f)))
-            contentDescription = "Say it"
-            setOnClickListener { done(); speak() }
-        }, LayoutParams(ctx.dpi(48), ctx.dpi(48)))
-        addView(ask, LayoutParams(-1, ctx.dpi(52)).apply { bottomMargin = ctx.dpi(6) })
-        for (part in tiles.chunked(4)) {
-            val row = LinearLayout(ctx).apply { orientation = HORIZONTAL; isBaselineAligned = false }
-            for (e in part) row.addView(LinearLayout(ctx).apply {
-                orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, ctx.dpi(10), 0, ctx.dpi(8))
-                background = ripple(look.text, null, rect(Color.WHITE, ctx.dp(20f)))
-                addView(FrameLayout(ctx).apply {
-                    background = rect(if (e.on) ACCENT else look.part(), ctx.dp(18f))
-                    addView(ImageView(ctx).apply { setImageDrawable(Glyph(e.glyph ?: "star", if (e.on) ON_ACCENT else look.text)) }, FrameLayout.LayoutParams(ctx.dpi(23), ctx.dpi(23), Gravity.CENTER))
-                }, LayoutParams(ctx.dpi(54), ctx.dpi(50)))
-                addView(text(ctx, e.label, 12f, look.text).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(ctx.dpi(2), ctx.dpi(7), ctx.dpi(2), 0) }, LayoutParams(-1, -2))
-                alpha = if (e.sep) 0.38f else 1f
-                isEnabled = !e.sep
-                contentDescription = e.label
-                setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); done(); e.action() }
-            }, LayoutParams(0, -2, 1f))
-            repeat(4 - part.size) { row.addView(View(ctx), LayoutParams(0, 1, 1f)) }
-            addView(row, LayoutParams(-1, -2))
-        }
-    }
-
-    fun enter() {
-        translationY = context.dp(90f); alpha = 0f
-        animate().alpha(1f).translationY(0f).setDuration(280).setInterpolator(PathInterpolator(0.2f, 1.1f, 0.3f, 1f)).start()
-        for (i in 0 until childCount) getChildAt(i).let { v -> v.alpha = 0f; v.scaleX = 0.94f; v.scaleY = 0.94f; v.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(50L + i * 40L).setDuration(200).start() }
-    }
-}
-
 /** A short line at the bottom with something to do about it, such as Undo. */
 @SuppressLint("ViewConstructor")
 class Snack(ctx: Context, s: String, action: String, tap: () -> Unit) : LinearLayout(ctx) {
@@ -265,7 +269,7 @@ class Snack(ctx: Context, s: String, action: String, tap: () -> Unit) : LinearLa
         background = GlassDrawable(Look(false), ctx.dp(26f), strong = true)
         elevation = ctx.dp(8f)
         setPadding(ctx.dpi(20), 0, ctx.dpi(6), 0)
-        addView(text(ctx, s, 14.5f, Color.WHITE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = ctx.dpi(230) })
+        addView(text(ctx, s, 14.5f, Color.WHITE).apply { maxLines = 2; setPadding(0, ctx.dpi(8), 0, ctx.dpi(8)); ellipsize = TextUtils.TruncateAt.END; maxWidth = ctx.dpi(230) })
         addView(text(ctx, action, 14.5f, ACCENT, true).apply {
             gravity = Gravity.CENTER; setPadding(ctx.dpi(16), 0, ctx.dpi(16), 0)
             background = ripple(ACCENT, null, rect(Color.WHITE, ctx.dp(22f)))

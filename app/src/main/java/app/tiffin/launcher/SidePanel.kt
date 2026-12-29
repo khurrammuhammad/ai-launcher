@@ -43,6 +43,7 @@ open class SidePanel(ctx: Context, private val fromLeft: Boolean) : FrameLayout(
     fun settle(open: Boolean, vx: Float) {
         anim?.cancel()
         val end = if (open) 1f else 0f
+        if (Feel.calm) { anim = null; set(end); onRest(open); return }
         val from = p
         val w = 19.0
         val v0 = ((if (fromLeft) vx else -vx) / maxOf(1, width)).toDouble().coerceIn(-12.0, 12.0)

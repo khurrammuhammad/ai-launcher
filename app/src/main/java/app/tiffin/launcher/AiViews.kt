@@ -71,7 +71,7 @@ fun docChip(act: HomeActivity, look: Look, d: Doc, drop: (() -> Unit)?): View = 
     if (drop != null) addView(FrameLayout(act).apply {
         addView(ImageView(act).apply { setImageDrawable(act.getDrawable(R.drawable.ic_close)?.mutate()?.apply { setTint(look.sub) }) }, FrameLayout.LayoutParams(act.dpi(16), act.dpi(16), Gravity.CENTER))
         contentDescription = "Remove ${d.name}"; background = ripple(look.press, null, rect(-1, act.dp(20f))); setOnClickListener { drop() }
-    }, LinearLayout.LayoutParams(act.dpi(40), act.dpi(48)))
+    }, LinearLayout.LayoutParams(act.dpi(48), act.dpi(48)))
 }
 
 /** Cuts off what is too long and fades it out at the bottom. */
@@ -111,11 +111,11 @@ class AnswerCard(private val act: HomeActivity, private val page: AiPanel, priva
     private val note = text(act, "", 13f, 0xFFFFCF8A.toInt()).apply { setLineSpacing(0f, 1.12f); setPadding(0, act.dpi(8), 0, 0) }
     private val from = LinearLayout(act).apply { orientation = VERTICAL }
     private val row = LinearLayout(act).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    private val go = text(act, "", 13.5f, ACCENT, true).apply { gravity = Gravity.CENTER; maxLines = 1; visibility = GONE; background = ripple(look.press, rect(0x14FFFFFF, act.dp(18f))); setOnClickListener { page.goOn(turn, a) } }
+    private val go = text(act, "", 13.5f, ACCENT, true).apply { gravity = Gravity.CENTER; maxLines = 1; visibility = GONE; background = act.slim(look, look.plate, 5); setOnClickListener { page.goOn(turn, a) } }
     private val twigs = text(act, "", 13f, ACCENT, true).apply {
         gravity = Gravity.CENTER_VERTICAL; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; visibility = GONE; compoundDrawablePadding = act.dpi(7); setPadding(act.dpi(11), 0, act.dpi(13), 0)
         setCompoundDrawablesRelative(Glyph("branch", ACCENT).apply { setBounds(0, 0, act.dpi(16), act.dpi(16)) }, null, null, null)
-        background = ripple(look.press, rect(withAlpha(ACCENT, 0x1F), act.dp(17f))); setOnClickListener { page.branches(a, it) }
+        background = act.slim(look, withAlpha(ACCENT, 0x1F), 7); setOnClickListener { page.branches(a, it) }
     }
     private var full = false
     private var fromOpen = false
@@ -130,8 +130,8 @@ class AnswerCard(private val act: HomeActivity, private val page: AiPanel, priva
         top.addView(text(act, a.by.name, 14f, look.text, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LayoutParams(0, -2, 1f))
         top.addView(state, LayoutParams(-2, -2).apply { marginStart = act.dpi(8) })
         addView(top, LayoutParams(-1, -2))
-        addView(clip, LayoutParams(-1, -2)); addView(more, LayoutParams(-1, act.dpi(38)))
-        addView(note, LayoutParams(-1, -2)); addView(from, LayoutParams(-1, -2)); addView(twigs, LayoutParams(-2, act.dpi(34)).apply { topMargin = act.dpi(10) }); addView(row, LayoutParams(-1, -2)); addView(go, LayoutParams(-1, act.dpi(38)).apply { bottomMargin = act.dpi(6) })
+        addView(clip, LayoutParams(-1, -2)); addView(more, LayoutParams(-1, act.dpi(48)))
+        addView(note, LayoutParams(-1, -2)); addView(from, LayoutParams(-1, -2)); addView(twigs, LayoutParams(-2, act.dpi(48)).apply { topMargin = act.dpi(4) }); addView(row, LayoutParams(-1, -2)); addView(go, LayoutParams(-1, act.dpi(48)).apply { bottomMargin = act.dpi(6) })
         if (group && !column) { clip.most = act.dpi(if (last) 230 else 120); clip.onCut = { c -> if (!full) more.visibility = if (c) VISIBLE else GONE } }
         bind()
     }
@@ -155,9 +155,9 @@ class AnswerCard(private val act: HomeActivity, private val page: AiPanel, priva
         if (a.live || a.sources.isEmpty()) return
         from.addView(text(act, if (fromOpen) "Hide sources" else "${a.sources.size} source${if (a.sources.size == 1) "" else "s"}", 13f, ACCENT, true).apply {
             gravity = Gravity.CENTER_VERTICAL; setCompoundDrawablesRelative(Glyph("web", ACCENT).apply { setBounds(0, 0, act.dpi(16), act.dpi(16)) }, null, null, null); compoundDrawablePadding = act.dpi(7)
-            setPadding(act.dpi(11), 0, act.dpi(13), 0); background = ripple(look.press, rect(withAlpha(ACCENT, 0x1F), act.dp(16f)))
+            setPadding(act.dpi(11), 0, act.dpi(13), 0); background = act.slim(look, withAlpha(ACCENT, 0x1F), 7)
             setOnClickListener { fromOpen = !fromOpen; bind() }
-        }, LayoutParams(-2, act.dpi(34)).apply { topMargin = act.dpi(12) })
+        }, LayoutParams(-2, act.dpi(48)).apply { topMargin = act.dpi(5) })
         if (fromOpen) a.sources.forEachIndexed { i, s -> from.addView(LinearLayout(act).apply {
             orientation = HORIZONTAL; setPadding(act.dpi(4), act.dpi(9), act.dpi(4), act.dpi(9)); background = ripple(look.press, null, rect(-1, act.dp(12f)))
             val host = android.net.Uri.parse(s.url).host?.removePrefix("www.") ?: ""
@@ -170,17 +170,26 @@ class AnswerCard(private val act: HomeActivity, private val page: AiPanel, priva
     private fun buttons() {
         row.removeAllViews(); go.visibility = GONE
         row.translationX = -act.dp(10f)
-        fun word(s: String, tap: () -> Unit) = row.addView(text(act, s, 13.5f, ACCENT, true).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(act.dpi(12), 0, act.dpi(12), 0); background = ripple(look.press, null, rect(-1, act.dp(18f))); setOnClickListener { tap() } }, LayoutParams(-2, act.dpi(42)))
-        fun icon(g: String, label: String, tap: () -> Unit) = row.addView(page.iconButton(g, label, 19, withAlpha(look.text, 0xB8)) { tap() }, LayoutParams(act.dpi(40), act.dpi(42)))
+        fun word(s: String, glyph: String? = null, tap: () -> Unit) = row.addView(text(act, s, 14f, ACCENT, true).apply {
+            gravity = Gravity.CENTER; maxLines = 1; setPadding(act.dpi(12), 0, act.dpi(12), 0); background = act.slim(look, 0, 4)
+            if (glyph != null) { setCompoundDrawablesRelative(Glyph(glyph, ACCENT).apply { setBounds(0, 0, act.dpi(18), act.dpi(18)) }, null, null, null); compoundDrawablePadding = act.dpi(7) }
+            setOnClickListener { tap() }
+        }, LayoutParams(-2, act.dpi(48)))
+        fun icon(g: String, label: String, tap: (View) -> Unit) = row.addView(page.iconButton(g, label, 20, withAlpha(look.text, 0xC8), tap))
         if (a.live) { if (group) word("Stop") { Runs.stop(a) }; return }
-        if (a.text.isNotEmpty()) {
-            icon("paste", "Copy") { act.copy(a.text) }
-            icon("home", "Keep on the home screen") { page.keep(turn, a) }
-            icon("share", "Share") { page.share(a.text) }
-            icon("branch", "Branch out from here") { page.branch(a) }
+        val words = a.text.isNotEmpty()
+        if (words) {
+            if (column || group) { icon("copy", "Copy") { act.copy(a.text) }; icon("home", "Keep on Home") { page.keep(turn, a) } }
+            else { word("Copy", "copy") { act.copy(a.text) }; word("Keep on Home", "home") { page.keep(turn, a) } }
+            icon("more", "More for this answer") { v -> act.aiMenu(v, listOfNotNull(
+                MenuEntry("Share", glyph = "share", away = true) { page.share(a.text) },
+                MenuEntry("Branch out from here", glyph = "branch", sub = "Goes on in a chat of its own") { page.branch(a) },
+                MenuEntry("Try again", glyph = "refresh") { full = false; page.again(a) },
+                MenuEntry("Change model", glyph = "swap", sub = "Another one answers in its place", away = true) { page.change(turn, a) },
+                if (a.cost != null || a.plan || a.read > 0) MenuEntry("What it took", glyph = "chart") { page.bill(a) } else null), null) }
         }
-        if (a.text.isEmpty()) word("Try again") { page.again(a) } else icon("refresh", "Try again") { full = false; page.again(a) }
-        if (a.note?.contains("AI services") == true) word("Open AI services") { act.startActivity(android.content.Intent(act, AnswersActivity::class.java)) }
+        if (!words) { word("Retry", "refresh") { page.again(a) }; word("Change model", "swap") { page.change(turn, a) } }
+        if (a.note?.let { "Ask AI settings" in it || "AI services" in it } == true) word("Open Ask AI settings") { act.startActivity(android.content.Intent(act, AnswersActivity::class.java)) }
         if (group && a.text.isNotEmpty()) {
             // Next to each other the cards are too narrow for this in the same row.
             if (column) { go.visibility = VISIBLE; go.text = if (a.picked) "Chosen" else "Continue with this"; go.isClickable = !a.picked; go.setTextColor(if (a.picked) look.sub else ACCENT) }
@@ -192,7 +201,7 @@ class AnswerCard(private val act: HomeActivity, private val page: AiPanel, priva
 /** A question with its answers under it, or next to each other where there is room. */
 @SuppressLint("ViewConstructor")
 class TurnView(private val act: HomeActivity, private val page: AiPanel, private val look: Look, private val talk: Talk, private val turn: Turn, across: Int, private val last: Boolean, cards: HashMap<Answer, AnswerCard>) : LinearLayout(act) {
-    private val foot = LinearLayout(act).apply { orientation = HORIZONTAL; setPadding(0, act.dpi(4), 0, act.dpi(6)) }
+    private val foot = LinearLayout(act).apply { orientation = HORIZONTAL; setPadding(0, act.dpi(2), 0, act.dpi(4)) }
 
     init {
         orientation = VERTICAL
@@ -217,7 +226,7 @@ class TurnView(private val act: HomeActivity, private val page: AiPanel, private
             }
             addView(row, LayoutParams(-1, -2).apply { bottomMargin = act.dpi(if (group) 10 else 4) })
         }
-        addView(foot, LayoutParams(-1, -2))
+        addView(HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; addView(foot) }, LayoutParams(-1, -2))
         // What came along ends here, and the branch begins.
         if (talk.branch && talk.turns.indexOf(turn) == talk.kept - 1) addView(LinearLayout(act).apply {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -227,7 +236,7 @@ class TurnView(private val act: HomeActivity, private val page: AiPanel, private
                 gravity = Gravity.CENTER; compoundDrawablePadding = act.dpi(6); setPadding(act.dpi(12), 0, act.dpi(12), 0); contentDescription = "Branched off here. Open the chat it came from"
                 setCompoundDrawablesRelative(Glyph("branch", ACCENT).apply { setBounds(0, 0, act.dpi(15), act.dpi(15)) }, null, null, null)
                 background = ripple(look.press, null, rect(-1, act.dp(18f))); setOnClickListener { page.root(talk) }
-            }, LayoutParams(-2, act.dpi(40)))
+            }, LayoutParams(-2, act.dpi(48)))
             rule()
         }, LayoutParams(-1, -2).apply { topMargin = act.dpi(6) })
         foot()
@@ -241,16 +250,16 @@ class TurnView(private val act: HomeActivity, private val page: AiPanel, private
         if (!last || turn.answers.any { it.live }) return
         fun chip(g: String, s: String, tap: () -> Unit) = foot.addView(text(act, s, 13.5f, look.text, true).apply {
             gravity = Gravity.CENTER; maxLines = 1; setCompoundDrawablesRelative(Glyph(g, ACCENT).apply { setBounds(0, 0, act.dpi(17), act.dpi(17)) }, null, null, null); compoundDrawablePadding = act.dpi(7)
-            setPadding(act.dpi(12), 0, act.dpi(15), 0); background = ripple(look.press, rect(0x1FFFFFFF, act.dp(19f))); setOnClickListener { tap() }
-        }, LayoutParams(-2, act.dpi(38)).apply { marginEnd = act.dpi(8) })
-        if (turn.answers.count { it.text.isNotBlank() } > 1) chip("spark", "Combine") { page.merge(turn) }
+            setPadding(act.dpi(12), 0, act.dpi(15), 0); background = act.slim(look, look.plate, 5); setOnClickListener { tap() }
+        }, LayoutParams(-2, act.dpi(48)).apply { marginEnd = act.dpi(8) })
+        if (turn.answers.count { it.text.isNotBlank() } > 1) chip("spark", "Combine with ${page.merger(turn).name.let { if (it.length > 18) it.take(17).trimEnd() + "…" else it }}") { page.merge(turn) }
         if (turn.answers.size < 6) chip("plus", "Ask another model") { page.another(turn) }
     }
 }
 
 private fun searchBox(act: HomeActivity, look: Look, hint: String, changed: (String) -> Unit) = EditText(act).apply {
     this.hint = hint; setHintTextColor(withAlpha(look.text, 0x90)); setTextColor(look.text); setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setSingleLine(true)
-    background = rect(0x1AFFFFFF, act.dp(22f)); setPadding(act.dpi(16), 0, act.dpi(16), 0); gravity = Gravity.CENTER_VERTICAL
+    background = rect(look.plate, act.dp(24f)); setPadding(act.dpi(16), 0, act.dpi(16), 0); gravity = Gravity.CENTER_VERTICAL
     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
     setCompoundDrawablesRelative(Glyph("search", withAlpha(look.text, 0x90)).apply { setBounds(0, 0, act.dpi(19), act.dpi(19)) }, null, null, null); compoundDrawablePadding = act.dpi(10)
     setOnEditorActionListener { v, _, _ -> v.hideKeyboard(); true }
@@ -282,9 +291,9 @@ class HistoryView(private val act: HomeActivity, private val look: Look, private
         orientation = VERTICAL
         val top = LinearLayout(act).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(text(act, "Chats", 20f, look.text, true).apply { setPadding(act.dpi(8), 0, 0, 0); isAccessibilityHeading = true }, LayoutParams(0, -2, 1f))
-        top.addView(text(act, "New chat", 13.5f, ACCENT, true).apply { gravity = Gravity.CENTER; setPadding(act.dpi(14), 0, act.dpi(14), 0); background = ripple(look.press, null, rect(-1, act.dp(20f))); setOnClickListener { fresh() } }, LayoutParams(-2, act.dpi(42)))
+        top.addView(text(act, "New chat", 13.5f, ACCENT, true).apply { gravity = Gravity.CENTER; setPadding(act.dpi(14), 0, act.dpi(14), 0); background = ripple(look.press, null, rect(-1, act.dp(20f))); setOnClickListener { fresh() } }, LayoutParams(-2, act.dpi(48)))
         addView(top, LayoutParams(-1, act.dpi(56)))
-        addView(searchBox(act, look, "Search chats") { q = it; refresh() }, LayoutParams(-1, act.dpi(44)).apply { bottomMargin = act.dpi(6) })
+        addView(searchBox(act, look, "Search chats") { q = it; refresh() }, LayoutParams(-1, act.dpi(48)).apply { bottomMargin = act.dpi(6) })
         addView(empty, LayoutParams(-1, -2))
         addView(RecyclerView(act).apply { layoutManager = LinearLayoutManager(act); adapter = rows; overScrollMode = OVER_SCROLL_NEVER; itemAnimator = null }, LayoutParams(-1, 0, 1f))
     }
@@ -293,7 +302,7 @@ class HistoryView(private val act: HomeActivity, private val look: Look, private
 
     private fun fill(l: List<TalkHead>) {
         empty.visibility = if (l.isEmpty()) VISIBLE else GONE
-        empty.text = if (q.isNotEmpty()) "Nothing found for “$q”" else if (act.store.aiKeep) "Your chats are kept here, on this phone only." else "Saving chats is off. You can turn it on in AI services."
+        empty.text = if (q.isNotEmpty()) "Nothing found for “$q”" else if (act.store.aiKeep) "Your chats are kept here, on this phone only." else "Saving chats is off. You can turn it on in Ask AI settings."
         val out = ArrayList<() -> View>(); var was = ""
         for (h in l) {
             val day = ago(h.used)
@@ -336,11 +345,11 @@ class ModelPicker(private val act: HomeActivity, private val look: Look, chosen:
         orientation = VERTICAL; setPadding(act.dpi(14), act.dpi(14), act.dpi(14), 0)
         val top = LinearLayout(act).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(LinearLayout(act).apply { orientation = VERTICAL; setPadding(act.dpi(8), 0, 0, 0); addView(text(act, single ?: "Models", 20f, look.text, true).apply { isAccessibilityHeading = true }); addView(state, LayoutParams(-1, -2).apply { topMargin = act.dpi(4) }) }, LayoutParams(0, -2, 1f))
-        fun icon(g: String, label: String, tap: () -> Unit) = top.addView(FrameLayout(act).apply { addView(ImageView(act).apply { setImageDrawable(Glyph(g, look.sub)) }, FrameLayout.LayoutParams(act.dpi(22), act.dpi(22), Gravity.CENTER)); contentDescription = label; background = ripple(look.press, null, rect(-1, act.dp(22f))); setOnClickListener { tap() } }, LayoutParams(act.dpi(44), act.dpi(44)))
+        fun icon(g: String, label: String, tap: () -> Unit) = top.addView(FrameLayout(act).apply { addView(ImageView(act).apply { setImageDrawable(Glyph(g, look.sub)) }, FrameLayout.LayoutParams(act.dpi(22), act.dpi(22), Gravity.CENTER)); contentDescription = label; background = ripple(look.press, null, rect(-1, act.dp(22f))); setOnClickListener { tap() } }, LayoutParams(act.dpi(48), act.dpi(48)))
         icon("refresh", "Refresh the list") { Models.refresh(act, store, 0) }
-        icon("gear", "AI services") { more() }
+        icon("gear", "Ask AI settings") { more() }
         addView(top, LayoutParams(-1, act.dpi(58)))
-        addView(searchBox(act, look, "Search models") { q = it; list() }, LayoutParams(-1, act.dpi(44)))
+        addView(searchBox(act, look, "Search models") { q = it; list() }, LayoutParams(-1, act.dpi(48)))
         addView(HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; addView(tabs) }, LayoutParams(-1, act.dpi(54)))
         addView(RecyclerView(act).apply { layoutManager = LinearLayoutManager(act); adapter = rows; overScrollMode = OVER_SCROLL_NEVER; itemAnimator = null }, LayoutParams(-1, 0, 1f))
         addView(bottom, LayoutParams(-1, act.dpi(48)).apply { setMargins(0, act.dpi(8), 0, act.dpi(12)) })
@@ -354,9 +363,9 @@ class ModelPicker(private val act: HomeActivity, private val look: Look, chosen:
         state.text = if (Models.busy()) "Updating…" else if (bad.isNotEmpty()) bad.first() else Models.updated(store).let { if (it == 0L) "" else "Live  ·  updated ${ago(it)}" }
         tabs.removeAllViews()
         for ((id, name) in listOf("all" to "All", "stars" to "Favourites") + on.map { it.id to it.title }) tabs.addView(text(act, name, 13.5f, if (only == id) ON_ACCENT else look.text, true).apply {
-            gravity = Gravity.CENTER; setPadding(act.dpi(14), 0, act.dpi(14), 0); background = ripple(look.press, rect(if (only == id) ACCENT else 0x1AFFFFFF, act.dp(17f))); isSelected = only == id
+            gravity = Gravity.CENTER; setPadding(act.dpi(14), 0, act.dpi(14), 0); background = act.slim(look, if (only == id) ACCENT else look.plate, 7); isSelected = only == id
             setOnClickListener { only = id; refresh() }
-        }, LayoutParams(-2, act.dpi(34)).apply { marginEnd = act.dpi(8); topMargin = act.dpi(10) })
+        }, LayoutParams(-2, act.dpi(48)).apply { marginEnd = act.dpi(8); topMargin = act.dpi(4) })
         list()
     }
 
@@ -378,10 +387,10 @@ class ModelPicker(private val act: HomeActivity, private val look: Look, chosen:
             if (l.isEmpty() && every.isNotEmpty()) continue
             if (l.isEmpty()) { if (q.isEmpty() && only != "stars") out.add { text(act, Models.trouble[s] ?: if (Models.busy(s)) "Loading ${s.title}…" else "No models from ${s.title}", 13.5f, look.sub).apply { setPadding(act.dpi(10), act.dpi(14), act.dpi(10), act.dpi(10)) } }; continue }
             head("${s.title}  ·  ${every.size}")
-            if (s == Service.OPENAI && Accounts.plan(store, s)) out.add { text(act, "Using ChatGPT plan  ·  Manage usage", 13f, ACCENT, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(10), 0, act.dpi(10), 0); layoutParams = FrameLayout.LayoutParams(-1, act.dpi(38)); background = ripple(look.press, null, rect(-1, act.dp(14f))); setOnClickListener { Sites.show(act, AnswersActivity.USAGE, false) } } }
+            if (s == Service.OPENAI && Accounts.plan(store, s)) out.add { text(act, "Using ChatGPT plan  ·  Manage usage", 13f, ACCENT, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(10), 0, act.dpi(10), 0); layoutParams = FrameLayout.LayoutParams(-1, act.dpi(48)); background = ripple(look.press, null, rect(-1, act.dp(14f))); setOnClickListener { Sites.show(act, AnswersActivity.USAGE, false) } } }
             val short = q.isEmpty() && only == "all" && l.size > 6
             for (m in if (short) l.take(5) else l) { val p = Pick(m.key, Models.show(m)); out.add { row(p, m) } }
-            if (short) out.add { text(act, "All ${every.size} from ${s.title}", 13.5f, ACCENT, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(48), 0, 0, 0); layoutParams = FrameLayout.LayoutParams(-1, act.dpi(42)); background = ripple(look.press, null, rect(-1, act.dp(14f))); setOnClickListener { only = s.id; refresh() } } }
+            if (short) out.add { text(act, "All ${every.size} from ${s.title}", 13.5f, ACCENT, true).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(48), 0, 0, 0); layoutParams = FrameLayout.LayoutParams(-1, act.dpi(48)); background = ripple(look.press, null, rect(-1, act.dp(14f))); setOnClickListener { only = s.id; refresh() } } }
         }
         if (out.isEmpty()) out.add { text(act, if (only == "stars") "Tap the star next to a model to keep it here." else "No model matches “$q”", 14f, look.sub).apply { setPadding(act.dpi(10), act.dpi(18), act.dpi(10), 0) } }
         rows.rows = out
@@ -421,7 +430,7 @@ class ModelPicker(private val act: HomeActivity, private val look: Look, chosen:
         val sub = listOf(m?.price ?: "", room).filter { it.isNotEmpty() }.joinToString("  ·  ").ifEmpty { p.id }
         names.addView(text(act, sub, 12f, withAlpha(look.text, 0x9C)).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, act.dpi(3), 0, 0) })
         addView(names, LayoutParams(0, -2, 1f))
-        fun side(d: Drawable, label: String, tap: () -> Unit) = addView(FrameLayout(act).apply { addView(ImageView(act).apply { setImageDrawable(d) }, FrameLayout.LayoutParams(act.dpi(22), act.dpi(22), Gravity.CENTER)); contentDescription = label; background = ripple(look.press, null, rect(-1, act.dp(20f))); setOnClickListener { tap() } }, LayoutParams(act.dpi(42), act.dpi(46)))
+        fun side(d: Drawable, label: String, tap: () -> Unit) = addView(FrameLayout(act).apply { addView(ImageView(act).apply { setImageDrawable(d) }, FrameLayout.LayoutParams(act.dpi(22), act.dpi(22), Gravity.CENTER)); contentDescription = label; background = ripple(look.press, null, rect(-1, act.dp(20f))); setOnClickListener { tap() } }, LayoutParams(act.dpi(48), act.dpi(48)))
         val star = p.key in store.aiStars
         side(Glyph("star", if (star) 0xFFFFD166.toInt() else withAlpha(look.text, 0x4D)), if (star) "Remove ${p.name} from favourites" else "Add ${p.name} to favourites") { store.aiStars = if (star) store.aiStars - p.key else store.aiStars + p.key; list() }
         if (single == null) side(Glyph(if (on) "done" else "ring", if (on) ACCENT else withAlpha(look.text, 0x80)), if (on) "Take ${p.name} out" else "Add ${p.name} to the group") {

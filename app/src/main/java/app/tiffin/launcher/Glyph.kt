@@ -9,14 +9,19 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.PathParser
 
-/** A one-colour icon drawn from a 24 by 24 path. The shapes are Google's Material icons (Apache License 2.0). */
+/**
+ * A one-colour icon on a 24 by 24 field. Most are thin lines with round ends. The few that are filled are Google's
+ * Material icons (Apache License 2.0).
+ */
 class Glyph(private val name: String, color: Int) : Drawable() {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    private val lines = LINES[name]
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; if (lines != null) { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND } }
     private val path = Path()
 
     override fun onBoundsChange(b: android.graphics.Rect) {
-        path.set(PathParser.createPathFromPathData(PATHS[name] ?: PATHS.getValue("star")))
+        path.set(PathParser.createPathFromPathData(lines ?: PATHS[name] ?: PATHS.getValue("star")))
         path.transform(Matrix().apply { setScale(b.width() / 24f, b.height() / 24f); postTranslate(b.left.toFloat(), b.top.toFloat()) })
+        paint.strokeWidth = b.width() / 24f * (if (name == "more" || name == "apps") 3.2f else 1.75f)
     }
     override fun draw(c: Canvas) = c.drawPath(path, paint)
     override fun setAlpha(a: Int) { paint.alpha = a }
@@ -24,6 +29,72 @@ class Glyph(private val name: String, color: Int) : Drawable() {
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
 
     companion object {
+        private const val CIRCLE = "M21,12a9,9 0,1 1,-18 0a9,9 0,1 1,18 0Z"
+        private val LINES = mapOf(
+            "branch" to "M7 3V21M7 15C13 15 17 13 17 7M14 9.5L17 6.5L20 9.5",
+            "refresh" to "M20.5 4V9.5H15M20 9.5A8.5 8.5 0 1 0 20.3 14.5",
+            "note" to "M4 20L5 15.5L16.5 4A2 2 0 0 1 19.5 4L20 4.5A2 2 0 0 1 20 7.5L8.5 19ZM14 6.5L17.5 10",
+            "scan" to "M4 8V6A2 2 0 0 1 6 4H8M16 4H18A2 2 0 0 1 20 6V8M20 16V18A2 2 0 0 1 18 20H16M8 20H6A2 2 0 0 1 4 18V16M7.5 12H16.5",
+            "check" to "M5 12.5L9.5 17L19 7",
+            "list" to "M9 6H20M9 12H20M9 18H20M4.5 6H4.6M4.5 12H4.6M4.5 18H4.6",
+            "calendar" to "M5 5H19Q21 5 21 7V19Q21 21 19 21H5Q3 21 3 19V7Q3 5 5 5ZM3 10H21M8 3V7M16 3V7",
+            "clock" to "${CIRCLE}M12 7V12L15.5 14",
+            "bolt" to "M14 2L4 14H11L10 22L20 10H13Z",
+            "chat" to "M5 4H19Q21 4 21 6V15Q21 17 19 17H10L5 21V17Q3 17 3 15V6Q3 4 5 4Z",
+            "mail" to "M5 5H19Q21 5 21 7V17Q21 19 19 19H5Q3 19 3 17V7Q3 5 5 5ZM3.5 7L12 13L20.5 7",
+            "call" to "M5 4H9L11 9L8.5 10.5A11 11 0 0 0 13.5 15.5L15 13L20 15V19A2 2 0 0 1 18 21A16 16 0 0 1 3 6A2 2 0 0 1 5 4Z",
+            "person" to "M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8ZM4.5 20.5C5 16.5 8 14.5 12 14.5C16 14.5 19 16.5 19.5 20.5",
+            "card" to "M5 5H19Q21 5 21 7V17Q21 19 19 19H5Q3 19 3 17V7Q3 5 5 5ZM3 10H21M7 15H10",
+            "cart" to "M3 4H5.5L8 15H18L20.5 7H6.5M10 19.5A1 1 0 1 1 8 19.5A1 1 0 1 1 10 19.5ZM18 19.5A1 1 0 1 1 16 19.5A1 1 0 1 1 18 19.5Z",
+            "web" to "${CIRCLE}M3 12H21M12 3C17 8.5 17 15.5 12 21C7 15.5 7 8.5 12 3Z",
+            "place" to "M12 21.5C17 16.5 19.5 13 19.5 9.5A7.5 7.5 0 1 0 4.5 9.5C4.5 13 7 16.5 12 21.5ZM14.7 9.5A2.7 2.7 0 1 1 9.3 9.5A2.7 2.7 0 1 1 14.7 9.5Z",
+            "home" to "M3 10L12 3L21 10V19Q21 21 19 21H14V14H10V21H5Q3 21 3 19Z",
+            "heart" to "M12 20.5C6 16 3 12.8 3 9A4.8 4.8 0 0 1 12 6.7A4.8 4.8 0 0 1 21 9C21 12.8 18 16 12 20.5Z",
+            "book" to "M6.5 3H19V21H6.5A2.5 2.5 0 0 1 4 18.5V5.5A2.5 2.5 0 0 1 6.5 3ZM4 18.5A2.5 2.5 0 0 1 6.5 16H19",
+            "music" to "M9 18V5L20 3V16M9 18A3 3 0 1 1 3 18A3 3 0 1 1 9 18ZM20 16A3 3 0 1 1 14 16A3 3 0 1 1 20 16Z",
+            "chart" to "M5 19V13M12 19V5M19 19V9",
+            "moon" to "M20.8 14.5A9 9 0 0 1 9.5 3.2A9 9 0 1 0 20.8 14.5Z",
+            "plus" to "M12 5V19M5 12H19", "minus" to "M5 12H19", "open-app" to "M13 4H20V11M20 4L11 13M18 14V18Q18 20 16 20H6Q4 20 4 18V8Q4 6 6 6H10", "layers" to "M12 3L21 8L12 13L3 8ZM3 12L12 17L21 12M3 16L12 21L21 16",
+            "work" to "M5 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18V9Q3 7 5 7ZM9 7V5Q9 3.5 10.5 3.5H13.5Q15 3.5 15 5V7M3 12.5H21",
+            "light" to "M10 21H14M9 18V15A6.5 6.5 0 1 1 15 15V18Z",
+            "mic" to "M9 6A3 3 0 0 1 15 6V12A3 3 0 0 1 9 12ZM5 11A7 7 0 0 0 19 11M12 18V22",
+            "paste" to "M8 5H6Q4.5 5 4.5 6.5V19.5Q4.5 21 6 21H18Q19.5 21 19.5 19.5V6.5Q19.5 5 18 5H16M8 3H16V7H8Z",
+            "copy" to "M11 9H19Q21 9 21 11V19Q21 21 19 21H11Q9 21 9 19V11Q9 9 11 9ZM5 15Q3 15 3 13V5Q3 3 5 3H13Q15 3 15 5",
+            "image" to "M6 3H18Q21 3 21 6V18Q21 21 18 21H6Q3 21 3 18V6Q3 3 6 3ZM3 17L8 12L12 16L16 10L21 16M9.5 8A1.5 1.5 0 1 0 6.5 8A1.5 1.5 0 1 0 9.5 8Z",
+            "share" to "M12 15V3M8 7L12 3L16 7M5 12V19Q5 21 7 21H17Q19 21 19 19V12",
+            "search" to "M17.3 10.5A6.8 6.8 0 1 1 3.7 10.5A6.8 6.8 0 1 1 17.3 10.5ZM15.6 15.4L21 21",
+            "tune" to "M4 7H13M18 7H20M4 17H6M11 17H20M18 7A2.5 2.5 0 1 1 13 7A2.5 2.5 0 1 1 18 7ZM11 17A2.5 2.5 0 1 1 6 17A2.5 2.5 0 1 1 11 17Z",
+            "grid" to "M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z",
+            "apps" to "M5 5H5.1M12 5H12.1M19 5H19.1M5 12H5.1M12 12H12.1M19 12H19.1M5 19H5.1M12 19H12.1M19 19H19.1",
+            "delete" to "M3.5 6H20.5M9 6V3H15V6M5.5 6L6.5 21H17.5L18.5 6M10 10V17M14 10V17",
+            "info" to "${CIRCLE}M12 11V17M12 7.2V7.3",
+            "hide" to "M4 4L20 20M9.9 5.3A10 10 0 0 1 12 5C17 5 20.5 9 21.5 12A13 13 0 0 1 19.2 15.7M6.2 7.2A13 13 0 0 0 2.5 12C3.5 15 7 19 12 19A9.7 9.7 0 0 0 16.8 17.7M10 10A2.9 2.9 0 0 0 14 14",
+            "widgets" to "M3 3H10V12H3ZM14 3H21V8H14ZM14 12H21V21H14ZM3 16H10V21H3Z",
+            "bell" to "M4 17C7 14 6 11 6 9A6 6 0 0 1 18 9C18 11 17 14 20 17ZM10 20Q12 23 14 20",
+            "split" to "M5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18V6Q3 4 5 4ZM12 4V20",
+            "lock" to "M7 10H17Q19 10 19 12V19Q19 21 17 21H7Q5 21 5 19V12Q5 10 7 10ZM8 10V7A4 4 0 0 1 16 7V10",
+            "undo" to "M8 4L3.5 8.5L8 13M4 8.5H14A5.5 5.5 0 0 1 14 19.5H10",
+            "redo" to "M16 4L20.5 8.5L16 13M20 8.5H10A5.5 5.5 0 0 0 10 19.5H14",
+            "folder" to "M3 7Q3 5 5 5H9L11.5 8H19Q21 8 21 10V17Q21 19 19 19H5Q3 19 3 17Z",
+            "swap" to "M4 8H19M15 4L19 8L15 12M20 16H5M9 12L5 16L9 20",
+            "up" to "M12 20V4M5 11L12 4L19 11", "down" to "M12 4V20M5 13L12 20L19 13",
+            "pages" to "M2 8L12 3L22 8L12 13ZM2 12L12 17L22 12M2 16L12 21L22 16",
+            "remove" to "${CIRCLE}M8 12H16",
+            "palette" to "M12 3A9 9 0 1 0 12 21C13.5 21 14 20 13.6 18.8C13 17 14 16 15.6 16H18A3 3 0 0 0 21 13C21 7.5 17 3 12 3ZM7.5 12H7.6M9.5 7.5H9.6M14.5 7.5H14.6",
+            "sun" to "M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12ZM12 2V4M12 20V22M2 12H4M20 12H22M5 5L6.5 6.5M17.5 17.5L19 19M5 19L6.5 17.5M17.5 6.5L19 5",
+            "glass" to "M6 3H18M6 21H18M7 3V7C7 9 12 10.5 12 12C12 13.5 7 15 7 17V21M17 3V7C17 9 12 10.5 12 12C12 13.5 17 15 17 17V21",
+            "cloud" to "M7 19A5 5 0 0 1 6.5 9A6 6 0 0 1 18.3 10A4.5 4.5 0 0 1 18.3 19Z",
+            "sync" to "M7 19A5 5 0 0 1 6.5 9A6 6 0 0 1 18.3 10A4.5 4.5 0 0 1 18.3 19M12 21V12M9 15L12 12L15 15",
+            "ring" to CIRCLE, "done" to "${CIRCLE}M8 12.3L10.8 15.1L16 9.5",
+            "history" to "M3 5V10H8M3 10A9 9 0 1 1 4 17M12 7V12L15 14",
+            "more" to "M5 12H5.1M12 12H12.1M19 12H19.1",
+            "bookmark" to "M5 5A2 2 0 0 1 7 3H17A2 2 0 0 1 19 5V21L12 17L5 21Z",
+            "insert" to "M19 19L5 5M5 15V5H15",
+            "right" to "M9 5L16 12L9 19", "left" to "M15 5L8 12L15 19", "open" to "M6 9L12 15L18 9",
+            "close" to "M6 6L18 18M18 6L6 18",
+            "news" to "M3 4H17V19A2 2 0 0 0 21 19V8H17M19 21H6Q3 21 3 18V4M7 9H13M7 13H13M7 17H11",
+            "shield" to "M12 2L4 5V12Q4 18 12 22Q20 18 20 12V5ZM9 12L11 14L15 9",
+        )
         private val PATHS = linkedMapOf(
             "star" to "M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z",
             "branch" to "M14,4l2.29,2.29 -2.88,2.88 1.42,1.42 2.88,-2.88L20,10V4zM10,4H4v6l2.29,-2.29 4.71,4.7V20h2v-8.41l-5.29,-5.3z",

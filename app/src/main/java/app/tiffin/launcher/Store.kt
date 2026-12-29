@@ -64,7 +64,7 @@ class Store private constructor(val ctx: Context) {
     init { reload(); Tone.set(if (tone.isEmpty()) null else toneSeed) }
 
     /** Reads the layout again, for example after a backup was put back. */
-    @Synchronized fun reload() {
+    @Synchronized fun reload() { Feel.solid = plainGlass;
         items.clear()
         try {
             val arr = JSONArray(sp.getString("items", "[]"))
@@ -103,6 +103,11 @@ class Store private constructor(val ctx: Context) {
     var tone: String
         get() = sp.getString("tone", "") ?: ""
         set(v) = sp.edit().putString("tone", v).apply()
+
+    /** Reduce transparency. */
+    var plainGlass: Boolean
+        get() = sp.getBoolean("plainGlass", false)
+        set(v) { sp.edit().putBoolean("plainGlass", v).apply(); Feel.solid = v }
 
     /** What [tone] came to last, so pages opened before the home screen have it too. */
     var toneSeed: Int?

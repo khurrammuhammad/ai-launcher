@@ -493,7 +493,7 @@ object Wires {
             else -> "${s.app} couldn't answer that (error $code)"
         }, code, kind + " " + (e?.say("param") ?: ""))
         return AiError(when {
-            code == 401 || l.contains("api key not valid") || l.contains("incorrect api key") || l.contains("invalid_api_key") -> "Your ${s.title} key wasn't accepted. Check it in AI services"
+            code == 401 || l.contains("api key not valid") || l.contains("incorrect api key") || l.contains("invalid_api_key") -> "Your ${s.title} key wasn't accepted. Check it in Ask AI settings"
             code == 402 || l.contains("insufficient_quota") || l.contains("credit balance") || l.contains("insufficient credits") -> "Your ${s.title} account is out of credit"
             code == 429 -> "Too many requests to ${s.called}, or your limit is used up. Try again in a moment"
             code in 300..399 -> "${s.title} sent this somewhere else, so AI Launcher stopped"
@@ -506,7 +506,7 @@ object Wires {
 
     /** What stops a ChatGPT plan, which can also come up halfway an answer. */
     private fun limits(kind: String): String? = when (kind) {
-        "subscription_sharing_usage_limit_exceeded" -> "You've reached a limit of your ChatGPT plan. See it under Manage usage, in AI services › OpenAI"
+        "subscription_sharing_usage_limit_exceeded" -> "You've reached a limit of your ChatGPT plan. See it under Manage usage, in Ask AI settings › OpenAI"
         "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable" -> "ChatGPT can't check your plan right now. Try again in a moment"
         "subscription_sharing_user_not_eligible" -> "Your ChatGPT account can't be used in other apps. In a Business workspace an admin has to allow it"
         else -> null

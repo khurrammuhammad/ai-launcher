@@ -230,7 +230,7 @@ class PagesView(private val act: HomeActivity, private val shots: MutableList<Bi
         fun addPage()
         fun movePage(from: Int, to: Int)
         fun removePage(i: Int, done: () -> Unit)
-        fun tools(): List<Triple<String, String, () -> Unit>>
+        fun tools(): List<Triple<String, String, (() -> Unit)?>>
         fun leavePages()
     }
 
@@ -258,7 +258,7 @@ class PagesView(private val act: HomeActivity, private val shots: MutableList<Bi
             contentDescription = name
             addView(ImageView(act).apply { setImageDrawable(Glyph(glyph, look.text)); background = rect(0x1FFFFFFF, act.dp(24f)); setPadding(act.dpi(12), act.dpi(12), act.dpi(12), act.dpi(12)) }, LinearLayout.LayoutParams(act.dpi(48), act.dpi(48)))
             addView(text(act, name, 12.5f, look.text).apply { gravity = Gravity.CENTER; setPadding(0, act.dpi(7), 0, 0); maxLines = 1 })
-            setOnClickListener { go() }
+            if (go == null) { alpha = 0.38f; isEnabled = false } else setOnClickListener { go() }
         }, LinearLayout.LayoutParams(0, act.dpi(92), 1f))
         col.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = act.dpi(10) })
         addView(col, LayoutParams(-1, -1))

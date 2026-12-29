@@ -56,9 +56,11 @@ object Found {
     private fun act(k: Class<*>) = { c: Context -> Intent(c, k) }
     private val ours = listOf(
         Own("Launcher settings", "ai launcher preferences options", "tune", page(SettingsActivity.MAIN)), Own("Drawer settings", "app drawer shelves columns work hours", "grid", page(SettingsActivity.DRAWER)),
+        Own("Home screen settings", "size tiles order lock layout dock", "home", page(SettingsActivity.HOME)), Own("Wallpaper & icons settings", "appearance look theme reduce transparency glass studio", "palette", page(SettingsActivity.LOOK)),
+        Own("At a glance", "weather clock greeting rates screen time", "sun", page(SettingsActivity.GLANCE)), Own("News settings", "feed discover topics", "news", page(SettingsActivity.NEWS)),
         Own("Hidden apps", "unhide", "hide", page(SettingsActivity.HIDDEN)), Own("Currencies", "exchange rates money", "swap", page(SettingsActivity.CURRENCIES)),
         Own("Icons", "icon pack themed rename", "palette", act(IconsActivity::class.java)), Own("Search bar settings", "pill lens voice", "search", act(SearchBarActivity::class.java)),
-        Own("Quick actions", "tile", "bolt", act(QuickActionActivity::class.java)), Own("AI services", "answers claude openai chatgpt gemini grok meta perplexity openrouter cursor typingmind ollama api key model chats", "spark", act(AnswersActivity::class.java)), Own("AI usage and cost", "spending tokens money price bill models", "chart", act(UsageActivity::class.java)),
+        Own("Quick actions", "tile", "bolt", act(QuickActionActivity::class.java)), Own("Ask AI settings", "ai services answers claude openai chatgpt gemini grok meta perplexity openrouter cursor typingmind ollama api key model chats", "spark", act(AnswersActivity::class.java)), Own("AI usage and cost", "spending tokens money price bill models", "chart", act(UsageActivity::class.java)),
         Own("City for weather", "location place", "place", act(CityActivity::class.java)), Own("Backup", "restore save layout", "undo", act(BackupActivity::class.java)),
         Own("Sync with Google Drive", "cloud", "cloud", act(SyncActivity::class.java)), Own("AI Launcher permissions", "access", "lock", act(PermissionsActivity::class.java)),
         Own("Create with AI", "card widget countdown list note clock habit new", "spark", act(MakerActivity::class.java)))
