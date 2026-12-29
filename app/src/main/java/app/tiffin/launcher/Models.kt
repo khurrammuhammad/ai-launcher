@@ -88,6 +88,10 @@ var Store.aiWeb: Boolean
 var Store.aiPlan: Boolean
     get() = sp.getBoolean("aiPlan", true)
     set(v) = sp.edit().putBoolean("aiPlan", v).apply()
+/** The service whose page the next question opens in, chosen in place of a model. */
+var Store.aiSheet: Service?
+    get() = sp.getString("aiSheet", null)?.let { Service.of(it) }?.takeIf { it in Sites.picks }
+    set(v) = sp.edit().apply { if (v == null) remove("aiSheet") else putString("aiSheet", v.id) }.apply()
 var Store.aiKeep: Boolean
     get() = sp.getBoolean("aiKeep", true)
     set(v) = sp.edit().putBoolean("aiKeep", v).apply()

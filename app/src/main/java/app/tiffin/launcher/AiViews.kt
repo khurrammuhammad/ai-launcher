@@ -295,11 +295,12 @@ class HistoryView(private val act: HomeActivity, private val look: Look, private
  * it to the ones that answer together. With [single] one tap chooses, and there are no circles.
  */
 @SuppressLint("ViewConstructor")
-class ModelPicker(private val act: HomeActivity, private val look: Look, chosen: List<Pick>, private val single: String?, private val set: (List<Pick>) -> Unit) : LinearLayout(act) {
+class ModelPicker(private val act: HomeActivity, private val look: Look, chosen: List<Pick>, private val single: String?, private var sheet: Service? = null, private val setSheet: (Service) -> Unit = {}, private val give: (List<Pick>) -> Unit) : LinearLayout(act) {
     var done: () -> Unit = {}
     var more: () -> Unit = {}
     private val store = act.store
-    private val sel = LinkedHashSet(chosen)
+    private val sel = LinkedHashSet(if (sheet == null) chosen else emptyList())
+    private val set: (List<Pick>) -> Unit = { sheet = null; give(it) }
     /** What was in use or starred when the list was opened. It stays put while choosing, so rows don't move under the finger. */
     private val near = LinkedHashSet(chosen)
     private val rows = Rows(act)
@@ -349,6 +350,8 @@ class ModelPicker(private val act: HomeActivity, private val look: Look, chosen:
             if (!sorted && all.values.any { it.isNotEmpty() }) { sorted = true; all.values.flatten().filter { it.key in stars }.forEach { near.add(Pick(it.key, Models.show(it))) } }
             if (near.isNotEmpty()) { head("Yours"); near.forEach { p -> out.add { row(p, Models.find(store, p)) } } }
         }
+        val pages = if (single != null || only != "all") emptyList() else Sites.picks.filter { s -> words.all { w -> "${s.title} ${s.about} subscription sheet".contains(w, true) } }
+        if (pages.isNotEmpty()) { head("Your subscriptions"); pages.forEach { s -> out.add { page(s) } } }
         for ((s, every) in all) {
             val l = if (q.isEmpty() && only == "all") every.filter { m -> near.none { it.key == m.key } } else every
             if (l.isEmpty() && every.isNotEmpty()) continue
@@ -363,6 +366,23 @@ class ModelPicker(private val act: HomeActivity, private val look: Look, chosen:
         rows.rows = out
         bottom.visibility = if (single == null && sel.size > 1) VISIBLE else GONE
         bottom.text = "${sel.size} models answer together"
+    }
+
+    /** A service that answers on its own page. It is chosen by itself, since its answer can't be put next to others. */
+    private fun page(s: Service) = LinearLayout(act).apply {
+        orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = act.dpi(58); layoutParams = FrameLayout.LayoutParams(-1, -2)
+        setPadding(act.dpi(8), act.dpi(6), act.dpi(10), act.dpi(6))
+        val on = s == sheet
+        background = ripple(look.press, if (on) rect(withAlpha(ACCENT, 0x22), act.dp(16f)) else null, rect(-1, act.dp(16f)))
+        addView(ImageView(act).apply { setImageDrawable(MarkDrawable(s)) }, LayoutParams(act.dpi(28), act.dpi(28)).apply { marginEnd = act.dpi(12) })
+        addView(LinearLayout(act).apply {
+            orientation = VERTICAL
+            addView(text(act, s.app, 15f, look.text))
+            addView(text(act, "Opens in a sheet, on your own plan", 12f, withAlpha(look.text, 0x9C)).apply { setPadding(0, act.dpi(3), 0, 0) })
+        }, LayoutParams(0, -2, 1f))
+        addView(ImageView(act).apply { setImageDrawable(Glyph(if (on) "done" else "web", if (on) ACCENT else withAlpha(look.text, 0x80))) }, LayoutParams(act.dpi(22), act.dpi(22)))
+        contentDescription = "${s.app}, opens in a sheet" + if (on) ", chosen" else ""
+        setOnClickListener { sheet = s; sel.clear(); setSheet(s); done() }
     }
 
     private fun row(p: Pick, m: LiveModel?) = LinearLayout(act).apply {

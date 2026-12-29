@@ -202,6 +202,10 @@ class ServicesTest {
         assertTrue(b.getJSONArray("additionalContext").toString().contains("Assistant: Two")); assertFalse(b.getJSONObject("contextualResources").getJSONObject("webContext").getBoolean("isWebEnabled"))
     }
 
+    @Test fun pagesAmongModels() {
+        assertTrue(Sites.picks.all { it in Sites.list }); assertFalse(Service.OPENAI in Sites.picks)
+    }
+
     @Test fun copilotGoesOn() {
         sse(said("Sure"))
         val (h, _) = plan(Service.COPILOT, true, thread = "c7")

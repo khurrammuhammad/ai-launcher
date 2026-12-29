@@ -44,7 +44,9 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     /** Who answers the next question. */
     private var members: List<Pick>
         get() = (talk?.members?.filter { p -> p.service?.let { Models.on(store, it) } == true } ?: emptyList()).ifEmpty { store.aiPicks }.ifEmpty { Models.defaults(store).take(1) }
-        set(v) { talk?.let { it.members = v; Talks.save(act, store, it) }; store.aiPicks = v; pills() }
+        set(v) { talk?.let { it.members = v; Talks.save(act, store, it) }; store.aiPicks = v; store.aiSheet = null; pills() }
+    /** The page that takes the next question, when that was chosen and not a model. */
+    private val sheet get() = if (ready) store.aiSheet else null
 
     // ---- the parts of the page
 
@@ -224,7 +226,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
 
     // ---- choosing who answers
 
-    private fun pick() = show(ModelPicker(act, look, members, null) { members = it }.also { it.done = { shut() }; it.more = { shut(); settings() } }, 600)
+    private fun pick() = show(ModelPicker(act, look, members, null, sheet, { store.aiSheet = it; stopEditing(); pills() }) { members = it }.also { it.done = { shut() }; it.more = { shut(); settings() } }, 600)
 
     /** Adds one more model's answer to a question. */
     fun another(t: Turn) = show(ModelPicker(act, look, emptyList(), "Who else should answer?") { l ->
@@ -233,17 +235,22 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
 
     private fun pills() {
         pill.removeAllViews()
-        val l = members
+        val l = members; val page = sheet
         if (!ready) pill.addView(text(act, "Connect", 13.5f, ACCENT, true).apply { setPadding(act.dpi(4), 0, 0, 0) })
-        else {
+        else if (page != null) {
+            pill.addView(ImageView(act).apply { setImageDrawable(MarkDrawable(page)) }, LinearLayout.LayoutParams(act.dpi(25), act.dpi(25)))
+            pill.addView(text(act, page.app, 13.5f, look.text, true).apply { setPadding(act.dpi(7), 0, act.dpi(6), 0) })
+            pill.addView(ImageView(act).apply { setImageDrawable(Glyph("web", look.sub)) }, LinearLayout.LayoutParams(act.dpi(14), act.dpi(14)).apply { marginEnd = act.dpi(5) })
+            pill.addView(text(act, "▾", 12f, look.sub))
+        } else {
             l.take(4).forEachIndexed { i, p -> p.service?.let { s -> pill.addView(ImageView(act).apply { setImageDrawable(MarkDrawable(s, 0xFF2A2F39.toInt())) }, LinearLayout.LayoutParams(act.dpi(25), act.dpi(25)).apply { if (i > 0) marginStart = -act.dpi(8) }) } }
             pill.addView(text(act, if (l.isEmpty()) (if (Models.busy()) "Loading models…" else "Choose a model") else if (l.size == 1) l[0].name else "${l.size} models", 13.5f, look.text, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(act.dpi(7), 0, act.dpi(5), 0) }, LinearLayout.LayoutParams(-2, -2, 1f))
             pill.addView(text(act, "▾", 12f, look.sub))
         }
-        pill.contentDescription = if (l.isEmpty()) "Choose a model" else "Answered by " + l.joinToString(", ") { it.name } + ". Tap to change"
+        pill.contentDescription = if (page != null) "Opens in a sheet with ${page.app}. Tap to change" else if (l.isEmpty()) "Choose a model" else "Answered by " + l.joinToString(", ") { it.name } + ". Tap to change"
         go.visibility = if (ready) VISIBLE else GONE
         toApp.visibility = if (!ready && target != null) VISIBLE else GONE
-        web.visibility = if (ready) VISIBLE else GONE
+        web.visibility = if (ready && page == null) VISIBLE else GONE
         sendState()
     }
 
@@ -259,7 +266,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         sendGlyph.setImageDrawable(if (busy) StopDrawable(ON_ACCENT) else Glyph("up", if (any) ON_ACCENT else look.sub))
         go.background = ripple(0x33000000, rect(if (any) ACCENT else 0x1FFFFFFF, act.dp(20f)))
         go.contentDescription = if (busy) "Stop" else "Send"
-        input.hint = if (talk == null) "Ask anything" else if (members.size > 1) "Ask ${members.size} models" else "Ask a follow-up"
+        input.hint = sheet?.let { "Ask ${it.app} in a sheet" } ?: if (talk == null) "Ask anything" else if (members.size > 1) "Ask ${members.size} models" else "Ask a follow-up"
     }
 
     // ---- what goes with a question
@@ -320,6 +327,14 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         if (anew) fresh()
         val q = question.trim()
         if (q.isEmpty() && docs.isEmpty()) return
+        val page = sheet
+        if (page != null) {
+            if (docs.isNotEmpty()) act.toast("Files can't go along. Add them on ${page.app}'s page")
+            if (q.isEmpty()) return
+            hideKeyboard(); input.clearFocus()
+            store.addRecentPrompt(q); Sites.open(act, page, q); input.setText("")
+            return
+        }
         if (opening > 0) { act.toast("Still opening your file"); return }
         val who = members
         if (who.isEmpty()) { put(q); if (Models.busy()) act.toast("Still loading the models") else pick(); return }

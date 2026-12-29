@@ -24,6 +24,8 @@ object Sites {
         Service.PERPLEXITY to ("https://www.perplexity.ai/" to "https://www.perplexity.ai/search?q="),
     )
     val list get() = all.keys.toList()
+    /** The ones among the models: their makers don't let other apps use a subscription, so the question goes to their page. */
+    val picks = listOf(Service.CLAUDE, Service.GROK)
 
     /** Long questions don't fit in an address. */
     fun fits(s: Service, q: String) = all[s]?.second?.isNotEmpty() == true && Uri.encode(q).length < 6000

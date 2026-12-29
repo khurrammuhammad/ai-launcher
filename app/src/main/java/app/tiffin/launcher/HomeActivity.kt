@@ -1794,7 +1794,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     }
 
     private var assistantName: String? = null
-    override fun assistant(): String? = if (Models.connected(store).isNotEmpty()) store.aiPicks.let { if (it.size > 1) "${it.size} models" else it.firstOrNull()?.name ?: "AI" } else (assistantName ?: (Assistants.chosen(this, store, drawer.model)?.label ?: "").also { assistantName = it }).ifEmpty { null }
+    override fun assistant(): String? = if (Models.connected(store).isNotEmpty()) store.aiSheet?.app ?: store.aiPicks.let { if (it.size > 1) "${it.size} models" else it.firstOrNull()?.name ?: "AI" } else (assistantName ?: (Assistants.chosen(this, store, drawer.model)?.label ?: "").also { assistantName = it }).ifEmpty { null }
 
     override fun onPauseWork(on: Boolean) { if (!Profiles.pause(this, on)) toast("Android didn't allow that") }
 
