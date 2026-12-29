@@ -68,6 +68,8 @@ interface Ear {
     fun doing(s: String) {}
     fun source(s: Source) {}
     fun thread(id: String) {}
+    /** What the answer used. Comes once for each request that was needed. */
+    fun spent(s: Spent) {}
 }
 
 /** A failure in words for the user. [code] is the HTTP status, or 0, and [kind] the service's own name for what went wrong. */
@@ -176,6 +178,7 @@ object Wires {
         fun finish(r: JSONObject?) {
             ended = true
             if (r == null) return
+            r.optJSONObject("usage")?.let { ear.spent(spent(it, r.list("output").count { o -> o.optString("type") == "web_search_call" && o.optJSONObject("action")?.optString("type").let { t -> t.isNullOrEmpty() || t == "search" } })) }
             for (item in r.list("output")) {
                 item.list("results").forEach { source(it, ear) }
                 for (c in item.list("content")) {
@@ -214,9 +217,13 @@ object Wires {
         for (t in a.turns) list.put(JSONObject().put("role", if (t.mine) "user" else "assistant").put("content", parts(t)))
         val body = JSONObject().put("model", a.model).put("messages", list).put("stream", true)
         if (a.web && a.service == Service.OPENROUTER) body.put("tools", JSONArray().put(JSONObject().put("type", "openrouter:web_search")))
+        // OpenRouter always says what an answer used. Others have to be asked.
+        if (a.service != Service.OPENROUTER) body.put("stream_options", JSONObject().put("include_usage", true))
         var note: String? = null
+        var used: JSONObject? = null
         willing(a, body, line) { b -> stream(a.service, "${a.base}/chat/completions", a.key, b, line) { _, o ->
             o.optJSONObject("error")?.let { throw AiError(words(a.service, it, a.key)) }
+            o.optJSONObject("usage")?.let { used = it }
             val c = o.optJSONArray("choices")?.optJSONObject(0)
             val d = c?.optJSONObject("delta") ?: c?.optJSONObject("message")
             if (d != null) {
@@ -226,6 +233,7 @@ object Wires {
             }
             when (c?.say("finish_reason")) { "length" -> note = CUT; "content_filter" -> note = "${a.service.title} stopped this answer" }
         } }?.let { note = note ?: it }
+        used?.let { ear.spent(spent(it, 0)) }
         return note
     }
 
@@ -253,12 +261,27 @@ object Wires {
             when (o.optString("event_type").ifEmpty { name }) {
                 "step.start" -> when (o.optJSONObject("step")?.optString("type")) { "thought" -> ear.doing(THINKING); "google_search_call" -> ear.doing(SEARCHING) }
                 "step.delta" -> o.optJSONObject("delta")?.let { d -> when (d.optString("type")) { "text" -> ear.text(d.optString("text")); "text_annotation_delta" -> d.list("annotations").forEach { source(it, ear) } } }
-                "interaction.completed" -> when (o.optJSONObject("interaction")?.optString("status")) { "incomplete" -> note = CUT; "failed" -> throw AiError("Gemini couldn't answer that") }
+                "interaction.completed" -> { o.optJSONObject("interaction")?.optJSONObject("usage")?.let { ear.spent(tally(it)) }; when (o.optJSONObject("interaction")?.optString("status")) { "incomplete" -> note = CUT; "failed" -> throw AiError("Gemini couldn't answer that") } }
                 "error" -> throw AiError(words(a.service, o.optJSONObject("error") ?: o, a.key))
-                "" -> whole(o)
+                "" -> { whole(o); o.optJSONObject("usage")?.let { ear.spent(tally(it)) } }
             }
         } }?.let { note = note ?: it }
         return note
+    }
+
+    private fun tally(u: JSONObject): Spent {
+        val kept = u.optLong("total_cached_tokens")
+        return Spent(maxOf(0, u.optLong("total_input_tokens") - kept), kept, 0, u.optLong("total_output_tokens") + u.optLong("total_thought_tokens"), u.list("grounding_tool_count").filter { it.optString("type") == "google_search" }.sumOf { it.optInt("count") })
+    }
+
+    /** What OpenAI and those who copy it say an answer used. Grok, Perplexity and OpenRouter add the exact cost, each in its own way. */
+    private fun spent(u: JSONObject, searches: Int): Spent {
+        val all = u.optLong("input_tokens", u.optLong("prompt_tokens")); val d = u.optJSONObject("input_tokens_details") ?: u.optJSONObject("prompt_tokens_details")
+        val kept = d?.optLong("cached_tokens") ?: 0L; val wrote = d?.optLong("cache_write_tokens") ?: 0L
+        val cost = if (u.has("cost_in_usd_ticks")) u.optDouble("cost_in_usd_ticks") / 1e10 else (u.optJSONObject("cost")?.optDouble("total_cost") ?: u.optDouble("cost")).let { c ->
+            // With a maker's own key at OpenRouter, the maker's bill comes on top.
+            if (u.optBoolean("is_byok")) c + (u.optJSONObject("cost_details")?.optDouble("upstream_inference_cost", 0.0) ?: 0.0) else c }
+        return Spent(maxOf(0, all - kept - wrote), kept, wrote, u.optLong("output_tokens", u.optLong("completion_tokens")), maxOf(searches, u.optJSONObject("server_tool_use")?.optInt("web_search_requests") ?: 0), cost.takeIf { it.isFinite() && it >= 0 })
     }
 
     // ---- Cursor: an agent of its own for each conversation, without a code repository
@@ -360,11 +383,12 @@ object Wires {
     /** Some models refuse a tool or a setting that others take. Those are left out, and the question is asked once more. */
     private fun willing(a: Asking, body: JSONObject, line: Line, go: (JSONObject) -> Unit): String? {
         var note: String? = null
-        for (n in 0..2) try { go(body); return note } catch (e: AiError) {
+        for (n in 0..3) try { go(body); return note } catch (e: AiError) {
             val m = e.message.orEmpty().lowercase()
             if (line.cut || e.code !in listOf(400, 404, 422)) throw e
             if (body.has("tools") && Regex("tool|search|ground|function").containsMatchIn(m + e.kind)) { body.remove("tools"); note = "This model can't search the web, so it answered from memory" }
             else if (body.has("store") && m.contains("store")) body.remove("store")
+            else if (body.has("stream_options")) body.remove("stream_options")
             else throw e
         }
         throw AiError("${a.service.title} couldn't answer that")

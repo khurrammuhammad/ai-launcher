@@ -43,8 +43,9 @@ class AnswersActivity : PageActivity() {
         fun Card.open(s: Service, sub: String) { val r = row(s.title, sub, MarkDrawable(s)); r.background = ripple(look.press, null, rect(-1, dp(22f))); r.setOnClickListener { startActivity(Intent(this@AnswersActivity, AnswersActivity::class.java).putExtra("service", s.id)) } }
         if (on.isNotEmpty()) card(col, "Connected") { on.forEach { open(it, about(it)) } }
         card(col, if (on.isEmpty()) "Services" else "Add another") { Service.entries.filter { it !in on }.forEach { open(it, it.about) } }
+        card(col, "Usage") { link("Usage and cost", "What each model was asked and what it cost, by day, month or year") { startActivity(Intent(this@AnswersActivity, UsageActivity::class.java)) } }
         card(col, "Answers") {
-            toggle("Search the web", "Models look things up when it helps. Searches can cost extra. Perplexity always searches", store.aiWeb) { store.aiWeb = it }
+            toggle("Search the web", "Models look things up when it helps, which can cost extra. Combining answers never searches again", store.aiWeb) { store.aiWeb = it }
             if (on.isNotEmpty()) link("Create and wallpapers", store.aiMaker?.name ?: "Choose a model") { maker() }
             toggle("Share app names when creating", "So a model can put your apps in folders on the Create with Tiffin page. Work apps are left out", store.aiApps) { store.aiApps = it }
         }

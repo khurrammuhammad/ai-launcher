@@ -58,7 +58,7 @@ object Found {
         Own("Launcher settings", "tiffin preferences options", "tune", page(SettingsActivity.MAIN)), Own("Drawer settings", "app drawer shelves columns work hours", "grid", page(SettingsActivity.DRAWER)),
         Own("Hidden apps", "unhide", "hide", page(SettingsActivity.HIDDEN)), Own("Currencies", "exchange rates money", "swap", page(SettingsActivity.CURRENCIES)),
         Own("Icons", "icon pack themed rename", "palette", act(IconsActivity::class.java)), Own("Search bar settings", "pill lens voice", "search", act(SearchBarActivity::class.java)),
-        Own("Quick actions", "tile", "bolt", act(QuickActionActivity::class.java)), Own("AI services", "answers claude openai chatgpt gemini grok meta perplexity openrouter cursor typingmind ollama api key model chats", "spark", act(AnswersActivity::class.java)),
+        Own("Quick actions", "tile", "bolt", act(QuickActionActivity::class.java)), Own("AI services", "answers claude openai chatgpt gemini grok meta perplexity openrouter cursor typingmind ollama api key model chats", "spark", act(AnswersActivity::class.java)), Own("AI usage and cost", "spending tokens money price bill models", "chart", act(UsageActivity::class.java)),
         Own("City for weather", "location place", "place", act(CityActivity::class.java)), Own("Backup", "restore save layout", "undo", act(BackupActivity::class.java)),
         Own("Sync with Google Drive", "cloud", "cloud", act(SyncActivity::class.java)), Own("Tiffin permissions", "access", "lock", act(PermissionsActivity::class.java)),
         Own("Create with Tiffin", "card widget countdown list note clock habit new", "spark", act(MakerActivity::class.java)))

@@ -138,6 +138,7 @@
         <activity android:name=".QuickActionActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Tiffin.Settings" />
         <activity android:name=".CityActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.Tiffin.Settings" />
         <activity android:name=".PermissionsActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
+        <activity android:name=".UsageActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
         <activity android:name=".AnswersActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
         <activity android:name=".SearchBarActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />
         <activity android:name=".SyncActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Tiffin.Settings" />

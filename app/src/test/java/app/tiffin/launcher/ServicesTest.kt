@@ -44,6 +44,8 @@ class ServicesTest {
         override fun source(s: Source) { this.s.add(s) }
         override fun doing(s: String) { d.add(s) }
         override fun thread(id: String) { th = id }
+        val u = ArrayList<Spent>()
+        override fun spent(s: Spent) { u.add(s) }
     }
     private fun ask(s: Service, web: Boolean = false, turns: List<Said> = listOf(Said(true, "Hi")), thread: String = "", h: Heard = Heard()): Pair<Heard, String?> =
         h to Wires.ask(Asking(s, "test-key-1", base, "m1", turns, "Be brief", web, thread), h, Line())
@@ -62,6 +64,26 @@ class ServicesTest {
         assertEquals(listOf("system", "user", "assistant", "user"), List(4) { i.getJSONObject(it).getString("role") })
         assertEquals("input_file", i.getJSONObject(3).getJSONArray("content").getJSONObject(1).getString("type"))
         assertFalse(b.getBoolean("store")); assertEquals("web_search", b.getJSONArray("tools").getJSONObject(0).getString("type"))
+    }
+
+    @Test fun whatItUsed() {
+        fun one(s: Service): Spent = ask(s, true).first.u.single()
+        sse("""{"type":"response.completed","response":{"status":"completed","output":[{"type":"web_search_call","action":{"type":"search"}},{"type":"web_search_call","action":{"type":"open_page"}}],"usage":{"input_tokens":1000,"input_tokens_details":{"cached_tokens":400},"output_tokens":50}}}""")
+        one(Service.OPENAI).let { assertEquals(listOf(600L, 400L, 50L), listOf(it.input, it.cached, it.out)); assertEquals(1, it.searches); assertNull(it.cost) }
+        replies.clear(); sse("""{"type":"response.completed","response":{"status":"completed","output":[],"usage":{"input_tokens":10,"output_tokens":5,"cost_in_usd_ticks":37756000}}}""")
+        assertEquals(0.0037756, one(Service.GROK).cost!!, 1e-12)
+        replies.clear(); sse("""{"type":"response.completed","response":{"status":"completed","output":[],"usage":{"input_tokens":10,"output_tokens":5,"cost":{"currency":"USD","total_cost":0.0061}}}}""")
+        assertEquals(0.0061, one(Service.PERPLEXITY).cost!!, 1e-12)
+        replies.clear(); sse("""{"choices":[{"delta":{"content":"a"}}]}""", """{"choices":[],"usage":{"prompt_tokens":20,"completion_tokens":7,"cost":0.95}}""", "[DONE]")
+        one(Service.OPENROUTER).let { assertEquals(0.95, it.cost!!, 1e-12); assertEquals(7L, it.out) }
+        replies.clear(); sse("""{"event_type":"interaction.completed","interaction":{"status":"completed","usage":{"total_input_tokens":7,"total_output_tokens":23,"total_thought_tokens":49,"total_cached_tokens":2,"grounding_tool_count":[{"type":"google_search","count":3}]}}}""")
+        one(Service.GEMINI).let { assertEquals(listOf(5L, 2L, 72L), listOf(it.input, it.cached, it.out)); assertEquals(3, it.searches) }
+    }
+
+    @Test fun serversWithoutUsage() {
+        json("""{"error":{"message":"unknown field"}}""", 400); sse("""{"choices":[{"delta":{"content":"ok"}}]}""")
+        val (h, note) = ask(Service.OWN)
+        assertEquals("ok", h.t.toString()); assertNull(note); assertTrue(h.u.isEmpty()); assertTrue(got[0].second!!.has("stream_options")); assertFalse(got[1].second!!.has("stream_options"))
     }
 
     @Test fun withoutSearch() {

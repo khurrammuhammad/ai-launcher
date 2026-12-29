@@ -77,6 +77,7 @@ object Claude {
             }
             n++
             val m = got.message()
+            m.usage().let { u -> ear.spent(Spent(u.inputTokens(), u.cacheReadInputTokens().orElse(0L), u.cacheCreationInputTokens().orElse(0L), u.outputTokens(), u.serverToolUse().map { it.webSearchRequests().toInt() }.orElse(0), null, m.model().asString())) }
             val why = m.stopReason().orElse(null)
             if (why == BetaStopReason.REFUSAL) return "Claude declined to answer this"
             if (why == BetaStopReason.PAUSE_TURN) { if (n == MAX_TURNS) return "The search took too long, so this answer isn't finished"; turns = turns + echo(m); continue }

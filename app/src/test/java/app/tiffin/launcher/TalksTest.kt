@@ -26,6 +26,29 @@ class TalksTest {
         val t = Talk("x").apply { turns.add(turn("one", a to "")); turns.add(Turn("two")) }
         assertEquals(listOf("U:one\n\ntwo"), t.said(1, a))
     }
+    private fun merged() = Talk("x", "T").apply { turns.add(Turn("one", listOf(Doc(Piece.Kind.PDF, "a.pdf", "f"))).also { t -> listOf(a to "from a", b to "from b").forEach { (p, s) -> t.answers.add(Answer(p).apply { text = s; cost = 0.5 }) } }); turns.add(Turn("Combine the answers", emptyList(), Talk.merge(turns[0]))) }
+    @Test fun combiningSendsEachAnswerOnce() {
+        val t = merged()
+        val s = t.heard(1, a) { listOf(Piece(Piece.Kind.PDF, name = it.name)) }
+        assertEquals(1, s.size); assertEquals(1, Regex("from a").findAll(s[0].text).count()); assertEquals(Piece.Kind.PDF, s[0].pieces[0].kind)
+        t.turns[1].answers.add(Answer(a).apply { text = "both" }); t.turns.add(Turn("next"))
+        assertEquals(listOf("U:one", "M:both", "U:next"), t.said(2, b))
+        t.turns[1].answers[0].text = ""
+        assertEquals(listOf("U:one", "M:from b", "U:next"), t.said(2, b))
+    }
+    @Test fun combiningNeverSearches() {
+        val t = merged()
+        for (s in Service.entries) assertFalse(t.turns[1].searches(s, true))
+        assertTrue(t.turns[0].searches(Service.CLAUDE, true)); assertFalse(t.turns[0].searches(Service.CLAUDE, false)); assertTrue(t.turns[0].searches(Service.PERPLEXITY, false))
+    }
+    @Test fun branches() {
+        val t = merged(); t.threads["openai|b"] = "z"; t.turns.add(turn("later", a to "x"))
+        val n = Talk.from(JSONObject(t.branch("y", t.turns[0].answers[1])!!.toJson().toString()))
+        assertEquals(listOf("x", 0, "openai|b", 1), listOf(n.root, n.rootTurn, n.rootBy, n.kept)); assertEquals(listOf(b), n.members); assertTrue(n.threads.isEmpty())
+        assertEquals("from b", n.turns.single().answers.single().text); assertEquals(0.0, n.cost(), 0.0); assertEquals(1.0, t.cost(), 0.0)
+        n.turns.add(Turn("go on")); assertEquals(listOf("U:one", "M:from b", "U:go on"), n.said(1, a))
+        assertEquals(3, t.turns.size); assertEquals(2, t.turns[0].answers.size); assertFalse(Talk.from(JSONObject(t.toJson().toString())).branch)
+    }
     @Test fun savedAndReadAgain() {
         val t = Talk("x", "Title").apply { pinned = true; members = listOf(a, b); threads["cursor|c"] = "bc"; turns.add(Turn("q", listOf(Doc(Piece.Kind.PDF, "a.pdf", "f1.pdf")), "long").also { it.answers.add(Answer(a).apply { text = "hi"; sources = listOf(Source("S", "https://s")); picked = true }); it.answers.add(Answer(b).apply { text = "ha"; doing = "Writing" }) }) }
         val r = Talk.from(JSONObject(t.toJson().toString()))

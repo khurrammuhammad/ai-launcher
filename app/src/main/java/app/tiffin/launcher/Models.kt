@@ -81,9 +81,10 @@ var Store.aiStars: Set<String>
 var Store.aiApps: Boolean
     get() = sp.getBoolean("aiApps", false)
     set(v) = sp.edit().putBoolean("aiApps", v).apply()
+/** On until the user switches it off. It has a new name since it was off to begin with. */
 var Store.aiWeb: Boolean
-    get() = sp.getBoolean("aiWeb", false)
-    set(v) = sp.edit().putBoolean("aiWeb", v).apply()
+    get() = sp.getBoolean("aiSearch", true)
+    set(v) = sp.edit().putBoolean("aiSearch", v).apply()
 /** Uses the signed-in ChatGPT plan rather than the key, when there are both. */
 var Store.aiPlan: Boolean
     get() = sp.getBoolean("aiPlan", true)

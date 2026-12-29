@@ -112,6 +112,11 @@ class AnswerCard(private val act: HomeActivity, private val page: AiPanel, priva
     private val from = LinearLayout(act).apply { orientation = VERTICAL }
     private val row = LinearLayout(act).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val go = text(act, "", 13.5f, ACCENT, true).apply { gravity = Gravity.CENTER; maxLines = 1; visibility = GONE; background = ripple(look.press, rect(0x14FFFFFF, act.dp(18f))); setOnClickListener { page.goOn(turn, a) } }
+    private val twigs = text(act, "", 13f, ACCENT, true).apply {
+        gravity = Gravity.CENTER_VERTICAL; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; visibility = GONE; compoundDrawablePadding = act.dpi(7); setPadding(act.dpi(11), 0, act.dpi(13), 0)
+        setCompoundDrawablesRelative(Glyph("branch", ACCENT).apply { setBounds(0, 0, act.dpi(16), act.dpi(16)) }, null, null, null)
+        background = ripple(look.press, rect(withAlpha(ACCENT, 0x1F), act.dp(17f))); setOnClickListener { page.branches(a, it) }
+    }
     private var full = false
     private var fromOpen = false
     /** What the buttons were last drawn for, so they aren't made again with every word. */
@@ -126,13 +131,16 @@ class AnswerCard(private val act: HomeActivity, private val page: AiPanel, priva
         top.addView(state, LayoutParams(-2, -2).apply { marginStart = act.dpi(8) })
         addView(top, LayoutParams(-1, -2))
         addView(clip, LayoutParams(-1, -2)); addView(more, LayoutParams(-1, act.dpi(38)))
-        addView(note, LayoutParams(-1, -2)); addView(from, LayoutParams(-1, -2)); addView(row, LayoutParams(-1, -2)); addView(go, LayoutParams(-1, act.dpi(38)).apply { bottomMargin = act.dpi(6) })
+        addView(note, LayoutParams(-1, -2)); addView(from, LayoutParams(-1, -2)); addView(twigs, LayoutParams(-2, act.dpi(34)).apply { topMargin = act.dpi(10) }); addView(row, LayoutParams(-1, -2)); addView(go, LayoutParams(-1, act.dpi(38)).apply { bottomMargin = act.dpi(6) })
         if (group && !column) { clip.most = act.dpi(if (last) 230 else 120); clip.onCut = { c -> if (!full) more.visibility = if (c) VISIBLE else GONE } }
         bind()
     }
 
     fun bind() {
-        state.text = a.doing?.let { "$it…" } ?: if (a.took > 0 && a.text.isNotEmpty()) String.format(java.util.Locale.getDefault(), "%.1f s", a.took / 1000.0) else ""
+        state.text = a.doing?.let { "$it…" } ?: if (a.took > 0 && a.text.isNotEmpty()) String.format(java.util.Locale.getDefault(), "%.1f s", a.took / 1000.0) + (if (a.plan) "  ·  In plan" else a.cost?.takeIf { it > 0 }?.let { "  ·  ${Usage.money(it)}" } ?: "") else ""
+        if (!a.live && (a.cost != null || a.plan || a.read > 0)) state.setOnClickListener { page.bill(a) } else { state.setOnClickListener(null); state.isClickable = false }
+        val n = page.talkNow()?.let { Talks.branches(it, a) } ?: emptyList()
+        twigs.visibility = if (n.isEmpty() || a.live) GONE else VISIBLE; twigs.text = if (n.size == 1) n[0].title else "${n.size} branches"; twigs.contentDescription = "Open " + if (n.size == 1) "the branch ${n[0].title}" else "a branch"
         body.set(a.text)
         clip.visibility = if (a.text.isEmpty()) GONE else VISIBLE
         note.text = a.note; note.visibility = if (a.note == null) GONE else VISIBLE
@@ -169,6 +177,7 @@ class AnswerCard(private val act: HomeActivity, private val page: AiPanel, priva
             icon("paste", "Copy") { act.copy(a.text) }
             icon("home", "Keep on the home screen") { page.keep(turn, a) }
             icon("share", "Share") { page.share(a.text) }
+            icon("branch", "Branch out from here") { page.branch(a) }
         }
         if (a.text.isEmpty()) word("Try again") { page.again(a) } else icon("refresh", "Try again") { full = false; page.again(a) }
         if (a.note?.contains("AI services") == true) word("Open AI services") { act.startActivity(android.content.Intent(act, AnswersActivity::class.java)) }
@@ -182,7 +191,7 @@ class AnswerCard(private val act: HomeActivity, private val page: AiPanel, priva
 
 /** A question with its answers under it, or next to each other where there is room. */
 @SuppressLint("ViewConstructor")
-class TurnView(private val act: HomeActivity, private val page: AiPanel, private val look: Look, talk: Talk, private val turn: Turn, across: Int, private val last: Boolean, cards: HashMap<Answer, AnswerCard>) : LinearLayout(act) {
+class TurnView(private val act: HomeActivity, private val page: AiPanel, private val look: Look, private val talk: Talk, private val turn: Turn, across: Int, private val last: Boolean, cards: HashMap<Answer, AnswerCard>) : LinearLayout(act) {
     private val foot = LinearLayout(act).apply { orientation = HORIZONTAL; setPadding(0, act.dpi(4), 0, act.dpi(6)) }
 
     init {
@@ -209,10 +218,22 @@ class TurnView(private val act: HomeActivity, private val page: AiPanel, private
             addView(row, LayoutParams(-1, -2).apply { bottomMargin = act.dpi(if (group) 10 else 4) })
         }
         addView(foot, LayoutParams(-1, -2))
+        // What came along ends here, and the branch begins.
+        if (talk.branch && talk.turns.indexOf(turn) == talk.kept - 1) addView(LinearLayout(act).apply {
+            orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            fun rule() = addView(View(act).apply { setBackgroundColor(0x2EFFFFFF) }, LayoutParams(0, act.dpi(1), 1f))
+            rule()
+            addView(text(act, "Branched off here", 12.5f, ACCENT, true).apply {
+                gravity = Gravity.CENTER; compoundDrawablePadding = act.dpi(6); setPadding(act.dpi(12), 0, act.dpi(12), 0); contentDescription = "Branched off here. Open the chat it came from"
+                setCompoundDrawablesRelative(Glyph("branch", ACCENT).apply { setBounds(0, 0, act.dpi(15), act.dpi(15)) }, null, null, null)
+                background = ripple(look.press, null, rect(-1, act.dp(18f))); setOnClickListener { page.root(talk) }
+            }, LayoutParams(-2, act.dpi(40)))
+            rule()
+        }, LayoutParams(-1, -2).apply { topMargin = act.dpi(6) })
         foot()
     }
 
-    fun bottomOfWords() = foot.bottom
+    fun bottomOfWords() = getChildAt(childCount - 1).bottom
 
     /** What can be done with the last question once it is answered. */
     fun foot() {
@@ -280,7 +301,7 @@ class HistoryView(private val act: HomeActivity, private val look: Look, private
             if (part != was) { was = part; out.add { text(act, part, 12.5f, withAlpha(look.text, 0x99), true).apply { setPadding(act.dpi(10), act.dpi(14), 0, act.dpi(4)) } } }
             out.add { LinearLayout(act).apply {
                 orientation = VERTICAL; setPadding(act.dpi(10), act.dpi(10), act.dpi(10), act.dpi(10)); background = ripple(look.press, null, rect(-1, act.dp(16f))); layoutParams = FrameLayout.LayoutParams(-1, -2)
-                addView(text(act, h.title, 15f, look.text).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                addView(text(act, h.title, 15f, look.text).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; if (h.root.isNotEmpty()) { setCompoundDrawablesRelative(Glyph("branch", ACCENT).apply { setBounds(0, 0, act.dpi(16), act.dpi(16)) }, null, null, null); compoundDrawablePadding = act.dpi(6) } })
                 addView(text(act, listOf(day, h.who).filter { it.isNotEmpty() }.joinToString("  ·  "), 12f, withAlpha(look.text, 0xA0)).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, act.dpi(4), 0, 0) })
                 setOnClickListener { hideKeyboard(); open(h.id) }
                 setOnLongClickListener { it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); hold(h, it); true }

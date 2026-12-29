@@ -33,6 +33,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
 
     /** Folded and unfolded are two screens on some phones. Both show the same chat. */
     private var talk: Talk? get() = now; set(v) { now = v }
+    fun talkNow() = talk
     private var wasReady: Boolean? = null
     /** The question being changed. It and what came after it are only replaced once the new one is sent. */
     private var editing: Turn? = null
@@ -58,6 +59,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         background = ripple(look.press, null, rect(-1, act.dp(16f)))
         setOnClickListener { talk?.let { t -> chatMenu(t.id, this) } }
     }
+    private val chart = iconButton("chart", "Usage and cost", 22) { hideKeyboard(); act.startActivity(Intent(act, UsageActivity::class.java)) }
     private val gear = iconButton("gear", "AI services", 22) { settings() }
     private val plus = iconButton("plus", "New chat", 24) { fresh() }
 
@@ -90,7 +92,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
             override fun afterTextChanged(s: android.text.Editable?) = sendState()
         })
     }
-    private val web = iconButton("web", "Search the web", 21) { store.aiWeb = !store.aiWeb; webState(); act.toast(if (store.aiWeb) "Models may search the web. Searches can cost extra" else "Web search is off") }
+    private val web = iconButton("web", "Search the web", 21) { store.aiWeb = !store.aiWeb; webState(); act.toast(if (store.aiWeb) "Models search the web when it helps" else "Web search is off") }
     private val pill = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(8), 0, act.dpi(12), 0)
         background = ripple(look.press, rect(0x1FFFFFFF, act.dp(19f)), rect(-1, act.dp(19f)))
@@ -118,7 +120,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         val bar = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(act.dpi(6), 0, act.dpi(6), 0) }
         bar.addView(iconButton("list", "Chats", 23) { if (split && !crowd) { store.sp.edit().putBoolean("aiPane", !paneOn).apply(); arrange() } else history() })
         bar.addView(title, LinearLayout.LayoutParams(0, act.dpi(44), 1f))
-        bar.addView(gear); bar.addView(plus)
+        bar.addView(chart); bar.addView(gear); bar.addView(plus)
         main.addView(bar, LinearLayout.LayoutParams(-1, act.dpi(56)))
         for (v in listOf(welcome, recent, sheets, apps, saved, reading)) homeCol.addView(v, LinearLayout.LayoutParams(-1, -2))
         val middle = FrameLayout(act)
@@ -341,6 +343,8 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         hideKeyboard(); input.clearFocus()
         val t = talk ?: Talks.create().also { it.members = who; it.title = (q.lineSequence().firstOrNull { l -> l.isNotBlank() } ?: docs.first().name).trim().take(70); talk = it }
         t.members = who
+        // A branch is named after the first thing that is asked in it.
+        if (t.branch && t.turns.size == t.kept && editing == null && q.isNotEmpty() && t.title == rootTitle(t)) t.title = q.lineSequence().first().trim().take(70)
         val at = editing?.let { t.turns.indexOf(it) } ?: -1
         if (at >= 0) {
             Runs.stop(t); t.threads.clear()
@@ -371,6 +375,34 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         act.toast("${a.by.name} carries on")
     }
 
+    /** Goes on from [a] in a chat of its own. It is kept once something is asked in it. */
+    fun branch(a: Answer) {
+        val was = talk ?: return
+        val t = was.branch(Talks.create().id, a) ?: return
+        t.title = rootTitle(t, was.title)
+        roots[t.id] = was.title
+        stopEditing(); talk = t
+        showTalk()
+        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        act.snack("This is a new branch", "Go back") { if (talk === t) { talk = was; showTalk() } }
+        input.requestFocus()
+    }
+    private val roots = HashMap<String, String>()
+    /** What a branch is called until something is asked in it. */
+    private fun rootTitle(t: Talk, from: String = roots[t.id] ?: "") = "Branch of $from".take(70)
+
+    /** The chat a branch came from, or the branches that go on from an answer. */
+    fun root(t: Talk) = if (t.root in Talks.kept()) open(t.root, t.rootTurn) else act.toast("The chat this came from wasn't kept")
+    fun branches(a: Answer, v: View) {
+        val l = talk?.let { Talks.branches(it, a) } ?: return
+        if (l.size == 1) open(l[0].id) else act.aiMenu(v, l.take(8).map { h -> MenuEntry(h.title, glyph = "branch") { open(h.id) } }, MenuHead("Branches from here"))
+    }
+
+    /** What an answer took, in one line. */
+    fun bill(a: Answer) = act.snack(listOfNotNull(if (a.read + a.wrote > 0) "${Usage.count(a.read)} read, ${Usage.count(a.wrote)} written" else null, if (a.searched > 0) "${a.searched} search${if (a.searched == 1) "" else "es"}" else null, UsageActivity.bill(a.plan, a.cost)).joinToString(" · "), "All usage") {
+        act.startActivity(Intent(act, UsageActivity::class.java))
+    }
+
     /** Has one model make a single answer out of all of them. */
     fun merge(t: Turn) {
         val by = t.answers.firstOrNull { it.picked }?.by ?: t.answers.firstOrNull { it.text.isNotBlank() && it.by.service?.wire != Wire.AGENT && it.by.service?.wire != Wire.CURSOR }?.by ?: t.answers.first().by
@@ -397,14 +429,15 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         stopEditing(); talk = null; shut(); showHome()
     }
 
-    private fun open(id: String) = Talks.get(act, id) { t ->
+    private fun open(id: String, at: Int = -1) = Talks.get(act, id) { t ->
         if (t == null) { act.toast("That chat can't be opened"); return@get }
-        stopEditing(); talk = t; shut(); showTalk()
+        stopEditing(); talk = t; shut(); showTalk(t.turns.getOrNull(at))
     }
 
     private fun chatMenu(id: String, v: View) = Talks.get(act, id) { t ->
         if (t == null) return@get
-        act.aiMenu(v, listOf(
+        act.aiMenu(v, listOfNotNull(
+            if (t.root in Talks.kept()) MenuEntry("Open the chat this came from", glyph = "branch") { root(t) } else null,
             MenuEntry(if (t.pinned) "Unpin" else "Pin", glyph = "star", tile = true, on = t.pinned) { t.pinned = !t.pinned; Talks.save(act, store, t) },
             MenuEntry("Rename", glyph = "note", tile = true) { rename(t) },
             MenuEntry("Share", glyph = "share", tile = true) { share(t.script()) },
@@ -413,7 +446,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
                 if (here) { stopEditing(); talk = null; showHome() }
                 act.snack("Chat deleted", "Undo") { back(); if (here) { talk = t; showTalk() } }
             }
-        ), MenuHead(t.title, "${t.turns.size} question${if (t.turns.size == 1) "" else "s"}"))
+        ), MenuHead(t.title, "${t.turns.size} question${if (t.turns.size == 1) "" else "s"}" + t.cost().let { if (it > 0) "  ·  ${Usage.money(it)}" else "" }))
     }
 
     private fun rename(t: Talk) {
@@ -426,7 +459,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
 
     private fun history() { show(HistoryView(act, look, { open(it) }, { h, v -> chatMenu(h.id, v) }) { fresh() }.apply { setPadding(act.dpi(14), act.dpi(16), act.dpi(14), 0) }, 560); (over.getChildAt(0) as HistoryView).refresh() }
 
-    private fun nameChat() { val t = talk; title.text = t?.title ?: "Ask AI"; title.isClickable = t != null; title.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (t == null) 21f else 17f); gear.visibility = if (t == null) VISIBLE else GONE; plus.visibility = if (t == null) GONE else VISIBLE }
+    private fun nameChat() { val t = talk; title.text = t?.title ?: "Ask AI"; title.isClickable = t != null; title.compoundDrawablePadding = act.dpi(8); title.setCompoundDrawablesRelative(if (t?.branch == true) Glyph("branch", ACCENT).apply { setBounds(0, 0, act.dpi(18), act.dpi(18)) } else null, null, null, null); title.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (t == null) 21f else 17f); gear.visibility = if (t == null) VISIBLE else GONE; chart.visibility = gear.visibility; plus.visibility = if (t == null) GONE else VISIBLE }
 
     /** Draws the chat again. With [at] that question goes to the top of the page, and the answer is written under it. */
     private fun showTalk(at: Turn? = null, move: Boolean = true) {

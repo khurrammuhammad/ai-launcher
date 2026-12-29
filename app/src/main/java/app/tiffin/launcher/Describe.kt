@@ -181,19 +181,21 @@ object Describe {
         val who = store.aiMaker; val s = who?.service
         if (s == null) { done(null, "Add an AI service first, in Launcher settings › AI services"); return {} }
         val base = Models.base(store, s); val out = Models.find(store, who)?.out ?: 0L
-        val line = Line()
+        val line = Line(); val spent = ArrayList<Spent>(); val began = System.currentTimeMillis()
         Thread {
-            var plan: T? = null; var note: String? = null
+            var plan: T? = null; var note: String? = null; var onPlan = false; var guessed = false
             try {
-                val pass = Accounts.pass(store, s)
+                val pass = Accounts.pass(store, s); onPlan = pass.plan
                 // Claude can be held to the form. The others are shown it.
                 val all = if (s == Service.CLAUDE) system else "$system\n\nAnswer with one JSON object and nothing else: no explanation and no code fence. It has to fit this JSON Schema:\n${JSONObject(form)}"
                 // A reply that doesn't keep to the form is thrown away and asked for once more.
                 for (n in 1..2) {
                     val got = StringBuilder()
-                    val ear = object : Ear { override fun text(s: String) { got.append(s) }; override fun whole(s: String) { got.setLength(0); got.append(s) } }
+                    val ear = object : Ear { override fun text(s: String) { got.append(s) }; override fun whole(s: String) { got.setLength(0); got.append(s) }; override fun spent(s: Spent) { spent.add(s) } }
+                    val had = spent.size
                     val a = Asking(s, pass.key, base, who.id, listOf(Said(true, words)), all, false, "", out, pass.plan)
                     val why = if (s == Service.CLAUDE) Claude.ask(a, ear, line, form) else Wires.ask(a, ear, line)
+                    if (spent.size == had && got.isNotEmpty() && !Usage.silent(s)) { spent.add(Usage.guess(a, got.length)); guessed = true }
                     if (line.cut) return@Thread
                     plan = objects(got.toString()).firstNotNullOfOrNull(read)
                     note = if (plan != null) null else if (why?.contains("declined") == true) why else "${s.title}'s answer didn't fit. Try saying it another way"
@@ -202,7 +204,7 @@ object Describe {
             } catch (e: Throwable) {
                 if (e is OutOfMemoryError) throw e
                 note = Models.explain(s, e)
-            }
+            } finally { if (spent.isNotEmpty()) Usage.add(store.ctx, who, Use.Kind.CREATE, System.currentTimeMillis() - began, spent, guessed, onPlan) }
             ui.post { if (!line.cut) done(plan, note) }
         }.start()
         return { line.stop() }

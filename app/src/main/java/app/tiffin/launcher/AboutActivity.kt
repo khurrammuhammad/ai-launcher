@@ -18,7 +18,7 @@ class AboutActivity : PageActivity() {
             link("Weather and air quality data by Open-Meteo", "open-meteo.com, under CC BY 4.0") { web("https://open-meteo.com/") }
         }
         card(col, "Privacy") {
-            row("No account, no ads, no tracking", "Tiffin only goes online for the weather, air quality, city search, exchange rates, news, the AI news list, and the AI services you connect with your own API keys. Everything else stays on this phone.")
+            row("No account, no ads, no tracking", "Tiffin only goes online for the weather, air quality, city search, exchange rates, news, the AI news list, model prices, and the AI services you connect. Everything else stays on this phone.")
         }
         card(col, "Open source") {
             link("Tiffin source code", "MIT licence, on GitHub") { web("https://github.com/Ha-roun/tiffin-launcher") }
