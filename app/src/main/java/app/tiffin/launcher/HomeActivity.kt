@@ -1783,9 +1783,11 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     private var fromPage = 0
     override fun onSideMove(dx: Float) { if (turning) { pager.drag(fromPage, dx); return }; side?.let { it.drag((if (it === ai) -dx else dx) / max(1, root.width)) } }
     override fun onSideEnd(dx: Float, vx: Float) { if (turning) { turning = false; pager.release(fromPage, vx); return }; side?.release(vx); side = null }
+    override fun onSideCancel() { if (turning) { turning = false; pager.release(fromPage, 0f); return }; side?.settle(false, 0f); side = null }
 
     /** The home screen makes room for the page coming in: it moves along, slower, and fades. */
     private fun besideHome(p: Float, dir: Int) {
+        root.plain = p <= 0f
         val layer = if (p > 0f && p < 1f) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE
         if (content.layerType != layer) content.setLayerType(layer, null)
         content.translationX = dir * p * content.width * 0.28f
@@ -1828,7 +1830,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     fun speakPrompt() {
         if (!Dictation.can(this)) speakPlain()
         else if (!Dictation.allowed(this)) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), Dictation.MIC)
-        else Dictation(this, store, ai.words()) { s, or -> ai.dictated(s, or) }.show()
+        else ai.box().let { to -> Dictation(this, store, ai.words()) { s, or -> ai.dictated(s, or, to) }.show() }
     }
 
     private fun speakPlain() {

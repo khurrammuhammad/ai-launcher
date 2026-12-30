@@ -21,11 +21,11 @@ import kotlin.math.min
 
 /**
  * Where everything on the Ask AI page stands. Before a chat the box to type in is in the middle, with the name above it and
- * a few prompts under it. In a chat it is at the bottom, under the answers. It never hides behind the keyboard, and moves
+ * a few prompts under it, and the way to earlier chats is at the bottom, by the thumb. In a chat it is at the bottom, under the answers. It never hides behind the keyboard, and moves
  * along with it.
  */
 @SuppressLint("ViewConstructor")
-class AiStage(ctx: Context, private val hero: View, private val chat: View, private val composer: View, private val extras: View, private val jump: View) : ViewGroup(ctx) {
+class AiStage(ctx: Context, private val hero: View, private val chat: View, private val composer: View, private val extras: ViewGroup, private val jump: View, private val foot: View) : ViewGroup(ctx) {
     var talking = false
         private set
     private var low = 0
@@ -34,9 +34,18 @@ class AiStage(ctx: Context, private val hero: View, private val chat: View, priv
     private var glide = false
     private var keys = false
     private var run: android.animation.ValueAnimator? = null
+    /** Whether there is anything to go back to, and whether what is under the box is only there to fill the space. */
+    var footed = false
+        set(v) { if (field != v) { field = v; requestLayout() } }
+    var filler = false
+    /** Asked when a finger comes down in the empty space: may it pull the chats up? */
+    var mayPull: () -> Boolean = { false }
+    var onPull: () -> Unit = {}
+    /** A button in the foot that isn't the start of a pull. */
+    var spare: View? = null
 
     init {
-        for (v in listOf(chat, hero, extras, composer, jump)) addView(v)
+        for (v in listOf(chat, hero, extras, foot, composer, jump)) addView(v)
         clipChildren = false
         setWindowInsetsAnimationCallback(object : WindowInsetsAnimation.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
             override fun onPrepare(a: WindowInsetsAnimation) { if (a.typeMask and WindowInsets.Type.ime() != 0) { keys = true; run?.cancel() } }
@@ -72,6 +81,7 @@ class AiStage(ctx: Context, private val hero: View, private val chat: View, priv
         val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         hero.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), free)
         extras.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), free)
+        foot.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.AT_MOST), free)
         jump.measure(MeasureSpec.makeMeasureSpec(dpi(48), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dpi(48), MeasureSpec.EXACTLY))
         if (chat.visibility != GONE) chat.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(max(0, h - floor() - composer.measuredHeight - dpi(6)), MeasureSpec.EXACTLY))
     }
@@ -96,7 +106,22 @@ class AiStage(ctx: Context, private val hero: View, private val chat: View, priv
         val heroTop = top - gap - hero.measuredHeight
         put(hero, heroTop); show(hero, !talking && heroTop >= -dpi(6))
         val extraTop = top + ch + under
-        put(extras, extraTop); show(extras, !talking && extraTop + min(extras.measuredHeight, dpi(48)) <= h - max(low, ime))
+        // What is only there to fill the space goes first, then the foot. A row that would be cut off isn't shown.
+        val footTop = h - low - dpi(16) - foot.measuredHeight
+        val rest = !talking && footed && ime <= low
+        val crowded = rest && filler && extraTop + extras.measuredHeight > footTop - dpi(8)
+        put(extras, extraTop)
+        var words = top + ch
+        for (i in 0 until extras.childCount) extras.getChildAt(i).let { v ->
+            val fits = extraTop + v.bottom <= h - max(low, ime)
+            v.visibility = if (fits) VISIBLE else INVISIBLE
+            if (fits && !crowded) words = extraTop + v.bottom
+        }
+        show(extras, !talking && !crowded && words > top + ch)
+        val fx = (w - foot.measuredWidth) / 2
+        foot.layout(fx, footTop, fx + foot.measuredWidth, footTop + foot.measuredHeight)
+        show(foot, rest && footTop >= words + dpi(8))
+        clear = words
         if (chat.visibility != GONE) { chat.layout(0, 0, w, chat.measuredHeight); chat.clipBounds = android.graphics.Rect(0, 0, w, chat.measuredHeight) }
         jump.layout(w / 2 - dpi(24), top - dpi(54), w / 2 + dpi(24), top - dpi(6))
         if (go && !keys) run = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
@@ -105,6 +130,58 @@ class AiStage(ctx: Context, private val hero: View, private val chat: View, priv
             start()
         }
         glide = false
+    }
+
+    // ---- pulling the chats up
+
+    private val vc = android.view.ViewConfiguration.get(ctx)
+    private val pull = UpPull(vc.scaledTouchSlop.toFloat(), ctx.dp(56f), ctx.dp(24f), vc.scaledMinimumFlingVelocity * 6f)
+    private var vt: android.view.VelocityTracker? = null
+    /** Where the empty space begins. */
+    private var clear = 0
+
+    private fun open(x: Float, y: Float): Boolean {
+        if (talking || foot.visibility != VISIBLE || foot.tag != true || ime > low || !mayPull()) return false
+        val bar = max(low, rootWindowInsets?.getInsets(WindowInsets.Type.mandatorySystemGestures())?.bottom ?: 0)
+        if (y < max(clear, height / 2) || y > height - bar) return false
+        val s = spare ?: return true
+        val l = foot.left + s.left
+        return s.visibility != VISIBLE || x < l || x > l + s.width || y < foot.top + s.top
+    }
+
+    private fun follow(ev: android.view.MotionEvent): Boolean {
+        vt?.addMovement(ev)
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { settle(); vt?.recycle(); vt = null; if (open(ev.x, ev.y)) { pull.down(ev.x, ev.y); vt = android.view.VelocityTracker.obtain().also { it.addMovement(ev) } } }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val was = pull.pulling; val far = pull.far
+                if (pull.move(ev.x, ev.y)) {
+                    if (!was) parent?.requestDisallowInterceptTouchEvent(true)
+                    if (far != pull.far) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    if (!Feel.calm) foot.translationY = -min(pull.by * 0.45f, context.dp(40f))
+                }
+            }
+            android.view.MotionEvent.ACTION_UP -> {
+                vt?.computeCurrentVelocity(1000)
+                val yes = pull.up(vt?.yVelocity ?: 0f)
+                settle(); vt?.recycle(); vt = null
+                if (yes) onPull()
+            }
+            android.view.MotionEvent.ACTION_CANCEL, android.view.MotionEvent.ACTION_POINTER_DOWN -> settle()
+        }
+        return pull.pulling
+    }
+
+    private fun settle() { pull.drop(); if (foot.translationY != 0f) foot.animate().translationY(0f).setDuration(if (Feel.calm) 0 else 180).setInterpolator(Feel.ENTER).start() }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); pull.drop(); foot.translationY = 0f }
+    override fun onInterceptTouchEvent(ev: android.view.MotionEvent) = follow(ev)
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) return pull.on
+        val was = pull.on
+        follow(ev)
+        return was
     }
 
     private fun show(v: View, on: Boolean) {

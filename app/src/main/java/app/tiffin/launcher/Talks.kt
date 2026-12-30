@@ -201,7 +201,7 @@ object Talks {
 
     fun deleteAll(ctx: Context) {
         val app = ctx.applicationContext
-        open.values.forEach { Runs.stop(it) }; open.clear(); heads = emptyList()
+        open.values.forEach { Runs.stop(it) }; open.clear(); heads = emptyList(); AskPlace.forgetAll()
         io.execute { dir(app).deleteRecursively() }
         onChange?.invoke()
     }

@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /** Everything AI Launcher remembers, as one file the user keeps. */
 object Backup {
-    private val skip = setOf("weather", "rates", "ratesTs", "drawerSpot", "counts", "feed", "feedTs", "news", "recentPrompts", "aiOwn", "aiPane", "aiPlan",
+    private val skip = setOf("weather", "rates", "ratesTs", "drawerSpot", "counts", "feed", "feedTs", "news", "recentPrompts", "aiOwn", "aiPane", "aiLast", "dockMisses", "honorSaw", "honorMisses", "aiPlan",
         "opens", "stackNow", "stackHabit", "seen", "aiApps", "resetTs", "resetDay", "rankTs", "bigCount", "medCount", "toneSeed", "wall", "wallId", "wallNight", "wallLight", "wallSeed", "wallW", "wallH", "lockWall", "lockWallId", "lockWallNight")
     /** False for what only means something on this phone, or changes all the time. */
     fun keeps(key: String) = key !in skip && !key.startsWith(ApiKey.PREF) && !key.startsWith("asked") && !key.startsWith("refused") && key != "contactsAsked" && key != "usageAsked"

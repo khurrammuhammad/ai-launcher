@@ -22,6 +22,9 @@ open class SidePanel(ctx: Context, private val fromLeft: Boolean) : FrameLayout(
     var onRest: (Boolean) -> Unit = {}
     val isOpen get() = p > 0f
     private var anim: TimeAnimator? = null
+    private var toOpen = false
+    /** On its way out by itself. */
+    val leaving get() = anim != null && !toOpen
 
     init { visibility = INVISIBLE; isClickable = true }
 
@@ -45,6 +48,7 @@ open class SidePanel(ctx: Context, private val fromLeft: Boolean) : FrameLayout(
         val end = if (open) 1f else 0f
         if (Feel.calm) { anim = null; set(end); onRest(open); return }
         val from = p
+        toOpen = open
         val w = 19.0
         val v0 = ((if (fromLeft) vx else -vx) / maxOf(1, width)).toDouble().coerceIn(-12.0, 12.0)
         val a = (from - end).toDouble()
@@ -83,24 +87,30 @@ open class SidePanel(ctx: Context, private val fromLeft: Boolean) : FrameLayout(
     private val spot = IntArray(2)
     private var vt: VelocityTracker? = null
 
-    /** Whether something under the finger can scroll sideways. */
+    /** Whether a swipe that starts now, at this place on the screen, may move the page. */
+    protected open fun mayPull(x: Float, y: Float) = true
+    private var stuck = false
+
+    /** Whether something under the finger can scroll sideways, or has words in it to go through. */
     private fun scrolls(g: ViewGroup, way: Int): Boolean = (0 until g.childCount).any { i ->
         val v = g.getChildAt(i)
         if (v.visibility != VISIBLE) return@any false
         v.getLocationOnScreen(spot)
-        downX >= spot[0] && downX < spot[0] + v.width && downY >= spot[1] && downY < spot[1] + v.height && (v.canScrollHorizontally(way) || v is ViewGroup && scrolls(v, way))
+        downX >= spot[0] && downX < spot[0] + v.width && downY >= spot[1] && downY < spot[1] + v.height && (v.canScrollHorizontally(way) || v is android.widget.EditText && v.length() > 0 || v is ViewGroup && scrolls(v, way))
     }
 
     /** Shared by both touch paths. True once the page itself is being pulled. */
     private fun pull(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = ev.rawX; downY = ev.rawY; pulling = false; idle = false; theirs = false; vt?.recycle(); vt = VelocityTracker.obtain() }
+            MotionEvent.ACTION_DOWN -> { downX = ev.rawX; downY = ev.rawY; pulling = false; idle = false; theirs = false; stuck = !mayPull(ev.rawX, ev.rawY); vt?.recycle(); vt = VelocityTracker.obtain() }
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.rawX - downX
                 val away = if (fromLeft) -dx else dx
                 // A row that can still scroll that way keeps the swipe.
                 if (!pulling && !idle && !theirs && abs(dx) > slop && abs(dx) > abs(ev.rawY - downY)) theirs = scrolls(this, if (dx < 0) 1 else -1)
                 if (idle || theirs) Unit
+                // The page stays, but what is under the finger isn't pressed by a swipe. A finger that rested first is marking words.
+                else if (stuck) { if (abs(dx) > 1.5f * slop && abs(dx) > 1.4f * abs(ev.rawY - downY)) { if (ev.eventTime - ev.downTime < ViewConfiguration.getLongPressTimeout()) idle = true else theirs = true } }
                 else if (!pulling && -away > 1.5f * slop && -away > 1.4f * abs(ev.rawY - downY)) idle = true
                 else if (!pulling && away > 1.5f * slop && away > 1.4f * abs(ev.rawY - downY)) { pulling = true; downX = ev.rawX; hideKeyboard() }
                 else if (pulling) drag(1f - away / maxOf(1, width))
@@ -110,7 +120,8 @@ open class SidePanel(ctx: Context, private val fromLeft: Boolean) : FrameLayout(
         MotionEvent.obtain(ev).let { it.setLocation(ev.rawX, ev.rawY); vt?.addMovement(it); it.recycle() }
         if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
             vt?.computeCurrentVelocity(1000)
-            if (pulling) release(if (ev.actionMasked == MotionEvent.ACTION_UP) vt?.xVelocity ?: 0f else 0f)
+            // A swipe that was taken away, by the phone's own Back for example, leaves the page where it was.
+            if (pulling) { if (ev.actionMasked == MotionEvent.ACTION_UP) release(vt?.xVelocity ?: 0f) else settle(true, 0f) }
             vt?.recycle(); vt = null
             val was = pulling || idle; pulling = false; idle = false
             return was

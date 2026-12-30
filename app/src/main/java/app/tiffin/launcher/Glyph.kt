@@ -90,6 +90,8 @@ class Glyph(private val name: String, color: Int) : Drawable() {
             "more" to "M5 12H5.1M12 12H12.1M19 12H19.1",
             "bookmark" to "M5 5A2 2 0 0 1 7 3H17A2 2 0 0 1 19 5V21L12 17L5 21Z",
             "insert" to "M19 19L5 5M5 15V5H15",
+            "back" to "M20 12H4M11 5L4 12L11 19", "rise" to "M6 15L12 9L18 15",
+            "write" to "M11 4H6Q4 4 4 6V18Q4 20 6 20H18Q20 20 20 18V13M17.5 3.5L20.5 6.5L12 15H9V12Z",
             "right" to "M9 5L16 12L9 19", "left" to "M15 5L8 12L15 19", "open" to "M6 9L12 15L18 9",
             "close" to "M6 6L18 18M18 6L6 18",
             "news" to "M3 4H17V19A2 2 0 0 0 21 19V8H17M19 21H6Q3 21 3 18V4M7 9H13M7 13H13M7 17H11",

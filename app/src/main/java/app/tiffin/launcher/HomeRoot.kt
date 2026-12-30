@@ -27,6 +27,8 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
         fun onSideStart(right: Boolean): Boolean
         fun onSideMove(dx: Float)
         fun onSideEnd(dx: Float, vx: Float)
+        /** The swipe was taken away before the finger was lifted. */
+        fun onSideCancel()
         /** An icon that was being held (see [armDrag]) started to move. */
         fun onDragStart(x: Float, y: Float)
         fun onDragMove(x: Float, y: Float)
@@ -56,7 +58,8 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
     private var swipeUp = false
     private var side = false
     private var armed = false
-    private var dragging = false
+    var dragging = false
+        private set
     private var holdX = 0f
     private var holdY = 0f
     private var lastX = 0f
@@ -195,7 +198,7 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
             }
             MotionEvent.ACTION_CANCEL -> {
                 if (swiping && swipeUp) listener?.onSwipeUpEnd(ev.y - downY, 0f)
-                else if (swiping && side) listener?.onSideEnd(0f, 0f)
+                else if (swiping && side) listener?.onSideCancel()
             }
         }
         val s = swiping
@@ -205,10 +208,18 @@ class HomeRoot(ctx: Context) : FrameLayout(ctx) {
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
-        // Keep the system back gesture off the left edge (mid-screen) so a swipe right from the edge still reaches us.
+        edge()
+    }
+
+    /** Whether the home screen itself is in front. A page over it gets the phone's Back from the whole edge. */
+    var plain = true
+        set(v) { if (field != v) { field = v; edge() } }
+
+    /** Keeps the system back gesture off the left edge (mid-screen) so a swipe right from the edge still reaches us. */
+    private fun edge() {
         val h = context.dpi(200)
-        val top = ((b - t) / 2 - h / 2).coerceAtLeast(0)
-        systemGestureExclusionRects = listOf(Rect(0, top, context.dpi(28), top + h))
+        val top = (height / 2 - h / 2).coerceAtLeast(0)
+        systemGestureExclusionRects = if (plain) listOf(Rect(0, top, context.dpi(28), top + h)) else emptyList()
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
