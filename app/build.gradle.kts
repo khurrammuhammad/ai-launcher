@@ -19,8 +19,8 @@ android {
         applicationId = "app.tiffin.launcher2"
         minSdk = 34
         targetSdk = 35
-        versionCode = 31
-        versionName = "5.7"
+        versionCode = 32
+        versionName = "5.8"
     }
     signingConfigs {
         if (signing != null) create("release") {
