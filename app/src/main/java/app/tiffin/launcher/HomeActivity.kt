@@ -297,6 +297,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE); addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
             addAction(Intent.ACTION_MANAGED_PROFILE_ADDED); addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED); addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
         }, RECEIVER_EXPORTED)
+        registerReceiver(recents, android.content.IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS), RECEIVER_EXPORTED)
         takeOver()
         try { WallpaperManager.getInstance(this).addOnColorsChangedListener(wallColours, ui) } catch (_: Exception) {}
         afterwards?.let { (s, back) -> afterwards = null; root.post { say(s, back) } }
@@ -385,6 +386,29 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         Badges.onChange = { ui.post { if (!isDestroyed) showBadges() } }
     }
 
+    /**
+     * The phone's own recent apps screen slides in over this one, which would show through its cards until the end.
+     * So everything but the wallpaper leaves as soon as the phone says that recent apps are on their way.
+     */
+    private val recents = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (i.getStringExtra("reason") != "recentapps" || wasStopped) return
+            root.animate().cancel()
+            root.animate().alpha(0f).setDuration(90).start()
+            ui.removeCallbacks(stayed)
+            ui.postDelayed(stayed, 700)
+        }
+    }
+    /** Recent apps never came, so this screen is still the one in front. */
+    private val stayed = Runnable { if (resumed) comeBack(true) }
+
+    private fun comeBack(softly: Boolean) {
+        ui.removeCallbacks(stayed)
+        if (root.alpha == 1f) return
+        root.animate().cancel()
+        if (softly) root.animate().alpha(1f).setDuration(160).start() else root.alpha = 1f
+    }
+
     private val desk get() = this is DeskActivity
     private fun wantsDesk() = store.foldDock && Fold.hidesDock(this) && Fold.roomy(resources.configuration)
     private fun yields() = !desk && wantsDesk()
@@ -411,6 +435,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         super.onDestroy()
         try { AppRepo.launcherApps(this).unregisterCallback(packages) } catch (_: Exception) {}
         try { unregisterReceiver(profiles) } catch (_: Exception) {}
+        try { unregisterReceiver(recents) } catch (_: Exception) {}
         try { WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallColours) } catch (_: Exception) {}
         studio?.close(); studio = null; ai.leave()
         if (active === this) { active = null; Badges.onChange = null }
@@ -420,6 +445,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onStop() {
         super.onStop()
+        comeBack(false)
         if (active === this) try { host.stopListening() } catch (_: Exception) {}
         fold.stop()
         board.listen(false)
@@ -450,6 +476,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val away = wasStopped
         wasStopped = false
         resumed = true
+        comeBack(true)
         keepDrawer = false
         assistantName = null
         // Back from Discover: the page it opened on slides away again.
