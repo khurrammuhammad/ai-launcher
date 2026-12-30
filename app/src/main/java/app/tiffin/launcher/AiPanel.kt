@@ -385,6 +385,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
             MenuEntry("Saved prompts", glyph = "bookmark", away = true) { prompts() },
             if (Talks.heads.isEmpty() && store.recentPrompts.isNotEmpty()) MenuEntry("Recent questions", glyph = "history", into = store.recentPrompts.map { s -> MenuEntry(s.replace('\n', ' ')) { put(s) } } + MenuEntry.LINE + MenuEntry("Clear", glyph = "delete") { store.clearRecentPrompts() }) else null,
             if (store.aiReading) MenuEntry("AI papers and news", glyph = "news", away = true) { reading() } else null,
+            MenuEntry("AI Watch", glyph = "watch", away = true) { act.startActivity(WatchActivity.of(act)) },
             MenuEntry("Usage and cost", glyph = "chart", away = true) { act.startActivity(Intent(act, UsageActivity::class.java)) },
             MenuEntry.LINE,
             MenuEntry("Open a service in a sheet", glyph = "web", sub = "Uses a plan you already pay for", into = Sites.list.map { s -> MenuEntry(s.app, MarkDrawable(s), away = true) { sheet(s) } }),

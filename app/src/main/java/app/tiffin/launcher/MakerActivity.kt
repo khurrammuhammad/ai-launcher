@@ -35,8 +35,13 @@ class MakerActivity : PageActivity() {
         private const val WORDS = "words"; private const val ITEM = "item"; private const val HEARD = 1
         /** The number of the stack, or of what becomes one, that new cards go into. */
         const val INTO = "into"
+        private const val EYE = "eye"
+        /** The same page, for something to keep an eye on. */
+        fun watch(c: Context): Intent = Intent(c, MakerActivity::class.java).putExtra(EYE, true)
         fun of(c: Context, words: String = ""): Intent = Intent(c, MakerActivity::class.java).putExtra(WORDS, words)
         fun edit(c: Context, id: Long): Intent = Intent(c, MakerActivity::class.java).putExtra(ITEM, id)
+        private val LINK = Regex("https://[^\\s<>\"]+")
+        private const val WATCHING = 2
         private val SIZES = listOf(2 to 1, 3 to 1, 6 to 1, 2 to 2, 3 to 2, 6 to 2, 3 to 3)
     }
 
@@ -59,9 +64,14 @@ class MakerActivity : PageActivity() {
     /** The stack the card is in. Its size is the stack's. */
     private var home: Item? = null
     private var stacked = false
+    /** Something to keep an eye on, when that is what the sentence is about. */
+    private var heard: WatchSay.Heard? = null
+    private var shared: String? = null
+    private val eye get() = intent.getBooleanExtra(EYE, false)
+    private val here by lazy { WatchHere.of(store) }
     private val into get() = intent.getLongExtra(INTO, -1)
 
-    override fun title() = if (intent.getLongExtra(ITEM, -1) >= 0) "Edit card" else "Create with AI"
+    override fun title() = if (intent.getLongExtra(ITEM, -1) >= 0) "Edit card" else if (eye) "New watch" else "Create with AI"
     override fun stale() = body.childCount == 0
 
     override fun onCreate(b: Bundle?) {
@@ -80,8 +90,10 @@ class MakerActivity : PageActivity() {
         val shared = if (intent.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.take(4000) else null
         if (b == null) {
             if (!shared.isNullOrEmpty()) {
+                this.shared = shared
                 val p = Describe.local(store, model, shared)
-                show(p ?: Plan(listOf(Step.Card(CardSpec(CardKind.NOTE).apply { title = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.take(60) ?: ""; text = shared }))))
+                if (LINK.containsMatchIn(shared)) draw()
+                else show(p ?: Plan(listOf(Step.Card(CardSpec(CardKind.NOTE).apply { title = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.take(60) ?: ""; text = shared }))))
             }
             intent.getStringExtra(WORDS)?.takeIf { it.isNotBlank() }?.let { input.setText(it); input.setSelection(input.length()); if (steps.isEmpty()) state() }
             if (intent.getBooleanExtra(SPEAK, false)) speak() else if (intent.getBooleanExtra(TYPE, false)) type()
@@ -125,6 +137,7 @@ class MakerActivity : PageActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code, result, data)
+        if (code == WATCHING && result == RESULT_OK) { finish(); return }
         if (code != HEARD || result != RESULT_OK) return
         val s = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
         input.setText(s); input.setSelection(input.length()); send()
@@ -136,7 +149,7 @@ class MakerActivity : PageActivity() {
 
     override fun fill(col: LinearLayout) {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = GlassDrawable(look, dp(26f), true, dp(1f)); setPadding(dpi(6), dpi(6), dpi(6), dpi(6)) }
-        input = field("", if (item == null) "A countdown to my trip on 14 March, a packing list, a folder for travel apps…" else "What should be different? “make it green”, “add milk”…", true) { typed() }
+        input = field("", if (eye) "Tell me when 1 AUD is above 190 PKR, when it may rain tomorrow, or when this page changes…" else if (item == null) "A countdown to my trip on 14 March, a packing list, a folder for travel apps…" else "What should be different? “make it green”, “add milk”…", true) { typed() }
         input.background = null
         input.minHeight = dpi(76)
         input.gravity = Gravity.TOP
@@ -178,13 +191,29 @@ class MakerActivity : PageActivity() {
     private fun typed() {
         problem = null
         if (item == null && (spec == null || live) && stop == null) {
-            val p = Describe.local(store, model, words)
+            shared = null
+            val h = hear(words)
+            if (h != null) { spec = null; steps = emptyList(); said = ""; heard = h; live = true; draw(); state(); return }
+            heard = null
+            val p = if (eye) null else Describe.local(store, model, words)
             if (p != null) { show(p); live = true } else if (live) { clear() }
         }
         state()
     }
 
-    private fun clear() { spec = null; steps = emptyList(); said = ""; live = false; draw() }
+    /** A clear "tell me when" is a watch. A loose "track …" is one only if it isn't a card. */
+    private fun hear(s: String): WatchSay.Heard? {
+        if (item != null || s.length < 5) return null
+        val h = WatchSay.hear(s, here) ?: if (eye) WatchSay.hear("tell me when $s", here) ?: WatchSay.hear("tell me about new stories about $s", here) else null
+        return h?.takeIf { eye || it.sure || Describe.local(store, model, s) == null }
+    }
+
+    private fun setUp(h: WatchSay.Heard, by: String? = null) {
+        hideKeys()
+        @Suppress("DEPRECATION") startActivityForResult(WatchSetActivity.of(this, h.watch, h.ask, h.choices, by, into), WATCHING)
+    }
+
+    private fun clear() { heard = null; shared = null; spec = null; steps = emptyList(); said = ""; live = false; draw() }
 
     /** What the button says and what the line next to it explains. */
     private fun state() {
@@ -208,6 +237,16 @@ class MakerActivity : PageActivity() {
         val s = words
         if (s.isEmpty()) return
         hideKeys()
+        if (item == null && (spec == null || live)) {
+            hear(s)?.let { setUp(it); return }
+            if (store.aiMaker != null && (eye || WatchSay.wants(s))) {
+                val who = store.aiMaker?.service?.called ?: "AI"
+                problem = null
+                stop = WatchSay.ask(store, s, here) { h, n -> stop = null; if (!isDestroyed) { if (h != null) setUp(h, who) else problem = n ?: "That can't be watched. Try a price, a rate, the weather, a page or a topic"; state() } }
+                state(); return
+            }
+            if (eye) { problem = "Try one of these, or connect an AI service"; state(); return }
+        }
         val now = spec?.takeIf { !live }
         if (now != null) {
             Describe.refine(now, s)?.let { spec = it; input.setText(""); draw(); state(); return }
@@ -231,7 +270,7 @@ class MakerActivity : PageActivity() {
     }
 
     private fun show(p: Plan) {
-        live = false; stacked = p.stacked
+        live = false; heard = null; shared = null; stacked = p.stacked
         val c = p.steps.singleOrNull() as? Step.Card
         if (c != null) choose(c.spec, c.sx, c.sy) else { spec = null; steps = p.steps }
         said = p.say
@@ -249,13 +288,51 @@ class MakerActivity : PageActivity() {
             addView(ImageView(context).apply { setImageDrawable(Glyph("spark", ACCENT)) }, LinearLayout.LayoutParams(dpi(18), dpi(18)).apply { topMargin = dpi(1); marginEnd = dpi(10) })
             addView(text(context, said, 14.5f, look.text).apply { setLineSpacing(0f, 1.15f) }, LinearLayout.LayoutParams(0, -2, 1f))
         })
+        heard?.let { eyed(it); return }
+        shared?.let { offer(it); return }
         val s = spec
         if (s != null) { shape(s); return }
         if (steps.isNotEmpty()) { several(); return }
         ideas()
     }
 
+    /** What will be watched, with one way on: a page that takes a first look and has everything to change. */
+    private fun eyed(h: WatchSay.Heard) {
+        val w = h.watch
+        card(result, null) {
+            val r = row(w.name.ifEmpty { w.kind.title }, h.ask ?: ("Tells you when " + WatchWords.goal(w) + (if (w.until > 0) ", until ${WatchWords.ends(w)}" else "")), BadgeDrawable(this@MakerActivity, w.kind.glyph, w.kind.color))
+            r.setPadding(r.paddingLeft, dpi(12), r.paddingRight, dpi(12))
+        }
+        for ((n, c) in h.choices) result.addView(pill(n) { setUp(WatchSay.Heard(c.also { if (it.name.isEmpty()) it.name = WatchWords.name(it) }, true)) }, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dpi(2) })
+        main("Take a first look") { setUp(h) }
+    }
+
+    /** What can be done with a link that another app shared. */
+    private fun offer(s: String) {
+        val link = Guard.clean(LINK.find(s)!!.value); val h = WatchSay.web(Watch(kind = WatchKind.PAGE).apply { said = "" }, link, "", here)
+        val title = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim()?.take(80) ?: s.replace(LINK, "").trim().lines().first().take(80)
+        fun go(k: WatchKind, f: Watch.() -> Unit = {}) = setUp(WatchSay.Heard(Watch(kind = k).apply { url = link; name = title.ifEmpty { Guard.host(link) }; f() }, true))
+        card(result, title.ifEmpty { h.watch.repo.ifEmpty { Guard.host(link) } }) {
+            fun one(k: String, n: String, about: String, f: () -> Unit) = link(n, about, true, android.graphics.drawable.InsetDrawable(Glyph(k, ACCENT), dpi(4))) { f() }
+            if (h.watch.kind == WatchKind.CODE) one("branch", "Tell me about new versions", "Follows the releases of ${h.watch.repo}") { setUp(h) }
+            if (h.watch.kind == WatchKind.FEED) one("news", "Tell me about new stories", "Follows this feed") { setUp(h) }
+            if (h.watch.kind == WatchKind.SHOP || h.watch.kind == WatchKind.PAGE) {
+                one("cart", "Watch the price", "When it gets cheaper") { go(WatchKind.SHOP) { rule = Rule.Test("price", Op.DOWN, 5.0) } }
+                one("bell", "Tell me when it's in stock", "When it can be bought again") { go(WatchKind.SHOP) { rule = Rule.Test("stock", Op.LEAST, 1.0) } }
+            }
+            one("web", "Watch the page", "When what it says changes") { go(WatchKind.PAGE) }
+            one("note", "Keep it as a note", "A card on your home screen") { shared = null; show(Plan(listOf(Step.Card(CardSpec(CardKind.NOTE).apply { this.title = title; text = s })))); state() }
+            one("spark", "Ask AI about it", "Opens the AI page with this link") { startActivity(HomeActivity.ask(this@MakerActivity, "What is this about? $s".take(1500))); finish() }
+        }
+    }
+
     private fun ideas() {
+        if (eye) {
+            result.addView(text(this, "Or start from one of these", 13f, withAlpha(look.text, 0xA0), true).apply { setPadding(dpi(8), dpi(8), 0, dpi(10)) })
+            kinds(this, look, result, if (broad) 3 else 2) { k -> hideKeys(); @Suppress("DEPRECATION") startActivityForResult(WatchSetActivity.blank(this, k).putExtra(INTO, into), WATCHING) }
+            if (store.aiMaker == null) card(result, null) { link("Say it in any way you like", "Connect an AI service with your own key. Plain sentences work without one") { startActivity(Intent(this@MakerActivity, AnswersActivity::class.java)) } }
+            return
+        }
         result.addView(text(this, "Or start from one of these", 13f, withAlpha(look.text, 0xA0), true).apply { setPadding(dpi(8), dpi(8), 0, dpi(10)) })
         val wide = if (broad) 3 else 2
         for (part in CardKind.entries.chunked(wide)) {
@@ -267,7 +344,7 @@ class MakerActivity : PageActivity() {
                 addView(text(context, k.title, 15.5f, look.text, true).apply { setPadding(0, dpi(10), 0, dpi(3)) })
                 addView(text(context, k.about, 12.5f, look.sub).apply { setLineSpacing(0f, 1.1f) })
                 contentDescription = "${k.title}. ${k.about}"
-                setOnClickListener { hideKeys(); live = false; choose(blank(k)); draw(); state(); (scroller as? android.widget.ScrollView)?.smoothScrollTo(0, 0) }
+                setOnClickListener { hideKeys(); if (k == CardKind.WATCH) { input.setText(""); intent.putExtra(EYE, true); recreate(); return@setOnClickListener }; live = false; choose(blank(k)); draw(); state(); (scroller as? android.widget.ScrollView)?.smoothScrollTo(0, 0) }
             }, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dpi(4), dpi(4), dpi(4), dpi(4)) })
             repeat(wide - part.size) { row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dpi(4), 0, dpi(4), 0) }) }
             result.addView(row, LinearLayout.LayoutParams(-1, -2))

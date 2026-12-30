@@ -71,7 +71,7 @@ fun PageActivity.cityBox(col: LinearLayout, picked: () -> Unit) {
     col.addView(results)
 }
 
-private fun findCity(q: String): List<Place> {
+fun findCity(q: String): List<Place> {
     val o = JSONObject(Net.get("https://geocoding-api.open-meteo.com/v1/search?name=${URLEncoder.encode(q, "UTF-8")}&count=6&language=en&format=json"))
     val a = o.optJSONArray("results") ?: return emptyList()
     return (0 until a.length()).map { a.getJSONObject(it) }.map { r ->

@@ -69,7 +69,7 @@ object Backup {
                     "l" -> e.putLong(k, a.getLong(1))
                     "f" -> e.putFloat(k, a.getDouble(1).toFloat())
                     "s" -> e.putStringSet(k, a.getJSONArray(1).let { j -> List(j.length()) { fix(j.getString(it)) }.toHashSet() })
-                    "t" -> e.putString(k, if (k == "items") things(a.getString(1), same, num) else fix(a.getString(1)))
+                    "t" -> e.putString(k, if (k == "items") things(a.getString(1), same, num) else if (k == Watches.PREF && !same) Watches.arrive(a.getString(1), store.sp.getString(k, null)) else fix(a.getString(1)))
                     else -> return false
                 }
             }

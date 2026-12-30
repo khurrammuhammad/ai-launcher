@@ -47,7 +47,9 @@ enum class CardKind(val id: String, val title: String, val about: String, val gl
     PROMPT("prompt", "AI button", "One tap asks your question again", "spark", 3, 1, "button that asks for a dinner idea"),
     WEATHER("weather", "Weather", "Now and the hours ahead", "sun", 3, 2, "weather"),
     RATES("rates", "Exchange rate", "An amount in other currencies", "swap", 3, 2, "100 usd to eur and gbp"),
-    PROGRESS("progress", "Progress", "How far along the year, month or a stretch of your own is", "chart", 3, 2, "year progress");
+    PROGRESS("progress", "Progress", "How far along the year, month or a stretch of your own is", "chart", 3, 2, "year progress"),
+    /** Shows a watch. The card only knows its number; everything else is in [Watches]. */
+    WATCH("watch", "AI Watch", "Something to keep an eye on", "watch", 3, 2, "tell me when 1 USD is above 0.95 EUR");
     companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } }
 }
 
@@ -78,7 +80,7 @@ class CardSpec(val kind: CardKind) {
             CardKind.PROGRESS -> { put("d", date); put("f", from) }
             CardKind.LIST -> put("i", JSONArray().also { a -> items.forEach { a.put(JSONArray().put(it.first).put(it.second)) } })
             CardKind.CLOCKS -> put("z", JSONArray().also { a -> zones.forEach { a.put(JSONArray().put(it.first).put(it.second)) } })
-            CardKind.NOTE, CardKind.PROMPT -> put("x", text)
+            CardKind.NOTE, CardKind.PROMPT, CardKind.WATCH -> put("x", text)
             CardKind.RATES -> { put("a", amount); put("b", base); put("to", JSONArray(to)) }
             CardKind.HABIT -> put("n", JSONArray(days.sorted().takeLast(400)))
             else -> {}
@@ -96,6 +98,7 @@ class CardSpec(val kind: CardKind) {
         CardKind.NOTE -> if (text.isBlank()) "Write something" else null
         CardKind.PROMPT -> if (text.isBlank()) "Write what to ask" else null
         CardKind.RATES -> if (base.isEmpty() || to.isEmpty()) "Choose the currencies" else null
+        CardKind.WATCH -> if (text.isBlank()) "Choose what to watch" else null
         CardKind.PROGRESS -> if (from in SPANS || (Dates.parse(from) != null && Dates.parse(date) != null && Dates.parse(from)!! < Dates.parse(date)!!)) null else "Choose a start and a later end"
         else -> null
     }
@@ -255,6 +258,7 @@ class CardView(ctx: Context, private val store: Store, private var look: Look) :
             CardKind.TODAY -> now.truncatedTo(ChronoUnit.HOURS).toString() + now.minute / 5 + store.weatherJson?.hashCode()
             CardKind.WEATHER -> now.truncatedTo(ChronoUnit.HOURS).toString() + store.weatherJson?.hashCode()
             CardKind.RATES -> store.ratesTs
+            CardKind.WATCH -> "${Watches.version}|${System.currentTimeMillis() / 60_000}|$width|$height"
             else -> ""
         }
         return "${spec.toJson()}|$sx|$sy|$low|${look.light}|$time|${android.text.format.DateFormat.is24HourFormat(context)}"
@@ -274,7 +278,7 @@ class CardView(ctx: Context, private val store: Store, private var look: Look) :
         when (spec.kind) {
             CardKind.COUNTDOWN -> countdown(); CardKind.LIST -> list(); CardKind.CLOCKS -> clocks(); CardKind.HABIT -> habit()
             CardKind.NOTE -> note(); CardKind.PROMPT -> prompt(); CardKind.WEATHER -> weather(); CardKind.RATES -> rates()
-            CardKind.PROGRESS -> progress(); CardKind.TODAY -> today()
+            CardKind.PROGRESS -> progress(); CardKind.TODAY -> today(); CardKind.WATCH -> watch()
         }
     }
 
@@ -433,6 +437,40 @@ class CardView(ctx: Context, private val store: Store, private var look: Look) :
             }, LinearLayout.LayoutParams(-1, -2))
         }
     }
+
+    /** Small, it is a name and a value. With more room come the goal and how it went, and then what happened last. */
+    private fun watch() {
+        val w = Watches.find(store, spec.text)
+        if (w == null) { empty("This watch is gone. Hold to remove the card"); return }
+        val l = Watches.live(w.id)
+        if (l == null) { empty(w.name); return }
+        val s = l.state; val now = System.currentTimeMillis(); val m = WatchJudge.mood(w, s, l.unread, now); val (value, about) = WatchWords.now(w, s)
+        val news = if (m == WatchJudge.Mood.NEW) l.latest else null; val list = w.kind.list || value.length > 14
+        val word = if (news != null) (if (l.unread > 1) "${l.unread} new" else "New") else WatchWords.mood(m)
+        val age = if (s.okAt > 0 && w.live) WatchWords.ago(s.okAt, now) else ""
+        say(listOf(w.name, word, value, about, "tells you when ${WatchWords.goal(w)}", if (age.isEmpty()) "" else "looked $age").filter { it.isNotEmpty() }.joinToString(", "))
+        fun mark(size: Int) = ImageView(context).apply { setImageDrawable(Glyph(WatchWords.glyph(m), if (news != null) look.accent else sub)); layoutParams = LinearLayout.LayoutParams(context.dpi(size), context.dpi(size)) }
+        if (sy == 1) {
+            body.addView(line { addView(mark(16)); addView(t(if (news != null && w.kind.list) news.title else w.name, 13f, sub, true, 2).apply { setPadding(context.dpi(8), 0, context.dpi(8), 0) }, wide); if (!list) addView(t(value, 18f).apply { if (value.any { it.isDigit() }) typeface = Fonts.dot(context) }) }, LayoutParams(-1, -1))
+            return
+        }
+        val tall = height >= context.dpi(150)
+        // On a full page the rows are short: then the news itself is worth more than the line under it.
+        val tight = height < context.dpi(94)
+        column {
+            addView(line { addView(mark(15)); addView(t(w.name, 13f, sub, true).apply { setPadding(context.dpi(7), 0, context.dpi(6), 0) }, wide); if (sx > 2 && m != WatchJudge.Mood.FINE) addView(t(word, 12f, if (news != null) look.accent else sub, news != null)) })
+            if (list) addView(t(news?.title ?: value, if (tight) 13.5f else 15f, bold = true, lines = if (tall) 4 else if (tight || low) 2 else 3).apply { gravity = Gravity.CENTER_VERTICAL }, fill)
+            else addView(line {
+                addView(big(value, if (tall) 46 else 38), LinearLayout.LayoutParams(0, -1, 1f))
+                if (!tall && l.points.size > 1 && sx > 2) addView(chart(w, s, l, false), LinearLayout.LayoutParams(context.dpi(if (sx > 4) 120 else 64), context.dpi(30)).apply { marginStart = context.dpi(8) })
+            }, fill)
+            if (tall && !list && l.points.size > 1) addView(chart(w, s, l, true), LinearLayout.LayoutParams(-1, 0, 1.4f).apply { bottomMargin = context.dpi(6) })
+            val foot = if (news != null && !w.kind.list) news.body.lines().first() else if (m == WatchJudge.Mood.HELP) s.trouble else if (list) about else WatchWords.aim(w)
+            if (foot.isNotEmpty() && !(tight && list)) addView(t(foot, 12.5f, sub, lines = if (tall) 2 else 1))
+            if (!low && sx > 2 && age.isNotEmpty()) addView(t((if (about.isNotEmpty() && !list) "$about · " else "") + age, 11.5f, withAlpha(look.text, 0x99)).apply { setPadding(0, context.dpi(2), 0, 0) })
+        }
+    }
+    private fun chart(w: Watch, s: WatchState, l: Watches.Live, full: Boolean) = WatchChart(context, look, l.points.takeLast(120), WatchChart.aim(w, s), false) { WatchWords.show(w, WatchSource.of(w.kind).chart!!, it) }.apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; if (full) minimumHeight = context.dpi(40) }
 
     private fun rates() {
         val r = Money.rates(store)

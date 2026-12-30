@@ -77,9 +77,9 @@ abstract class PageActivity : Activity() {
 
     /** How much width the page has, in dp. On an unfolded phone or a tablet the cards stay as wide as is comfortable to read. */
     protected open fun room() = resources.configuration.screenWidthDp
-    protected fun column() = FrameLayout.LayoutParams(if (room() > 620) dpi(560) else -1, -1, Gravity.CENTER_HORIZONTAL)
+    protected open fun column() = FrameLayout.LayoutParams(if (room() > 620) dpi(560) else -1, -1, Gravity.CENTER_HORIZONTAL)
 
-    private lateinit var heading: TextView
+    protected lateinit var heading: TextView
     /** On a wide page the title stands above the column, not in the far corner. */
     private fun headingAt() = dpi(max(10, if (room() > 620) (room() - 560) / 2 - 42 else 0))
 

@@ -79,7 +79,7 @@ object QuickAction {
     val BUILT_IN = listOf(
         Triple("do:ai", "Ask AI", "spark"), Triple("do:voice", "Talk to AI", "mic"), Triple("do:lens", "Google Lens", "scan"),
         Triple("do:torch", "Torch", "light"), Triple("do:timer", "New timer", "clock"), Triple("do:event", "New event", "calendar"),
-        Triple("do:discover", "Discover", "web"),
+        Triple("do:discover", "Discover", "web"), Triple("do:watch", "AI Watch", "watch"),
     )
     private fun builtIn(t: String?) = BUILT_IN.firstOrNull { it.first == t }
 

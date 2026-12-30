@@ -140,6 +140,9 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         const val TAG = "AiLauncher"
         private const val AIR_RETRY = 3 * 60_000L
         private const val TO_HOME = "toHome"
+        /** A question from another page of AI Launcher. It never comes with an intent, so no other app can ask in the user's name. */
+        private var question: String? = null
+        fun ask(c: Context, q: String): Intent { question = q; return Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         /** The copy of the home screen that receives widget updates and dots. There are two with [DeskActivity]. */
         private var active: HomeActivity? = null
         /** What the two copies share, so that nothing moves when one takes over from the other. */
@@ -487,9 +490,13 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (!desk) ui.postDelayed(measure, maxOf(0L, folded + HONOR_SETTLE - android.os.SystemClock.uptimeMillis()))
     }
 
+    /** A watch has something new, so its card is drawn again. While nobody sees it, coming back does that. */
+    private val eye: () -> Unit = { if (resumed) cards.values.forEach { if (it.spec.kind == CardKind.WATCH) it.tick() } }
+
     override fun onDestroy() {
         super.onDestroy()
         if (early) return
+        Watches.ears.remove(eye)
         try { AppRepo.launcherApps(this).unregisterCallback(packages) } catch (_: Exception) {}
         try { unregisterReceiver(profiles) } catch (_: Exception) {}
         try { unregisterReceiver(recents) } catch (_: Exception) {}
@@ -550,6 +557,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         applyBars()
         applySettings()
         followNight()
+        if (question != null && !yields()) root.post { question?.let { question = null; askAi(it) } }
         if (wantsStudio && !yields()) { wantsStudio = false; root.post { openStudio() } }
         // New sizes are applied only now, before the first frame, as the user comes back to the home screen.
         // Usage access is checked on every return home; the moment it is on, today's screen time is read and tiles re-rank.
@@ -985,6 +993,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         curtain.onProgress = { p -> besideHome(p, 1) }
         curtain.onRest = { open -> applyBars(); if (open && !feed.openDiscoverApp()) { toast("Google app not found"); curtain.settle(false, 0f) } }
         root.addView(curtain, FrameLayout.LayoutParams(-1, -1))
+        Watches.ears.add(eye)
         news = NewsPanel(this)
         news.onProgress = { p -> besideHome(p, 1) }
         news.onRest = { applyBars() }
@@ -1147,6 +1156,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     private fun weatherEntries() = listOf(
         MenuEntry("Forecast", glyph = "sun") { openWeather() },
         MenuEntry("Refresh", glyph = "refresh") { refreshWeather(true) },
+        MenuEntry("Tell me when it may rain", glyph = "watch", away = true) { startActivity(WatchSetActivity.blank(this, WatchKind.SKY)) },
         MenuEntry("Place", glyph = "place") { startActivity(Intent(this, CityActivity::class.java)) })
 
     private fun ratesMenu() {
@@ -1154,6 +1164,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         showMenu(AppRepo.rectOf(ratesLine), listOf(
             MenuEntry("Convert", glyph = "swap") { openRatesConverter() },
             MenuEntry("Refresh", glyph = "refresh") { refreshRates(true) },
+            MenuEntry("Watch a rate", glyph = "watch", away = true) { startActivity(WatchSetActivity.blank(this, WatchKind.RATE)) },
             MenuEntry("Currencies", glyph = "tune") { openSettings(SettingsActivity.CURRENCIES) },
         ), MenuHead("Exchange rates", "From ${Money.name(store.baseCurrency)}", glyphPlate("chart")), lift = ratesLine)
     }
@@ -2014,6 +2025,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         when (what) {
             "do:ai" -> openAi(true)
             "do:voice" -> { openAi(); speakPrompt() }
+            "do:watch" -> startActivity(WatchActivity.of(this))
             "do:lens" -> openLens()
             "do:discover" -> left().settle(true, 0f)
             "do:timer" -> if (!launchFirst(Intent(AlarmClock.ACTION_SET_TIMER), Intent(AlarmClock.ACTION_SHOW_TIMERS))) toast("Clock app not found")
@@ -2463,7 +2475,8 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             MenuEntry("Add apps, folders or cards", glyph = "plus", into = listOf(
                 MenuEntry("App", glyph = "grid", away = true) { pickApp("Add to home screen") { e -> addToHome(e) } },
                 MenuEntry("Folder", glyph = "folder", away = true) { newFolder() },
-                MenuEntry("Card", glyph = "note", sub = "Lists, notes, countdowns and more", away = true) { startActivity(MakerActivity.of(this)) })))
+                MenuEntry("Card", glyph = "note", sub = "Lists, notes, countdowns and more", away = true) { startActivity(MakerActivity.of(this)) },
+                MenuEntry("Watch", glyph = "watch", sub = "Prices, rates, weather and news", away = true) { startActivity(MakerActivity.watch(this).putExtra(MakerActivity.TYPE, true)) })))
         showSheet(GlassMenu(this, look, null, edits + listOf(
             MenuEntry("Wallpaper and icons", glyph = "image", into = listOf(
                 MenuEntry("Wallpaper studio", glyph = "image", away = true) { openStudio() },
@@ -2628,6 +2641,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             is Hit.Shortcut -> AppRepo.startShortcut(this, h.s, content)
             is Hit.Setting -> { keepDrawer = true; h.go(this) }
             is Hit.Make -> if (h.plan.steps.all { it is Step.Change } || !blocked()) { Describe.carryOut(store, h.plan); drawer.close(true); showFresh() }
+            is Hit.Look -> startActivity(WatchSetActivity.of(this, h.heard.watch, h.heard.ask, h.heard.choices))
             is Hit.Create -> startActivity(MakerActivity.of(this, h.query))
             is Hit.Do -> command(h.c)
             is Hit.Person -> launchFirst(Intent(Intent.ACTION_VIEW, h.uri))
@@ -3013,6 +3027,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
                 CardKind.WEATHER, CardKind.TODAY -> openWeather()
                 CardKind.CLOCKS -> openClockAlarms()
                 CardKind.RATES -> openRatesConverter()
+                CardKind.WATCH -> startActivity(WatchActivity.of(this@HomeActivity, spec.text))
                 else -> startActivity(MakerActivity.edit(this@HomeActivity, item.id))
             }
         }
@@ -3037,8 +3052,10 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         val spec = CardSpec.from(item.data) ?: return
         val entries = ArrayList<MenuEntry>()
-        entries.add(MenuEntry("Edit", glyph = "note", away = true) { startActivity(MakerActivity.edit(this, item.id)) })
-        entries.add(MenuEntry("Refine with AI", glyph = "spark", away = true) { startActivity(MakerActivity.edit(this, item.id).putExtra(MakerActivity.TYPE, true)) })
+        if (spec.kind == CardKind.WATCH) entries.addAll(watchEntries(spec)) else {
+            entries.add(MenuEntry("Edit", glyph = "note", away = true) { startActivity(MakerActivity.edit(this, item.id)) })
+            entries.add(MenuEntry("Refine with AI", glyph = "spark", away = true) { startActivity(MakerActivity.edit(this, item.id).putExtra(MakerActivity.TYPE, true)) })
+        }
         if (spec.kind == CardKind.LIST && spec.items.any { it.second }) entries.add(MenuEntry("Clear what is done", glyph = "check") { spec.items = spec.items.filter { !it.second }; item.data = spec.toJson(); if (commitRebuild("Done items cleared")) undoSnack("Done items cleared") })
         entries.add(if (store.locked) unlockEntry() else MenuEntry.SIZES)
         val text = when (spec.kind) { CardKind.LIST -> spec.items.joinToString("\n") { (if (it.second) "☑ " else "☐ ") + it.first }; CardKind.NOTE -> spec.text; else -> null }
@@ -3054,6 +3071,16 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (!store.locked) frameFor(item)
     }
 
+    /** A watch is more than its card: taking the card away leaves the watch as it is. */
+    private fun watchEntries(spec: CardSpec): List<MenuEntry> {
+        val w = Watches.find(store, spec.text) ?: return listOf(MenuEntry("All watches", glyph = "watch", away = true) { startActivity(WatchActivity.of(this)) })
+        fun work(f: (Context) -> String?) { val app = applicationContext; Thread { val s = try { f(app) } catch (_: Exception) { "That didn't work" }; if (s != null) ui.post { toast(s) } }.start() }
+        return listOf(MenuEntry("Open watch", glyph = "watch", away = true) { startActivity(WatchActivity.of(this, w.id)) },
+            if (w.live) MenuEntry("Look now", glyph = "refresh") { work { WatchRun.go(it, listOf(w.id)) } } else MenuEntry("Go on watching", glyph = "play") { work { Watches.pause(it, listOf(w.id), false); WatchRun.go(it, listOf(w.id)) } },
+            MenuEntry("Change", glyph = "note", away = true) { startActivity(WatchSetActivity.edit(this, w.id)) }) +
+            if (w.live) listOf(MenuEntry("Pause", glyph = "pause") { work { Watches.pause(it, listOf(w.id), true); null } }) else emptyList()
+    }
+
     // ---- stacks
 
     private fun stackMenu(item: Item, kid: Item, v: StackView) {
@@ -3063,7 +3090,8 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (!off) entries.add(MenuEntry("Edit stack", glyph = "layers") { openStack(item) })
         val spec = if (kid.type == "card") CardSpec.from(kid.data) else null
         val app = if (kid.type == "widget") AppRepo.apps.firstOrNull { it.pkg == kid.pkg && it.serial == kid.user } ?: AppRepo.apps.firstOrNull { it.pkg == kid.pkg } else null
-        if (spec != null) entries.add(MenuEntry("Edit card", glyph = "note", away = true) { startActivity(MakerActivity.edit(this, kid.id)) })
+        if (spec?.kind == CardKind.WATCH) entries.addAll(watchEntries(spec))
+        else if (spec != null) entries.add(MenuEntry("Edit card", glyph = "note", away = true) { startActivity(MakerActivity.edit(this, kid.id)) })
         else {
             val info = awm.getAppWidgetInfo(kid.widgetId)
             if (info?.configure != null && info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0) entries.add(MenuEntry("Configure widget", glyph = "tune", away = true) {
@@ -3571,8 +3599,8 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         ratesBusy = true
         Thread {
             try {
-                val j = Net.rates()
-                store.saveRates(j, System.currentTimeMillis())
+                // The service has new rates once a day. Until then the last answer is as good as a new one.
+                Rates.keep(this, Rates.kept(this) ?: Net.get(RateSource.URL))
                 ui.post { renderRates(); cards.values.forEach { it.tick() } }
             } catch (e: Exception) {
                 Log.w(TAG, "rates failed", e)

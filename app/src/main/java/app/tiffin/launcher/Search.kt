@@ -32,6 +32,8 @@ sealed class Hit {
     class Make(val plan: Plan, val title: String, val sub: String, val glyph: String) : Hit()
     /** A sentence about the home screen that needs a closer look. */
     class Create(val query: String) : Hit()
+    /** Something to keep an eye on. */
+    class Look(val heard: WatchSay.Heard) : Hit()
     /** A timer, an alarm, an event or a switch. */
     class Do(val c: Say.Command) : Hit()
 }
@@ -247,9 +249,13 @@ object Search {
             .sortedByDescending { it.second }.forEach { out.add(Hit.ShelfHit(it.first)) }
         out.addAll(Found.shortcuts(store, q))
         out.addAll(Found.settings(store.ctx, q))
-        val make = if (out.any { it is Hit.Do }) null else Found.make(store, model, query)
+        val look = if (out.any { it is Hit.Do }) null else Found.look(store, query)
+        val make = if (look != null || out.any { it is Hit.Do }) null else Found.make(store, model, query)
         // An app that is called just that comes first, and so does an answer.
-        if (make != null) { if (sure) out.add(make) else out.add(out.count { it is Hit.Answer }, make) }
+        if (look != null) out.add(0, look)
+        // A rate that was just worked out is one the user may want to know about later.
+        else if (money.isNotEmpty() && store.watchHints) Found.look(store, "tell me when $query")?.takeIf { it.heard.watch.kind == WatchKind.RATE && it.heard.ask == null }?.let { out.add(money.size, it) }
+        else if (make != null) { if (sure) out.add(make) else out.add(out.count { it is Hit.Answer }, make) }
         else if (ABOUT_HOME.containsMatchIn(q) && q.length >= 8 && out.none { it is Hit.Do || it is Hit.Answer }) out.add(Hit.Create(query.trim()))
         return out
     }

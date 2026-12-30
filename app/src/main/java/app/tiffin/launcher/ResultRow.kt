@@ -102,6 +102,7 @@ class ResultRow(ctx: Context, private val look: Look) : LinearLayout(ctx) {
             }
             is Hit.Setting -> { title.text = h.title; sub.text = h.sub; plate(h.glyph) }
             is Hit.Make -> { title.text = h.title; sub.text = h.sub; plate(h.glyph) }
+            is Hit.Look -> { title.text = "Watch: ${h.heard.watch.name}"; sub.text = h.heard.ask ?: ("Tells you when " + WatchWords.goal(h.heard.watch)); plate("watch") }
             is Hit.Create -> { title.text = "Create with AI"; sub.text = h.query; plate("spark") }
             is Hit.Do -> { title.text = h.c.title; sub.text = h.c.sub; plate(h.c.glyph) }
             is Hit.Nothing, is Hit.Web -> {}

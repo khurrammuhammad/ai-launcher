@@ -19,6 +19,10 @@ A calm home screen for Android that sizes your apps by how much you use them.
 - **Create with AI.** Type or say what you want, such as "countdown to my trip on 14 March", "packing list for a weekend away" or "folder for travel apps". You see it first, and it goes on your home screen when you say so. Plain requests are understood on the phone. With an AI service connected you can ask for anything in your own words, and change a card by describing what should be different.
 - **Cards.** Countdown, checklist, world clock, habit, note, AI button, weather, exchange rate, progress, and a line-up of your day. Tick a list or a habit right on the home screen. Text shared from another app can become a card too, and so can an answer on the AI page.
 - **Stacks.** Drop one widget or card onto the middle of another, and both share the spot: swipe sideways to go from one to the next. Hold a stack to change the order, take things out or add more, up to eight. Smart order brings up what fits the moment, such as rain on the way or a countdown that is due, and what you usually swipe to at that time of day. It is learned on the phone and only changes while you are away. "Stack with weather, today and clocks for London and Tokyo" makes one from a sentence.
+- **AI Watch.** Say what to keep an eye on, such as "tell me when 1 AUD is above 190 PKR", "tell me if rain is likely tomorrow between 3pm and 5pm" or a link to a product. AI Launcher takes a first look, shows what it found, and tells you when it happens. It watches exchange rates, weather, air quality, prices and stock, web pages, GitHub releases, and news on a topic. You can have it on a card, in a stack, or only in the list. It works without an AI service.
+  - Looks happen in the background, a few times a day. Android picks the exact moment, so nothing arrives to the minute. Exchange rates change once a day.
+  - Many shops don't let apps read their pages or hide the price from them. AI Launcher tells you before you start, and never gets around it.
+  - [How it works inside, and how to add a source](docs/ai-watch.md).
 - **Folders.** Drop one app onto another. The apps in a big folder open with one tap, without opening the folder. A drawer shelf can be a folder as well, and keeps up with the shelf.
 - **Glass, from end to end.** Tiles, menus, settings and Ask AI share one glass design with lit edges and calm motion. Reduce transparency makes it solid.
 - **Menus that do more.** Hold an app for its shortcuts, sizes, widgets and notification settings. Further choices open in the same place. Drag a shortcut out to put it on the home screen. Hold an empty spot for everything else.
@@ -86,9 +90,10 @@ The first seven are optional, and AI Launcher explains each one before Android a
 | Microphone | Dictation on the AI page and in Create with AI. AI Launcher only listens while its dictation sheet is open |
 | Accessibility service (full version only) | Double tap to sleep, and bringing your home screen back if the phone opens another home app by mistake. It can't read your screen |
 | Notification access (full version only) | Dots on apps that have something waiting. AI Launcher only looks at which app a notification is from and when it came. On an unfolded phone, it also shows what is playing, with buttons to control it |
-| Notifications | One message, if the phone switches to another home app, that brings AI Launcher back with a tap |
+| Notifications | One message, if the phone switches to another home app, that brings AI Launcher back with a tap. And what AI Watch finds |
 | See all apps | Listing your apps. A launcher can't work without it |
-| Internet | Weather, air quality, city search, exchange rates, news, the AI news list, new versions of AI Launcher, and the AI services you connect |
+| Internet | Weather, air quality, city search, exchange rates, news, what AI Watch looks at, the AI news list, new versions of AI Launcher, and the AI services you connect |
+| Network state | Knowing whether there is Wi-Fi before AI Watch loads a big page |
 | Set alarms | Opening your clock app from the time |
 | Set wallpaper | Changing the wallpaper from the home screen |
 | Expand the status bar | Opening notifications with a swipe down |
@@ -108,6 +113,8 @@ AI Launcher has no account, no ads and no tracking. It sends nothing anywhere ex
 | City search, only if you type a city for the weather | Open-Meteo | The letters you type |
 | Exchange rates | [Exchange Rate API](https://www.exchangerate-api.com) | Nothing about you |
 | News, when you open the news page. Unused if the swipe opens Discover | The feeds and picture servers of BBC, The Guardian, ABC News, SBS News, The Times of India, The Hindu, The Verge, 9to5Google, Ars Technica, NASA and Variety, by topic and country. [Google News](https://news.google.com/) for your own topics, for languages other than English, and when the others don't answer | Which feeds and pictures you load. Google News gets the topic, your language and country |
+| AI Watch, only for what you ask it to watch | Open-Meteo, Exchange Rate API, GitHub, Google News, or the shop, page or feed you gave it | The place, project, topic or address you watch. No cookies and no sign-in |
+| Finding a GitHub project for AI Watch | GitHub | The name you type |
 | Whether there is a new version, once a week and when you open that page. You can switch the weekly look off | [GitHub](https://github.com/khurrammuhammad/ai-launcher/releases) | Nothing about you |
 | AI papers and news, when you open that list on the AI page. You can switch it off | [Hugging Face](https://huggingface.co/papers) and [Hacker News search](https://hn.algolia.com/) | Nothing about you |
 | The AI workspace, only for services you connect | The service you ask: Anthropic, OpenAI, Google, xAI, Meta, Perplexity, OpenRouter, Cursor, TypingMind, Microsoft or your own server | Your question, the chat it belongs to with its files, and your key or sign-in for that service. When you ask several models, each one gets this. A combined answer sends the other models' answers along |
@@ -116,11 +123,12 @@ AI Launcher has no account, no ads and no tracking. It sends nothing anywhere ex
 | Signing in with ChatGPT or Microsoft, only if you choose to | OpenAI or Microsoft | Their page opens in your browser. AI Launcher never sees your password. OpenAI is also given a random number that stands for this phone |
 | Opening an AI service in a sheet | That service, in your own browser | The question you typed, if any. AI Launcher can't see the page |
 | The lists of models, for services you connect | The same services | Your key for that service |
+| A sentence for AI Watch that your phone can't make out, or a question about something you watch, only when you ask | The AI service you chose | The sentence, or the values and changes of that one watch, and your key |
 | Create with AI and the wallpaper studio, only when you ask a connected model | The service you chose for this | What you typed, the card you are changing, the names of your shelves, the settings it can change, your time zone and language, and your key. For a wallpaper, your words and the current look. The names of your apps, without work apps, only if you switch that on |
 
 Your API keys and sign-ins are stored encrypted, with a key held in your phone's Keystore. Keys, sign-ins and chats are never part of a backup or sync file. Chats and their files are kept in AI Launcher's own storage on the phone, where other apps can't read them. Without https, AI Launcher only talks to a server in your own network. If Claude declines a question for safety reasons, another Claude model may answer it instead.
 
-Sync works through Android's file picker. You choose the file, and the Drive app sends it to your own Drive. AI Launcher never sees your Google account. The file holds your layout and settings, along with the name and city you entered.
+Sync works through Android's file picker. You choose the file, and the Drive app sends it to your own Drive. AI Launcher never sees your Google account. The file holds your layout and settings, along with the name and city you entered and what you watch. What AI Watch saw stays on your phone.
 
 As with any request, those services can see your IP address. Your name, apps, usage, contacts and settings stay on your phone, unless you turn on sync or ask a model to make something, as listed above.
 

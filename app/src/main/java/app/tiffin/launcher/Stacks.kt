@@ -116,6 +116,18 @@ object Stacks {
         else -> 0f
     }
 
+    /** News comes first, then what is close to its goal or needs the user. News that was read has nothing more to say. */
+    fun watch(w: Watch, s: WatchState, unread: Int, now: Long): Float {
+        val more = if (w.important) 1f else 0f
+        return when (WatchJudge.mood(w, s, unread, now)) {
+            WatchJudge.Mood.NEW -> 5f + more
+            WatchJudge.Mood.HELP -> 1.5f + more
+            WatchJudge.Mood.PAUSED, WatchJudge.Mood.DONE, WatchJudge.Mood.PAST, WatchJudge.Mood.OTHER -> -1f
+            else -> more + (WatchChart.aim(w, s)?.let { a -> s.last[WatchSource.of(w.kind).chart]?.let { v -> if (s.met != 1 && a != 0.0 && abs(v - a) / abs(a) < 0.02) 2.2f else 0f } } ?: 0f)
+        }
+    }
+    private fun watch(store: Store, id: String): Float { val w = Watches.find(store, id) ?: return -1f; val l = Watches.live(id) ?: return 0f; return watch(w, l.state, l.unread, System.currentTimeMillis()) }
+
     /** The best of [all]: what each has to say, plus how often it was wanted at this time, out of all that were. The one on top needs less to stay. */
     fun best(all: List<Triple<Long, Float, Int>>, top: Long): Long {
         val sum = all.sumOf { it.third } + 2f
@@ -132,7 +144,7 @@ object Stacks {
         val music by lazy { try { ctx.getSystemService(android.media.AudioManager::class.java).isMusicActive } catch (_: Exception) { false } }
         return best(s.kids.map { k ->
             val spec = if (k.type == "card") CardSpec.from(k.data) else null
-            val say = if (spec != null) moment(spec, now, rain) else if (plays(ctx, k.pkg) && music) 4f else 0f
+            val say = if (spec?.kind == CardKind.WATCH) watch(store, spec.text) else if (spec != null) moment(spec, now, rain) else if (plays(ctx, k.pkg) && music) 4f else 0f
             Triple(k.id, say, counts(o, k.id)[slot(now.hour)])
         }, top)
     }

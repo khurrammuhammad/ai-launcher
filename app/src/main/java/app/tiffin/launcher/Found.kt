@@ -63,6 +63,7 @@ object Found {
         Own("Quick actions", "tile", "bolt", act(QuickActionActivity::class.java)), Own("Ask AI settings", "ai services answers claude openai chatgpt gemini grok meta perplexity openrouter cursor typingmind ollama api key model chats", "spark", act(AnswersActivity::class.java)), Own("AI usage and cost", "spending tokens money price bill models", "chart", act(UsageActivity::class.java)),
         Own("City for weather", "location place", "place", act(CityActivity::class.java)), Own("Backup", "restore save layout", "undo", act(BackupActivity::class.java)),
         Own("Sync with Google Drive", "cloud", "cloud", act(SyncActivity::class.java)), Own("AI Launcher permissions", "access", "lock", act(PermissionsActivity::class.java)),
+        Own("AI Watch", "watches monitor alert track price stock keep an eye", "watch", act(WatchActivity::class.java)), Own("AI Watch settings", "watches quiet hours summary digest", "watch", act(WatchSettingsActivity::class.java)),
         Own("Create with AI", "card widget countdown list note clock habit new", "spark", act(MakerActivity::class.java)))
 
     fun settings(ctx: Context, q: String): List<Hit.Setting> {
@@ -74,6 +75,9 @@ object Found {
             .map { (p, n) -> n to Hit.Setting(p.name, "Phone settings", "gear") { a -> try { a.startActivity(Intent(p.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { a.toast("Can't open that") } } }
         return (own + out).sortedByDescending { it.first }.take(4).map { it.second }
     }
+
+    /** A sentence that asks to be told when something happens. */
+    fun look(store: Store, query: String): Hit.Look? = try { WatchSay.hear(query, WatchHere.of(store))?.takeIf { it.sure }?.let { Hit.Look(it) } } catch (_: Exception) { null }
 
     /** A sentence that AI Launcher can act on: a card, a folder or a setting. */
     fun make(store: Store, model: ShelfModel, query: String): Hit.Make? {

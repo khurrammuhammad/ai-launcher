@@ -61,6 +61,7 @@ class SettingsActivity : PageActivity() {
             Door("Quick action", "bolt", 0xFFEE8B21.toInt(), { if (store.qaHidden) "Hidden" else QuickAction.label(store).take(18) }, act(QuickActionActivity::class.java))),
         "Intelligence & feeds" to listOf(
             Door("Ask AI", "spark", 0xFF605BEA.toInt(), { Models.connected(store).size.let { if (it == 0) "Set up" else if (it == 1) "1 service" else "$it services" } }, act(AnswersActivity::class.java)),
+            Door("AI Watch", "watch", 0xFF8A5BE8.toInt(), { Watches.all(store).count { it.live }.let { if (it == 0) "" else "$it running" } }, act(WatchSettingsActivity::class.java)),
             Door("At a glance", "calendar", 0xFF269FD8.toInt(), { if (locationWorks(this)) "Your location" else store.city?.name?.substringBefore(',')?.take(18) ?: "No city" }, { of(this, GLANCE) }),
             Door("News", "news", 0xFFE94660.toInt(), { if (store.googleDiscover) "Discover" else store.newsTopics.size.let { if (it == 1) "1 topic" else "$it topics" } }, { of(this, NEWS) })),
         "System" to listOf(
@@ -471,7 +472,7 @@ class SettingsActivity : PageActivity() {
         /** Other words people use for a setting. */
         private val ALSO = mapOf(
             "Home screen" to "layout tiles arrange desktop fold", "Wallpaper & icons" to "theme colours colors look background appearance", "App drawer" to "apps list shelves categories folders",
-            "Search bar" to "google pill", "Quick action" to "button tile torch timer", "Ask AI" to "answers claude openai chatgpt gemini grok api key models subscription assistant", "At a glance" to "weather clock rates money greeting",
+            "Search bar" to "google pill", "Quick action" to "button tile torch timer", "Ask AI" to "answers claude openai chatgpt gemini grok api key models subscription assistant", "AI Watch" to "watches monitor alert track price stock notify quiet hours summary digest", "At a glance" to "weather clock rates money greeting",
             "News" to "feed discover", "Permissions" to "access allow privacy", "Sync & backup" to "drive cloud restore export", "About" to "version licence license", "Problems" to "crash stopped error bug report anr freeze home default switched", "Tell me when the home app changes" to "default launcher notification switched", "Check for updates" to "upgrade new version release changelog download install latest", "Look for updates every week" to "automatic upgrade notify", "All versions" to "releases github history changelog",
             "Lock layout" to "freeze fixed move unlock edit", "Tiles" to "arrange order sort automatic manual", "Big tiles" to "size count number", "Medium tiles" to "size count number", "Drag to arrange" to "move resize",
             "Create with AI" to "card widget countdown list habit describe", "Two pages side by side" to "unfolded split screen beside dual fold tablet", "Side by side" to "beside split screen pair two multitask", "Clock stand" to "table dock flex fold",

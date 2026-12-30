@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Tells whether there is a connection, and whether it is Wi-Fi, before AI Watch looks at anything -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
@@ -143,6 +145,9 @@
 
         <!-- How the installation of an update went -->
         <receiver android:name=".Updates$Answer" android:exported="false" />
+        <!-- AI Watch: looks at what the user asked for when Android says it's a good time, and the buttons on its notifications -->
+        <service android:name=".WatchJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".WatchTell$Answer" android:exported="false" />
 
         <!-- Legacy broadcast used by older apps to add a shortcut -->
         <receiver
@@ -173,6 +178,9 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <activity android:name=".WatchActivity" android:exported="false" android:label="AI Watch" android:screenOrientation="behind" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation" android:launchMode="singleTop" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".WatchSetActivity" android:exported="false" android:screenOrientation="behind" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AiLauncher.Settings" />
+        <activity android:name=".WatchSettingsActivity" android:exported="false" android:screenOrientation="behind" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation" android:theme="@style/Theme.AiLauncher.Settings" />
         <activity android:name=".UpdateActivity" android:exported="false" android:screenOrientation="behind" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation" android:launchMode="singleTop" android:theme="@style/Theme.AiLauncher.Settings" />
         <activity android:name=".AboutActivity" android:exported="false" android:screenOrientation="behind" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation" android:theme="@style/Theme.AiLauncher.Settings" />
         <!-- Where the camera puts a photo that was taken for Ask AI. Only the camera gets to it, for that one photo. -->
