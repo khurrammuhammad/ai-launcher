@@ -127,6 +127,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         const val REQ_AGAIN = 17
         const val REQ_PHOTO = 18
         const val REQ_ATTACH = 19
+        const val REQ_SHOT = 20
         /** Another page asked for the wallpaper studio, which only the home screen can show. */
         var wantsStudio = false
         fun refreshWallpaper() { active?.wallpaperBack() }
@@ -1875,6 +1876,17 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         try { startActivityForResult(i, REQ_ATTACH) } catch (_: Exception) { chooseFiles("image/*") }
     }
 
+    /** The phone's own camera takes the photo, so AI Launcher needs no access to it. The photo only goes to the question, not to the gallery. */
+    fun takePhoto() {
+        try {
+            val uri = Shots.fresh(this)
+            val i = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            i.clipData = android.content.ClipData.newRawUri("", uri)
+            startActivityForResult(i, REQ_SHOT)
+        } catch (_: Exception) { Shots.clear(this); toast("Can't open the camera") }
+    }
+
     fun chooseFiles(type: String = "*/*") {
         try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_ATTACH) } catch (_: Exception) { toast("Can't open your files") }
     }
@@ -3374,6 +3386,12 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             if (resultCode != RESULT_OK || data == null) return
             val many = data.clipData
             ai.attach(if (many != null) List(many.itemCount) { many.getItemAt(it).uri } else listOfNotNull(data.data))
+            return
+        }
+        if (requestCode == REQ_SHOT) {
+            val uri = if (resultCode == RESULT_OK) Shots.taken(this) else null
+            if (uri != null) { if (!ai.isOpen) openAi(); ai.attach(listOf(uri)) { Shots.clear(applicationContext) } }
+            else { Shots.clear(this); if (resultCode == RESULT_OK) toast("The camera didn't hand over a photo") }
             return
         }
         if (requestCode == REQ_PHOTO) {

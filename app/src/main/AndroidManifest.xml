@@ -165,6 +165,10 @@
         </activity>
         <activity android:name=".UpdateActivity" android:exported="false" android:screenOrientation="behind" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation" android:launchMode="singleTop" android:theme="@style/Theme.AiLauncher.Settings" />
         <activity android:name=".AboutActivity" android:exported="false" android:screenOrientation="behind" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation" android:theme="@style/Theme.AiLauncher.Settings" />
+        <!-- Where the camera puts a photo that was taken for Ask AI. Only the camera gets to it, for that one photo. -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.shots" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shots" />
+        </provider>
     </application>
 </manifest>
 

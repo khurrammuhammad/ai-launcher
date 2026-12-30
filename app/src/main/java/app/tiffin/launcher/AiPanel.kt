@@ -365,7 +365,7 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
         val page = sheet
         val files = if (page != null) listOf(MenuEntry("Photos and files", glyph = "image", sub = "They can't go along. Add them on ${page.app}'s own page") { })
             else if (!ready) listOf(MenuEntry("Photos and files", glyph = "image", sub = "Add them in the app itself, or connect a service") { })
-            else listOf(MenuEntry("Photos", glyph = "image", away = true) { act.choosePhotos() }, MenuEntry("Files", glyph = "folder", away = true) { act.chooseFiles() })
+            else listOf(MenuEntry("Take a photo", glyph = "camera", away = true) { act.takePhoto() }, MenuEntry("Photos", glyph = "image", away = true) { act.choosePhotos() }, MenuEntry("Files", glyph = "folder", away = true) { act.chooseFiles() })
         act.aiMenu(v, files + listOfNotNull(
             MenuEntry("Paste", glyph = "paste") { put(Assistants.fill(act, "{clipboard}"), true) },
             MenuEntry("Saved prompts", glyph = "bookmark", away = true) { prompts() },
@@ -459,14 +459,16 @@ class AiPanel(private val act: HomeActivity) : SidePanel(act, false) {
     /** What the box holds now. Something that takes a while hands its result to this, whatever is on the page by then. */
     fun box() = slot
 
-    fun attach(uris: List<Uri>) {
+    /** [done] is called once each has been taken in. */
+    fun attach(uris: List<Uri>, done: () -> Unit = {}) {
         val to = slot
+        if (docs.size >= 10) act.toast("A question can have up to 10 files")
         for (u in uris.take(10 - docs.size)) {
             to.opening++
             Thread {
                 var why: String? = null
                 val d = try { Attach.take(act.applicationContext, u) } catch (e: Exception) { why = e.message; null }
-                act.runOnUiThread { to.opening--; if (d != null) to.docs.add(d) else act.toast(why ?: "Couldn't open that file"); if (to === slot) showDocs() }
+                act.runOnUiThread { to.opening--; if (d != null) to.docs.add(d) else act.toast(why ?: "Couldn't open that file"); if (to === slot) showDocs(); done() }
             }.start()
         }
         showDocs()
