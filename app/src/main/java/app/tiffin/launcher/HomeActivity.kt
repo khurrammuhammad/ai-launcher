@@ -146,6 +146,22 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         private var deskPage = 0
         /** Lets the screen settle after it was unfolded or turned. */
         private const val SETTLE = 450L
+        /** When the phone was last folded or unfolded. Honor's launcher needs longer than this one to take that in. */
+        private var folded = 0L
+        private const val HONOR_SETTLE = 1000L
+
+        /** The task that the phone opened as its home screen. */
+        private var homeTask = -1
+        private fun task(ctx: Context, id: Int) = ctx.getSystemService(android.app.ActivityManager::class.java).appTasks.find { try { it.taskInfo.taskId == id } catch (_: Exception) { false } }
+
+        /**
+         * Brings the real home screen to the front. Only the phone itself can start it as one: when the app does, Android makes
+         * an ordinary copy, which then stays among the recent apps.
+         */
+        fun toFront(ctx: Context): Boolean {
+            if (homeTask < 0) return false
+            return try { val t = task(ctx, homeTask) ?: return false; t.moveToFront(); true } catch (_: Exception) { false }
+        }
     }
 
     lateinit var store: Store
@@ -259,6 +275,8 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        wasRoomy = Fold.roomy(resources.configuration)
+        if (!desk && intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME) && !intent.hasExtra(TO_HOME)) homeTask = taskId
         window.setDecorFitsSystemWindows(false)
         if (App.locked(this)) { early = true; setContentView(View(this)); App.whenUnlocked(this) { if (!isDestroyed) recreate() }; return }
         store = Store.get(this)
@@ -433,11 +451,38 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val i = if (desk) Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClass(this, HomeActivity::class.java)
             else Intent(this, DeskActivity::class.java).putExtra(TO_HOME, asked)
         asked = false
+        if (desk && toFront(this)) return true
+        if (desk) i.putExtra(TO_HOME, true)
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         // Back to 0 once the other copy is in front. After two misses in a row Honor's screen is left alone.
-        if (!desk) { if (store.dockMisses < 2) { store.dockMisses++; i.setClass(this, WakeActivity::class.java) } else store.dockMisses = 3 }
+        if (!desk) { if (store.dockMisses < 2) { store.dockMisses++; store.honorSaw = Fold.screen(this); i.setClass(this, WakeActivity::class.java) } else store.dockMisses = 3 }
         startActivity(i, Fold.still(this))
         return true
+    }
+
+    /** Copies of the home screen in a task of their own, from the app's icon for one, are a card of their own among the recent apps. */
+    private fun dropCopies() {
+        try {
+            for (t in getSystemService(android.app.ActivityManager::class.java).appTasks) {
+                val i = t.taskInfo
+                if (i.taskId != homeTask && i.baseIntent.component?.className == HomeActivity::class.java.name) t.finishAndRemoveTask()
+            }
+        } catch (_: Exception) {}
+    }
+
+    private var measured = 0L
+    private var wasRoomy = false
+    private val measure = Runnable {
+        if (!resumed || desk || yields() || taskId != homeTask || !gesturesEnabled() || root.dragging || !Fold.stale(this, store)) return@Runnable
+        store.honorSaw = Fold.screen(this); store.honorMisses++
+        measured = android.os.SystemClock.uptimeMillis()
+        startActivity(Intent(this, WakeActivity::class.java).putExtra(WakeActivity.BACK, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION), Fold.still(this))
+    }
+
+    /** Honor's launcher gets to measure the screen for the recent apps, behind this one. */
+    private fun measureLater() {
+        ui.removeCallbacks(measure)
+        if (!desk) ui.postDelayed(measure, maxOf(0L, folded + HONOR_SETTLE - android.os.SystemClock.uptimeMillis()))
     }
 
     override fun onDestroy() {
@@ -485,6 +530,10 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             // At once, while the app is still on its way out, which hides the switch. A little later and Honor's own screen flashes up.
             ui.post(handLater)
         }
+        if (taskId == homeTask) ui.post { dropCopies() }
+        if (measured > 0 && android.os.SystemClock.uptimeMillis() - measured < 2000) store.honorMisses = 0
+        measured = 0
+        measureLater()
         val away = wasStopped
         wasStopped = false
         resumed = true
@@ -539,11 +588,17 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     /** A new version is only mentioned once the home screen is at rest and nothing else is on it. Otherwise it waits for the next time. */
     private val tell = Runnable {
         if (!resumed || isDestroyed || yields() || studio != null || drawer.isOpen || menuCard != null || curtain.isOpen || snack?.parent != null) return@Runnable
-        val (what, button) = Updates.news(this) ?: return@Runnable
-        Updates.told(this)
         // Above the search bar when that is down there, not on top of it.
         val low = IntArray(2).also { searchPill.getLocationInWindow(it) }[1] > root.height / 2
-        snack(what, button, if (searchPill.isShown && low) searchPill else null, 10_000) { startActivity(Intent(this, UpdateActivity::class.java)) }
+        val over = if (searchPill.isShown && low) searchPill else null
+        if (Recents.news(this, store)) {
+            Recents.told(store)
+            snack("Recent apps look empty?", "Fix", over, 10_000) { Recents.explain(this) }
+            return@Runnable
+        }
+        val (what, button) = Updates.news(this) ?: return@Runnable
+        Updates.told(this)
+        snack(what, button, over, 10_000) { startActivity(Intent(this, UpdateActivity::class.java)) }
     }
     private fun tellLater() { ui.removeCallbacks(tell); ui.postDelayed(tell, 1200) }
 
@@ -582,7 +637,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         App.onReset = null
         Updates.onNews = null; ui.removeCallbacks(tell)
         ui.removeCallbacks(tick)
-        ui.removeCallbacks(handLater)
+        ui.removeCallbacks(handLater); ui.removeCallbacks(measure)
         if (desk) deskPage = pager.page
     }
 
@@ -607,9 +662,10 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     /** Dark mode and similar changes restyle what is on screen; the activity is never rebuilt for them. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (Fold.roomy(newConfig) != wasRoomy) { wasRoomy = !wasRoomy; folded = android.os.SystemClock.uptimeMillis() }
         if (early) return
         reshape(newConfig, true)
-        if (resumed) { if (desk) handOver() else { ui.removeCallbacks(handLater); ui.postDelayed(handLater, SETTLE) } }
+        if (resumed) { if (desk) handOver() else { measureLater(); ui.removeCallbacks(handLater); ui.postDelayed(handLater, SETTLE) } }
         if (isNight == wasNight) return
         wasNight = isNight
         pal = Pal(this)

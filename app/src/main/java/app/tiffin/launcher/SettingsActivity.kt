@@ -178,6 +178,7 @@ class SettingsActivity : PageActivity() {
     // ---- pages
 
     private fun home(col: LinearLayout) {
+        if (Recents.empty(this)) card(col, "Recent apps") { link("Recent apps look empty", "Honor's Stacked style only works with its own home screen") { Recents.explain(this@SettingsActivity) } }
         card(col, "Arrangement") {
             choice("Tiles", listOf("By use", "My own"), if (store.arranged) 1 else 0) { i -> arrange(i == 1) }
             if (store.arranged) row("Drag to arrange", "Hold a tile to move it, or hold it still for its menu. Its sides pull out to resize it.")

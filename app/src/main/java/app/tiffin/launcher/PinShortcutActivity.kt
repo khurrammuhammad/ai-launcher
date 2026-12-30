@@ -34,7 +34,7 @@ class PinShortcutActivity : Activity() {
                         Toast.makeText(this, "Home screen is full", Toast.LENGTH_SHORT).show()
                     }
                 }
-                startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                if (!HomeActivity.toFront(this)) startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             }
         } catch (e: Exception) {
             Toast.makeText(this, "Set AI Launcher as your home app to add shortcuts", Toast.LENGTH_LONG).show()

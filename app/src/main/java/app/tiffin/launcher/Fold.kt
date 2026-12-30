@@ -65,6 +65,15 @@ var Store.dockMisses: Int
     get() = sp.getInt("dockMisses", 0)
     set(v) = sp.edit().putInt("dockMisses", v).apply()
 
+/** The screen that Honor's own home screen was last open on, and since which restart. See [Fold.stale]. */
+var Store.honorSaw: String
+    get() = sp.getString("honorSaw", "") ?: ""
+    set(v) = sp.edit().putString("honorSaw", v).apply()
+/** Times in a row that AI Launcher didn't come straight back from that. */
+var Store.honorMisses: Int
+    get() = sp.getInt("honorMisses", 0)
+    set(v) = sp.edit().putInt("honorMisses", v).apply()
+
 /** The cards on the board: media, hours, recent and pairs. */
 var Store.foldCards: Set<String>
     get() = sp.getString("foldCards", null)?.split(",")?.filterTo(LinkedHashSet()) { it.isNotEmpty() } ?: setOf("media", "hours", "recent", "pairs")
@@ -88,6 +97,15 @@ object Fold {
         val a = ctx.packageManager.resolveActivity(i, 0)?.activityInfo ?: return null
         return Intent(i).setClassName(a.packageName, a.name)
     }
+
+    /**
+     * Honor's own launcher draws the recent apps, also with another home app, and lays them out for the screen that its own home
+     * screen was last open on. [WakeActivity] opens that unfolded, so once folded the cards would be squeezed together.
+     * One that has just started is fine as it is.
+     */
+    fun stale(ctx: Context, store: Store) = hidesDock(ctx) && store.honorMisses < 2 && !roomy(ctx.resources.configuration) && store.honorSaw == screen(ctx, true)
+    fun screen(ctx: Context, open: Boolean = roomy(ctx.resources.configuration)) = "${android.provider.Settings.Global.getInt(ctx.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 0)} ${if (open) "open" else "shut"}"
+
     fun canFold(ctx: Context) = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
     /** Room for two pages next to each other. */
     fun roomy(c: Configuration) = c.screenWidthDp >= 600 && c.screenHeightDp >= 600
@@ -209,15 +227,18 @@ class DeskActivity : HomeActivity()
 /**
  * After a swipe home Honor's dock takes it that Honor's own home screen is in front, and stays invisible, in apps too,
  * until that screen goes away again. So this brings it to the front and covers it with [DeskActivity] before it is seen.
+ * With [BACK] it covers it with the real home screen instead, see [Fold.stale].
  * It has no window. Android lets an app that has just opened a screen open another, which the home screen can't by then.
  */
 class WakeActivity : Activity() {
+    companion object { const val BACK = "back" }
+
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         val desk = Intent(this, DeskActivity::class.java).putExtras(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         try { startActivity(Fold.honorHome(this)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION), Fold.still(this)) } catch (_: Exception) {}
         // Any later than the next turn of the loop, and Honor's screen flashes up.
-        android.os.Handler(mainLooper).post { startActivity(desk, Fold.still(this)); finish() }
+        android.os.Handler(mainLooper).post { if (!intent.getBooleanExtra(BACK, false) || !HomeActivity.toFront(this)) startActivity(desk, Fold.still(this)); finish() }
     }
 }
 
