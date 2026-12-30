@@ -36,6 +36,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Slips.watch(this)
         if (locked(this)) whenUnlocked(this) { begin() } else begin()
     }
 

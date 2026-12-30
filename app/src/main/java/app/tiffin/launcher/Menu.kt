@@ -266,7 +266,8 @@ class CellsDrawable(private val w: Int, private val h: Int, color: Int) : Drawab
 class Snack(ctx: Context, s: String, action: String, tap: () -> Unit) : LinearLayout(ctx) {
     init {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        background = GlassDrawable(Look(false), ctx.dp(26f), strong = true)
+        // It can lie on tiles, whose names mustn't show through its own words.
+        background = android.graphics.drawable.LayerDrawable(arrayOf(rect(0xE8141C2C.toInt(), ctx.dp(26f)), GlassDrawable(Look(false), ctx.dp(26f), strong = true)))
         elevation = ctx.dp(8f)
         setPadding(ctx.dpi(20), 0, ctx.dpi(6), 0)
         addView(text(ctx, s, 14.5f, Color.WHITE).apply { maxLines = 2; setPadding(0, ctx.dpi(8), 0, ctx.dpi(8)); ellipsize = TextUtils.TruncateAt.END; maxWidth = ctx.dpi(230) })

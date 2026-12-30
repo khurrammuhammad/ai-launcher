@@ -121,7 +121,7 @@ enum class Ask(val glyph: String, val short: String, val title: String, val why:
         "moon", "Double tap to sleep", "Double tap to turn the screen off",
         "Double-tap an empty spot on the home screen and the phone goes to sleep. Android only lets an accessibility service do this, so AI Launcher has a small one.",
         listOf(
-            "check" to "It does one thing: turn the screen off when you double-tap.",
+            "check" to "It turns the screen off when you double-tap. It also notices when another home screen opens by mistake, and brings yours back.",
             "home" to "It can't read your screen, and your fingerprint still unlocks the phone.",
             "list" to "On the next screen, open AI Launcher (it may be under Installed apps) and switch it on.",
         ),

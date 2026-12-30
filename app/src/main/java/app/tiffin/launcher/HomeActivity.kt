@@ -364,6 +364,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         val list = touched.toList()
         touched.clear()
         Hold.check(this)
+        SleepService.instance?.listen()
         refreshLens()
         val themed = store.themed
         val palette = pal
@@ -502,6 +503,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     override fun onStop() {
         super.onStop()
         if (early) return
+        Hold.left(this)
         comeBack(false)
         if (active === this) try { host.stopListening() } catch (_: Exception) {}
         fold.stop()
@@ -592,6 +594,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         // Above the search bar when that is down there, not on top of it.
         val low = IntArray(2).also { searchPill.getLocationInWindow(it) }[1] > root.height / 2
         val over = if (searchPill.isShown && low) searchPill else null
+        Hold.news(this)?.let { (what, button, go) -> snack(what, button, over, 10_000, go); return@Runnable }
         if (Recents.news(this, store)) {
             Recents.told(store)
             snack("Recent apps look empty?", "Fix", over, 10_000) { Recents.explain(this) }

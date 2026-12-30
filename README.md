@@ -76,7 +76,7 @@ In some countries, [Play Protect blocks apps from outside a store](https://devel
 
 ## Permissions
 
-The first six are optional, and AI Launcher explains each one before Android asks.
+The first seven are optional, and AI Launcher explains each one before Android asks.
 
 | Permission | What it's for |
 | --- | --- |
@@ -84,8 +84,9 @@ The first six are optional, and AI Launcher explains each one before Android ask
 | Approximate location | Weather and air quality where you are. You can type a city instead |
 | Contacts | Showing people in the drawer's search |
 | Microphone | Dictation on the AI page and in Create with AI. AI Launcher only listens while its dictation sheet is open |
-| Accessibility service (full version only) | Double tap to sleep. It only turns the screen off, and can't read your screen |
+| Accessibility service (full version only) | Double tap to sleep, and bringing your home screen back if the phone opens another home app by mistake. It can't read your screen |
 | Notification access (full version only) | Dots on apps that have something waiting. AI Launcher only looks at which app a notification is from and when it came. On an unfolded phone, it also shows what is playing, with buttons to control it |
+| Notifications | One message, if the phone switches to another home app, that brings AI Launcher back with a tap |
 | See all apps | Listing your apps. A launcher can't work without it |
 | Internet | Weather, air quality, city search, exchange rates, news, the AI news list, new versions of AI Launcher, and the AI services you connect |
 | Set alarms | Opening your clock app from the time |
@@ -96,6 +97,8 @@ The first six are optional, and AI Launcher explains each one before Android ask
 | Install shortcuts | Receiving shortcuts that other apps add to the home screen |
 
 ## Privacy
+
+If AI Launcher stops working, it notes when and where in its code on your phone, under Settings › Problems. Nobody gets that unless you share it, and it shows you all of it first.
 
 AI Launcher has no account, no ads and no tracking. It sends nothing anywhere except these requests:
 

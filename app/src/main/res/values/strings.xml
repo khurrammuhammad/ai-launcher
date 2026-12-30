@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">AI Launcher</string>
-    <string name="lock_service_desc">Used only to turn the screen off when you double tap an empty spot on the home screen, the same as pressing the power button. It does not read your screen.</string>
+    <string name="lock_service_desc">Turns the screen off when you double tap an empty spot on the home screen, the same as pressing the power button. It is also told when another home app comes to the front, to bring AI Launcher back if the phone lost your choice of home app. It does not read your screen.</string>
 </resources>

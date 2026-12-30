@@ -79,6 +79,6 @@ class BadgeService : NotificationListenerService() {
     private fun soon() { main.removeCallbacks(look); main.postDelayed(look, 150) }
     override fun onListenerConnected() = soon()
     override fun onListenerDisconnected() { main.removeCallbacks(look); main.post { Badges.set(this, emptyMap()) } }
-    override fun onNotificationPosted(n: StatusBarNotification?) = soon()
+    override fun onNotificationPosted(n: StatusBarNotification?) { soon(); Hold.glance(this) }
     override fun onNotificationRemoved(n: StatusBarNotification?) = soon()
 }
