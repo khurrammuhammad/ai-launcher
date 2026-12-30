@@ -260,6 +260,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
+        if (App.locked(this)) { early = true; setContentView(View(this)); App.whenUnlocked(this) { if (!isDestroyed) recreate() }; return }
         store = Store.get(this)
         pal = Pal(this)
         wasNight = isNight
@@ -343,6 +344,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     private val flushPackages = Runnable {
         val list = touched.toList()
         touched.clear()
+        Hold.check(this)
         refreshLens()
         val themed = store.themed
         val palette = pal
@@ -374,8 +376,15 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         drawer.appsChanged()
     }
 
+    /**
+     * The phone has restarted and nobody has unlocked it yet, so nothing that was saved can be read. Being there already matters:
+     * a phone that finds no home app at this point goes on using its own, and its recent apps button then stops working.
+     */
+    private var early = false
+
     override fun onStart() {
         super.onStart()
+        if (early) return
         takeOver()
         try { host.startListening() } catch (_: Exception) {}
         fold.start()
@@ -433,6 +442,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (early) return
         try { AppRepo.launcherApps(this).unregisterCallback(packages) } catch (_: Exception) {}
         try { unregisterReceiver(profiles) } catch (_: Exception) {}
         try { unregisterReceiver(recents) } catch (_: Exception) {}
@@ -445,6 +455,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onStop() {
         super.onStop()
+        if (early) return
         comeBack(false)
         if (active === this) try { host.stopListening() } catch (_: Exception) {}
         fold.stop()
@@ -464,6 +475,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onResume() {
         super.onResume()
+        if (early) return
         if (desk && handOver()) return
         if (desk && store.dockMisses < 3) store.dockMisses = 0
         if (yields()) {
@@ -551,6 +563,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onPause() {
         super.onPause()
+        if (early) return
         resumed = false
         App.onReset = null
         ui.removeCallbacks(tick)
@@ -560,6 +573,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (early) return
         val home = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
         if (home && yields()) asked = true
         if (home || intent.getBooleanExtra(TO_HOME, false)) {
@@ -578,6 +592,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     /** Dark mode and similar changes restyle what is on screen; the activity is never rebuilt for them. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (early) return
         reshape(newConfig, true)
         if (resumed) { if (desk) handOver() else { ui.removeCallbacks(handLater); ui.postDelayed(handLater, SETTLE) } }
         if (isNight == wasNight) return
@@ -597,7 +612,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     /** Some phones still send Back the old way, and that would close the home screen and start it again. */
     @Deprecated("Deprecated in Java")
     @android.annotation.SuppressLint("GestureBackNavigation", "MissingSuperCall")
-    override fun onBackPressed() = handleBack()
+    override fun onBackPressed() { if (!early) handleBack() }
 
     private fun handleBack() {
         if (menuCard != null || frame != null) { if ((menuCard as? GlassMenu)?.back() != true) dismissMenu() }

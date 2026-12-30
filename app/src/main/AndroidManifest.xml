@@ -28,6 +28,7 @@
 
         <activity
             android:name=".HomeActivity"
+            android:directBootAware="true"
             android:exported="true"
             android:launchMode="singleTask"
             android:stateNotNeeded="true"
@@ -123,6 +124,9 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Never called: switching it on or off makes Android note the home app again, see Hold -->
+        <receiver android:name=".Hold$Mark" android:exported="false" />
 
         <!-- Legacy broadcast used by older apps to add a shortcut -->
         <receiver
