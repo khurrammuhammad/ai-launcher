@@ -18,13 +18,15 @@ import android.os.UserManager
 import android.view.View
 import java.util.Locale
 
-class AppEntry(val info: LauncherActivityInfo, val serial: Long, /** What the app calls itself. */ val own: String, val work: Boolean = false) {
+class AppEntry(val info: LauncherActivityInfo, val serial: Long, /** What the app calls itself. */ val own: String, val work: Boolean = false, /** A second copy that the phone keeps beside the first. */ val twin: Boolean = false) {
     val pkg: String get() = info.componentName.packageName
     val cls: String get() = info.componentName.className
     val user: UserHandle get() = info.user
     val key: String = "${info.componentName.packageName}/${info.componentName.className}@$serial"
     /** What the user calls it. */
     val label: String get() = Icons.names[key] ?: own
+    /** Where it lives, when that isn't the usual place. */
+    val home: String? get() = if (work) "Work profile" else if (twin) "Cloned app" else null
     /** What launches are counted under. The same app at work is counted apart. */
     val useKey: String get() = if (work) "$pkg@$serial" else pkg
     val component: ComponentName get() = info.componentName
@@ -50,8 +52,8 @@ object AppRepo {
             val user = um.getUserForSerialNumber(serial) ?: Process.myUserHandle()
             val s = um.getSerialNumberForUser(user)
             try {
-                val work = Profiles.isWork(ctx, user)
-                for (ai in la.getActivityList(pkg, user)) AppEntry(ai, s, ai.label?.toString() ?: pkg, work).let { out[it.key] = it }
+                val work = Profiles.isWork(ctx, user); val twin = Profiles.isTwin(ctx, user)
+                for (ai in la.getActivityList(pkg, user)) AppEntry(ai, s, ai.label?.toString() ?: pkg, work, twin).let { out[it.key] = it }
             } catch (_: Exception) {
             }
         }
@@ -68,10 +70,10 @@ object AppRepo {
         val out = ArrayList<AppEntry>()
         for (u in la.profiles) {
             val serial = um.getSerialNumberForUser(u)
-            val work = Profiles.isWork(ctx, u)
+            val work = Profiles.isWork(ctx, u); val twin = Profiles.isTwin(ctx, u)
             for (ai in try { la.getActivityList(null, u) } catch (_: Exception) { emptyList() }) {
                 if (ai.componentName.packageName == ctx.packageName) continue
-                out.add(AppEntry(ai, serial, ai.label?.toString() ?: ai.componentName.packageName, work))
+                out.add(AppEntry(ai, serial, ai.label?.toString() ?: ai.componentName.packageName, work, twin))
             }
         }
         out.sortWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
@@ -90,7 +92,7 @@ object AppRepo {
         val um = ctx.getSystemService(Context.USER_SERVICE) as UserManager
         val serial = um.getSerialNumberForUser(user)
         val fresh = try {
-            launcherApps(ctx).getActivityList(pkg, user).let { l -> val work = Profiles.isWork(ctx, user); l.map { AppEntry(it, serial, it.label?.toString() ?: pkg, work) } }
+            launcherApps(ctx).getActivityList(pkg, user).let { l -> val work = Profiles.isWork(ctx, user); val twin = Profiles.isTwin(ctx, user); l.map { AppEntry(it, serial, it.label?.toString() ?: pkg, work, twin) } }
         } catch (_: Exception) { emptyList() }
         val old = apps.filter { it.pkg == pkg && it.serial == serial }
         if (fresh.isEmpty() && old.isEmpty()) return null
@@ -285,7 +287,7 @@ object IconCache {
     }
 
     private fun build(ctx: Context, e: AppEntry, pal: Pal, themed: Boolean): Bitmap =
-        (Icons.custom(ctx, e) { rawIcon(ctx, e) ?: e.info.getIcon(0) }?.let { plain(it) } ?: render(ctx, rawIcon(ctx, e) ?: e.info.getIcon(0), pal, Icons.themed(e, themed), e.own)).let { if (e.work) Profiles.badged(it) else it }
+        (Icons.custom(ctx, e) { rawIcon(ctx, e) ?: e.info.getIcon(0) }?.let { plain(it) } ?: render(ctx, rawIcon(ctx, e) ?: e.info.getIcon(0), pal, Icons.themed(e, themed), e.own)).let { if (e.work) Profiles.badged(it, "work") else if (e.twin) Profiles.badged(it, "copy") else it }
 
     /** A picture from an icon pack, just as it is. */
     private fun plain(d: Drawable): Bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888).also { d.setBounds(0, 0, SIZE, SIZE); d.draw(Canvas(it)) }

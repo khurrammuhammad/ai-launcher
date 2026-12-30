@@ -209,7 +209,7 @@ class IconsActivity : PageActivity() {
                 r.background = ripple(look.press, null, rect(-1, dp(22f))); r.setOnClickListener { startActivity(of(this@IconsActivity, e.key)) }
             }
             link("Change an app", "Its icon or its name") {
-                showPicker(this@IconsActivity, pal, "Change an app", AppRepo.visible(store).map { PickRow(it.key, it.label, if (it.work) "Work profile" else null, icon(it)) }, false) { k -> k.firstOrNull()?.let { startActivity(of(this@IconsActivity, it)) } }
+                showPicker(this@IconsActivity, pal, "Change an app", appRows(AppRepo.visible(store)), false) { k -> k.firstOrNull()?.let { startActivity(of(this@IconsActivity, it)) } }
             }
         }
     }

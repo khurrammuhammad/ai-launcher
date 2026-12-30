@@ -143,7 +143,7 @@ object Rank {
     private fun score(ctx: Context, store: Store, i: Item): Long =
         if (i.user == AppRepo.serialOfMe(ctx)) score(ctx, store, i.pkg) else if (hasUsageAccess(ctx)) 0L else store.launchCount("${i.pkg}@${i.user}").toLong()
 
-    fun usageText(ctx: Context, store: Store, i: Item): String = if (i.user == AppRepo.serialOfMe(ctx)) usageText(ctx, store, i.pkg) else "Work"
+    fun usageText(ctx: Context, store: Store, i: Item): String = if (i.user == AppRepo.serialOfMe(ctx)) usageText(ctx, store, i.pkg) else AppRepo.apps.firstOrNull { it.pkg == i.pkg && it.serial == i.user }.let { if (it?.twin == true) "Clone" else "Work" }
 
     /** "2h 14m" for screen time, "12 opens" for the fallback count. */
     fun usageText(ctx: Context, store: Store, pkg: String?): String {

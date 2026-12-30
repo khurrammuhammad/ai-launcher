@@ -2630,7 +2630,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     /** The app at the top of its menu, with what it was used for today. */
     private fun headFor(e: AppEntry, icon: Drawable? = null): MenuHead {
-        val use = if (e.work) "Work profile" else Rank.usageText(this, store, e.pkg).let { if (it.isEmpty() || it.startsWith("0")) null else if (Rank.hasUsageAccess(this)) "$it today" else it }
+        val use = e.home ?: Rank.usageText(this, store, e.pkg).let { if (it.isEmpty() || it.startsWith("0")) null else if (Rank.hasUsageAccess(this)) "$it today" else it }
         return MenuHead(e.label, use, icon ?: IconCache.forApp(this, e, pal, store.themed)) { AppRepo.appInfo(this, e) }
     }
 
@@ -3056,7 +3056,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
 
     private fun pickApps(title: String, on: Set<String>, done: (List<String>) -> Unit) {
         // What is in it already comes first.
-        val rows = AppRepo.visible(store).sortedBy { it.key !in on }.map { PickRow(it.key, it.label, if (it.work) "Work profile" else null, IconCache.forApp(this, it, pal, store.themed)) }
+        val rows = appRows(AppRepo.visible(store).sortedBy { it.key !in on })
         showPicker(this, pal, title, rows, true, on) { done(it) }
     }
 
@@ -3174,7 +3174,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
     }
 
     private fun pickApp(title: String, only: (AppEntry) -> Boolean = { true }, onPick: (AppEntry) -> Unit) {
-        val rows = AppRepo.visible(store).filter(only).map { PickRow(it.key, it.label, if (it.work) "Work profile" else null, IconCache.forApp(this, it, pal, store.themed)) }
+        val rows = appRows(AppRepo.visible(store).filter(only))
         showPicker(this, pal, title, rows, false) { sel -> AppRepo.findByKey(sel.firstOrNull())?.let(onPick) }
     }
 

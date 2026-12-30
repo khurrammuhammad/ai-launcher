@@ -247,7 +247,7 @@ object QuickAction {
     }
 
     private fun pickApp(act: PageActivity, done: (String, String) -> Unit) {
-        val rows = AppRepo.visible(act.store).map { PickRow(it.key, it.label, if (it.work) "Work profile" else null, IconCache.forApp(act, it, act.pal, act.store.themed)) }
+        val rows = appRows(AppRepo.visible(act.store))
         showPicker(act, act.pal, "Choose an app", rows, false) { keys ->
             AppRepo.findByKey(keys.firstOrNull() ?: return@showPicker)?.let { done("app:${it.key}", it.label) }
         }
@@ -263,7 +263,7 @@ object QuickAction {
         }
         val all = shortcuts(act)
         if (all.isEmpty()) { MaterialAlertDialogBuilder(act).setMessage("None of your apps offers a shortcut yet.").setPositiveButton("OK", null).show(); return }
-        val rows = all.map { (e, s) -> PickRow(key(s, e.serial), (s.shortLabel ?: s.longLabel ?: e.label).toString(), e.label, AppRepo.shortcutIcon(act, s) ?: IconCache.forApp(act, e, act.pal, act.store.themed)) }
+        val rows = all.map { (e, s) -> PickRow(key(s, e.serial), (s.shortLabel ?: s.longLabel ?: e.label).toString(), e.label, AppRepo.shortcutIcon(act, s), e) }
         showPicker(act, act.pal, "Choose a shortcut", rows, false) { keys ->
             rows.firstOrNull { it.key == keys.firstOrNull() }?.let { done(it.key, it.title) }
         }

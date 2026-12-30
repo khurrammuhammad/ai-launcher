@@ -567,7 +567,7 @@ class SetupActivity : PageActivity() {
                 }
                 box.addView(grid)
                 box.addView(pill("Choose from all apps") {
-                    val all = AppRepo.visible(store).filter { it.pkg != packageName }.map { PickRow(it.key, it.label, null, IconCache.forApp(this, it, pal, store.themed)) }
+                    val all = appRows(AppRepo.visible(store).filter { it.pkg != packageName })
                     showPicker(this, pal, "Choose apps", all, true, chosen.toSet()) { keys -> chosen.clear(); chosen.addAll(keys); store.setupApps = keys; build(); show() }
                 }.apply { background = ripple(look.press, null, rect(-1, dp(20f))) }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
                 col.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpi(5) })

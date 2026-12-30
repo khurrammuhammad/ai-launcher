@@ -242,7 +242,7 @@ object Search {
         apps.filter { !sure || it.second > 1 }
             .sortedWith(compareByDescending<Pair<AppEntry, Int>> { if (it.second in 3..4) 3 else it.second }
                 .thenByDescending { usage.rank(it.first.pkg) }.thenByDescending { it.second }.thenBy { it.first.label.lowercase() })
-            .take(12).forEach { out.add(Hit.App(it.first, model.shelf(model.shelfOf(it.first))?.name.let { s -> (if (it.first.work) "Work profile, " else "") + (s ?: "Utilities") })) }
+            .take(12).forEach { out.add(Hit.App(it.first, model.shelf(model.shelfOf(it.first))?.name.let { s -> (it.first.home?.let { h -> "$h, " } ?: "") + (s ?: "Utilities") })) }
         rows.filter { it.second > (if (sure) 1 else 0) }
             .sortedByDescending { it.second }.forEach { out.add(Hit.ShelfHit(it.first)) }
         out.addAll(Found.shortcuts(store, q))

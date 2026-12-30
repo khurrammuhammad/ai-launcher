@@ -17,7 +17,10 @@ import android.widget.ListView
 import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
-class PickRow(val key: String, val title: String, val subtitle: String? = null, val icon: Drawable? = null)
+class PickRow(val key: String, val title: String, val subtitle: String? = null, val icon: Drawable? = null, /** For an app, whose icon is drawn when the row comes into sight. */ val app: AppEntry? = null)
+
+/** Rows for apps. Drawing every icon up front would keep the screen frozen for seconds. */
+fun appRows(apps: List<AppEntry>): List<PickRow> = apps.map { PickRow(it.key, it.label, it.home, app = it) }
 
 /**
  * A searchable list dialog. Single mode picks on tap; multi mode shows checkboxes and a confirm button.
@@ -51,7 +54,11 @@ fun showPicker(
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(act.dpi(4), act.dpi(8), act.dpi(4), act.dpi(8))
             }
-            if (r.icon != null) row.addView(ImageView(act).apply { setImageDrawable(r.icon) }, LinearLayout.LayoutParams(act.dpi(40), act.dpi(40)).apply { rightMargin = act.dpi(14) })
+            if (r.icon != null || r.app != null) row.addView(ImageView(act).apply {
+                val themed = Store.get(act).themed
+                val d = r.icon ?: r.app?.let { IconCache.peek(it, pal, themed) }
+                if (d != null) setImageDrawable(d) else r.app?.let { IconCache.loadAsync(act, it, pal, themed) { p -> setImageDrawable(p) } }
+            }, LinearLayout.LayoutParams(act.dpi(40), act.dpi(40)).apply { rightMargin = act.dpi(14) })
             val tv = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
             tv.addView(text(act, r.title, 16f, pal.onSurface))
             if (r.subtitle != null) tv.addView(text(act, r.subtitle, 13f, pal.onSurfaceVariant).apply { setPadding(0, act.dpi(2), 0, 0) })

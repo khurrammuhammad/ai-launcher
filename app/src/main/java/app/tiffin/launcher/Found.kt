@@ -23,7 +23,7 @@ object Found {
             } catch (_: Exception) { emptyList() }
         }.filter { it.isEnabled }.mapNotNull { s ->
             val e = AppRepo.apps.firstOrNull { it.pkg == s.`package` && it.user == s.userHandle } ?: return@mapNotNull null
-            s to (if (e.work) "${e.label}, work profile" else e.label)
+            s to (e.home?.let { "${e.label}, ${it.lowercase()}" } ?: e.label)
         }
         return shortcuts
     }
