@@ -160,8 +160,12 @@ class PageDots(ctx: Context) : View(ctx) {
     }
 }
 
-/** The outline around a held tile or widget. Its four sides can be pulled; everything else falls through to what is under it. */
-class ResizeFrame(ctx: Context, private val look: Look, private val moved: (side: Int, dx: Float, dy: Float) -> Unit, private val began: () -> Unit, private val ended: () -> Unit) : View(ctx) {
+/**
+ * The outline around a held tile or widget. Its [sides] can be pulled; everything else falls through to what is under it.
+ * With [follows] a pulled side goes along with the finger, or else the outline waits for [show].
+ */
+class ResizeFrame(ctx: Context, private val look: Look, private val moved: (side: Int, dx: Float, dy: Float) -> Unit, private val began: () -> Unit, private val ended: () -> Unit,
+    private val sides: Set<Int> = setOf(0, 1, 2, 3), private val follows: Boolean = true) : View(ctx) {
     companion object { const val LEFT = 0; const val TOP = 1; const val RIGHT = 2; const val BOTTOM = 3 }
     val box = RectF()
     private val live = RectF()
@@ -177,7 +181,7 @@ class ResizeFrame(ctx: Context, private val look: Look, private val moved: (side
     fun fit(r: RectF, animate: Boolean) {
         glide?.cancel()
         box.set(r)
-        if (!animate) { live.set(r); invalidate(); return }
+        if (!animate) { show(r); return }
         val from = RectF(live)
         glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 180
@@ -187,17 +191,26 @@ class ResizeFrame(ctx: Context, private val look: Look, private val moved: (side
         }
     }
 
+    fun show(r: RectF) { live.set(r); keepBack(); invalidate() }
+
+    /** Near the edge of the screen, a pull at a side is not the phone's Back. */
+    private fun keepBack() {
+        val reach = context.dpi(26)
+        systemGestureExclusionRects = spots().withIndex().filter { it.index in sides && (it.index == LEFT || it.index == RIGHT) }
+            .map { (_, p) -> android.graphics.Rect(p.first.toInt() - reach, p.second.toInt() - reach, p.first.toInt() + reach, p.second.toInt() + reach) }
+    }
+
     private fun spots() = listOf(live.left to live.centerY(), live.centerX() to live.top, live.right to live.centerY(), live.centerX() to live.bottom)
 
     override fun onDraw(c: Canvas) {
         c.drawRoundRect(live, context.dp(22f), context.dp(22f), line)
-        for ((x, y) in spots()) { c.drawCircle(x, y, context.dp(7f), knob); c.drawCircle(x, y, context.dp(7f), rim) }
+        for ((i, p) in spots().withIndex()) if (i in sides) { val (x, y) = p; c.drawCircle(x, y, context.dp(7f), knob); c.drawCircle(x, y, context.dp(7f), rim) }
     }
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val near = spots().withIndex().minBy { (_, p) -> abs(p.first - ev.x) + abs(p.second - ev.y) }
+                val near = spots().withIndex().filter { it.index in sides }.minBy { (_, p) -> abs(p.first - ev.x) + abs(p.second - ev.y) }
                 val reach = context.dp(26f)
                 if (abs(near.value.first - ev.x) > reach || abs(near.value.second - ev.y) > reach) return false
                 side = near.index; x0 = ev.x; y0 = ev.y
@@ -207,8 +220,8 @@ class ResizeFrame(ctx: Context, private val look: Look, private val moved: (side
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.x - x0; val dy = ev.y - y0; val min = context.dp(30f)
-                live.set(box)
-                when (side) {
+                if (follows) live.set(box)
+                if (follows) when (side) {
                     LEFT -> live.left = minOf(box.left + dx, box.right - min)
                     TOP -> live.top = minOf(box.top + dy, box.bottom - min)
                     RIGHT -> live.right = maxOf(box.right + dx, box.left + min)

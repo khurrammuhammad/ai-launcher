@@ -1010,7 +1010,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         placeSearch()
     }
 
-    private fun dockSpot() = LinearLayout.LayoutParams(-1, dpi(64)).apply { setMargins(dpi(26), dpi(10), dpi(26), dpi(10)) }
+    private fun dockSpot() = LinearLayout.LayoutParams(-1, dpi(64)).apply { setMargins(dpi(BarSize.DOCK_SIDE), dpi(10), dpi(BarSize.DOCK_SIDE), dpi(10)) }
 
     /** Fits the home screen to how the phone is held: folded, unfolded, or standing half open. */
     private fun reshape(c: Configuration, animate: Boolean) {
@@ -1192,9 +1192,9 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         when {
             at == 0 -> content.addView(searchPill, if (stand) 1 else 0, LinearLayout.LayoutParams(-1, tall).apply { setMargins(dpi(24), dpi(10), dpi(24), 0) })
             at == 1 -> left.addView(searchPill, left.indexOfChild(board), LinearLayout.LayoutParams(-1, tall).apply { setMargins(dpi(14), dpi(14), dpi(6), 0) })
-            beside -> bottomRow.addView(searchPill, 0, LinearLayout.LayoutParams(0, tall, 1f).apply { setMargins(dpi(14), dpi(8), dpi(10), dpi(10)) })
+            beside -> bottomRow.addView(searchPill, 0, LinearLayout.LayoutParams(0, tall, store.searchShare / 50f).apply { setMargins(dpi(14), dpi(8), dpi(10), dpi(10)) })
         }
-        dock.layoutParams = if (beside) LinearLayout.LayoutParams(0, dpi(64), 1f).apply { setMargins(dpi(10), dpi(8), dpi(14), dpi(10)) }
+        dock.layoutParams = if (beside) LinearLayout.LayoutParams(0, dpi(64), 2f - store.searchShare / 50f).apply { setMargins(dpi(10), dpi(8), dpi(14), dpi(10)) }
             else LinearLayout.LayoutParams(dpi(420), dpi(64)).apply { setMargins(0, dpi(8), 0, dpi(10)) }
         bottomRow.gravity = if (beside) Gravity.CENTER_VERTICAL else Gravity.CENTER
         shownSearch = store.searchLook()
@@ -1210,7 +1210,51 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
             MenuEntry.LINE,
         ) + listOf("At the top", "Under the clock", "Above the dock", "Below the dock").mapIndexed { i, s ->
             MenuEntry(s, glyph = listOf("up", "clock", "grid", "down")[i], on = store.searchPos == i) { store.searchPos = i; placeSearch() }
-        } + MenuEntry.LINE + MenuEntry("Hide search bar", glyph = "hide") { val was = store.searchPos; store.searchPos = 4; placeSearch(); snack("Search bar hidden", "Undo") { store.searchPos = was; placeSearch() } }, MenuHead("Search bar", if (store.locked) null else "Or drag it where you want it", glyphPlate("search")), lift = searchPill)
+        } + MenuEntry.LINE + MenuEntry("Hide search bar", glyph = "hide") { val was = store.searchPos; store.searchPos = 4; placeSearch(); snack("Search bar hidden", "Undo") { store.searchPos = was; placeSearch() } }, MenuHead("Search bar", if (store.locked) null else "Drag it to move it, or pull its sides to resize it", glyphPlate("search")), lift = searchPill)
+        if (!store.locked) frameSearch()
+    }
+
+    /** Shows the frame around the held search bar. It stays in the middle, so both sides move along; unfolded, it shares the row with the dock. */
+    private fun frameSearch() {
+        val at = store.searchPos
+        val beside = wide && at >= 2
+        val upright = if (at >= 2) ResizeFrame.TOP else ResizeFrame.BOTTOM
+        var side0 = 0; var tall0 = 0; var share0 = 0
+        fun spot(): android.graphics.RectF { val r = IntArray(2); overlay.getLocationOnScreen(r); return android.graphics.RectF(AppRepo.rectOf(searchPill)).apply { offset(-r[0].toFloat(), -r[1].toFloat()) } }
+        val follow = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> root.post { frame?.show(spot()) } }
+        val d = resources.displayMetrics.density
+        frame = ResizeFrame(this, look, { s, dx, dy ->
+            val side = store.searchSide; val tall = store.searchTall; val share = store.searchShare
+            when {
+                s == upright -> store.searchTall = BarSize.tall(tall0, Math.round((if (s == ResizeFrame.TOP) -dy else dy) / d))
+                beside -> store.searchShare = BarSize.share(share0, Math.round(dx / d), Math.round(bottomRow.width / d))
+                else -> store.searchSide = BarSize.side(side0, Math.round((if (s == ResizeFrame.LEFT) -dx else dx) / d), Math.round(content.width / d))
+            }
+            if (store.searchLook() != shownSearch) {
+                val snapped = store.searchSide != side && store.searchSide == BarSize.DOCK_SIDE || store.searchTall != tall && store.searchTall in listOf(BarSize.TALLS[1], BarSize.DOCK_TALL) || store.searchShare != share && store.searchShare == 50
+                if (snapped) root.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                searchPill.style(store, this.look); placeSearch()
+            }
+        }, {
+            menuCard?.let { overlay.removeView(it) }; menuCard = null; unveil(true)
+            side0 = store.searchSide; tall0 = store.searchTall; share0 = store.searchShare
+        }, {
+            if (store.searchSide != side0 || store.searchTall != tall0 || store.searchShare != share0) {
+                val was = Triple(side0, tall0, share0)
+                snack("Search bar resized", "Undo", if (at >= 2) searchPill else null) {
+                    store.searchSide = was.first; store.searchTall = was.second; store.searchShare = was.third
+                    searchPill.style(store, this.look); placeSearch()
+                }
+            }
+            frame?.fit(spot(), false)
+        }, if (!wide) setOf(ResizeFrame.LEFT, ResizeFrame.RIGHT, upright) else if (beside) setOf(ResizeFrame.RIGHT, upright) else setOf(upright), false).also {
+            overlay.addView(it, FrameLayout.LayoutParams(-1, -1)); it.fit(spot(), false); it.alpha = 0f; it.animate().alpha(1f).setDuration(140).start()
+            searchPill.addOnLayoutChangeListener(follow)
+            it.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+                override fun onViewDetachedFromWindow(v: View) { searchPill.removeOnLayoutChangeListener(follow) }
+            })
+        }
     }
 
     // ------------------------------------------------------------------ pages

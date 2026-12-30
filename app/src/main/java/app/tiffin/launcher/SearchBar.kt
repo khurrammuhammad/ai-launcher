@@ -25,13 +25,40 @@ var Store.searchStyle: Int
 var Store.searchShape: Int
     get() = sp.getInt("searchShape", 0).coerceIn(0, 2)
     set(v) = sp.edit().putInt("searchShape", v).apply()
-/** 0 narrow, 1 as wide as the dock, 2 full width. */
-var Store.searchWidth: Int
-    get() = sp.getInt("searchWidth", 0).coerceIn(0, 2)
-    set(v) = sp.edit().putInt("searchWidth", v).apply()
-var Store.searchHeight: Int
-    get() = sp.getInt("searchHeight", 1).coerceIn(0, 2)
-    set(v) = sp.edit().putInt("searchHeight", v).apply()
+/** Room left and right of the bar, in dp. As wide as the dock unless the user chose something else. Up to 5.6 there were three widths. */
+var Store.searchSide: Int
+    get() = sp.getInt("searchSide", BarSize.SIDES.getOrElse(sp.getInt("searchWidth", 1)) { BarSize.DOCK_SIDE })
+    set(v) = sp.edit().putInt("searchSide", v).apply()
+/** How tall it is, in dp. */
+var Store.searchTall: Int
+    get() = sp.getInt("searchTall", BarSize.TALLS.getOrElse(sp.getInt("searchHeight", 1)) { BarSize.TALLS[1] }).coerceIn(BarSize.LOW, BarSize.HIGH)
+    set(v) = sp.edit().putInt("searchTall", v).apply()
+/** How much of the bottom row it has next to the dock on an unfolded phone, in percent. */
+var Store.searchShare: Int
+    get() = sp.getInt("searchShare", 50).coerceIn(BarSize.SHARES)
+    set(v) = sp.edit().putInt("searchShare", v).apply()
+
+/** The sizes of the search bar, all in dp. */
+object BarSize {
+    /** The dock's own, which the bar matches. */
+    const val DOCK_SIDE = 26
+    const val DOCK_TALL = 64
+    const val LOW = 40
+    const val HIGH = DOCK_TALL
+    /** Narrow, as the dock, and full. */
+    val SIDES = listOf(56, DOCK_SIDE, 14)
+    val TALLS = listOf(40, 46, 56)
+    val SHARES = 30..65
+    private const val LEAST = 200
+    private const val NEAR = 5
+
+    private fun snap(v: Int, to: List<Int>) = to.minBy { kotlin.math.abs(it - v) }.takeIf { kotlin.math.abs(it - v) <= NEAR } ?: v
+
+    /** The room beside the bar when a side that began at [from] is pulled [out]wards. Both sides move, so it stays in the middle. */
+    fun side(from: Int, out: Int, screen: Int) = snap((from - out).coerceIn(SIDES.last(), maxOf(SIDES.last(), (screen - LEAST) / 2)), listOf(DOCK_SIDE, SIDES.last()))
+    fun tall(from: Int, out: Int) = snap(from + out, listOf(TALLS[1], DOCK_TALL)).coerceIn(LOW, HIGH)
+    fun share(from: Int, out: Int, row: Int) = snap(from + out * 100 / maxOf(1, row), listOf(50)).coerceIn(SHARES)
+}
 /** 0 Google, 1 the search in AI Launcher's drawer, 2 the AI page. */
 var Store.searchTap: Int
     get() = sp.getInt("searchTap", 0).coerceIn(0, 2)
@@ -45,7 +72,7 @@ var Store.searchIcons: Set<String>
     set(v) = sp.edit().putString("searchIcons", v.joinToString(",")).apply()
 
 /** Changes when anything above does. */
-fun Store.searchLook() = "$searchPos $searchStyle $searchShape $searchWidth $searchHeight $searchTap $searchIcons $searchHint"
+fun Store.searchLook() = "$searchPos $searchStyle $searchShape $searchSide $searchTall $searchShare $searchTap $searchIcons $searchHint"
 
 /** The search bar itself. The settings show the same one as a preview. */
 class SearchPill(ctx: Context) : LinearLayout(ctx) {
@@ -68,8 +95,8 @@ class SearchPill(ctx: Context) : LinearLayout(ctx) {
 
     override fun setPressed(pressed: Boolean) { val was = isPressed; super.setPressed(pressed); if (was != pressed) pressShrink(pressed) }
 
-    fun tall(store: Store) = dpi(intArrayOf(40, 46, 56)[store.searchHeight])
-    fun side(store: Store) = dpi(intArrayOf(56, 26, 14)[store.searchWidth])
+    fun tall(store: Store) = dpi(store.searchTall)
+    fun side(store: Store) = dpi(store.searchSide)
 
     fun style(store: Store, look: Look) {
         val r = when (store.searchShape) { 0 -> tall(store) / 2f; 1 -> context.dp(14f); else -> context.dp(5f) }
@@ -79,6 +106,8 @@ class SearchPill(ctx: Context) : LinearLayout(ctx) {
             2 -> GradientDrawable().apply { cornerRadius = r; setStroke(context.dpi(1) + 1, look.sub) } as Drawable
             else -> null
         }
+        // The spark fills its button, so it needs a square to keep its shape.
+        ask.setPadding(dpi(10), (tall(store) - dpi(22)) / 2, dpi(10), (tall(store) - dpi(22)) / 2)
         find.setColorFilter(look.sub); mic.setColorFilter(look.text); lens.setColorFilter(look.text)
         ask.setImageDrawable(Glyph("spark", look.text))
         hint.setTextColor(look.sub); hint.text = store.searchHint
@@ -116,8 +145,8 @@ class SearchBarActivity : PageActivity() {
         card(col, "Look") {
             choice("Background", listOf("Glass", "Solid", "Outline", "None"), store.searchStyle) { store.searchStyle = it; preview() }
             choice("Corners", listOf("Round", "Soft", "Square"), store.searchShape) { store.searchShape = it; preview() }
-            choice("Width", listOf("Narrow", "Dock", "Full"), store.searchWidth) { store.searchWidth = it; preview() }
-            choice("Height", listOf("Slim", "Medium", "Tall"), store.searchHeight) { store.searchHeight = it; preview() }
+            choice("Width", listOf("Narrow", "Dock", "Full"), BarSize.SIDES.indexOf(store.searchSide)) { store.searchSide = BarSize.SIDES[it]; preview() }
+            choice("Height", listOf("Slim", "Medium", "Tall"), BarSize.TALLS.indexOf(store.searchTall)) { store.searchTall = BarSize.TALLS[it]; preview() }
             link("Text", store.searchHint.ifEmpty { "None" }, false) { words() }
         }
         card(col, "What it does") {
@@ -125,7 +154,7 @@ class SearchBarActivity : PageActivity() {
             for ((k, name) in listOf("ask" to "Ask AI button", "lens" to "Google Lens button", "mic" to "Voice search button"))
                 toggle(name, null, k in store.searchIcons) { on -> store.searchIcons = if (on) store.searchIcons + k else store.searchIcons - k; preview() }
         }
-        note(col, "On the home screen you can also hold the search bar and drag it to another place.")
+        note(col, "On the home screen you can also hold the search bar, then drag it to another place or pull its sides to resize it.")
     }
 
     private fun words() {

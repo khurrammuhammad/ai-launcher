@@ -398,12 +398,15 @@ class BentoView(ctx: Context) : ViewGroup(ctx) {
     private val cellW get() = (width - gap * (COLS - 1)) / COLS
     /** How many rows fit without squeezing the tiles. */
     private val roomRows get() = ((height + gap) / (cellW * 0.98f + gap)).toInt().coerceAtLeast(3)
+    /** The same with rows as low as they can get before text is cut off. */
+    private val lowRows get() = ((height + gap) / (cellW * 0.78f + gap)).toInt().coerceAtLeast(3)
     private var rowH = 1f
     private var topY = 0f
 
     /** Every entry where the user put it. Anything in the way, or without a place yet, goes to the nearest free spot. */
     private fun arrange(list: List<BentoEntry>): Pair<Map<BentoEntry, FloatArray>, Int> {
-        val room = roomRows
+        // When there is a little less room than before, for a taller search bar say, the rows get lower and everything stays in its place.
+        val room = keepRows(roomRows, lowRows, list.maxOfOrNull { if (it.row < 0) 0 else it.row + it.sy } ?: 0)
         val taken = Array(60) { BooleanArray(COLS) }
         fun fits(c: Int, r: Int, sx: Int, sy: Int): Boolean {
             if (c < 0 || r < 0 || c + sx > COLS || r + sy > taken.size) return false
@@ -455,7 +458,7 @@ class BentoView(ctx: Context) : ViewGroup(ctx) {
     fun hasRoom(sx: Int, sy: Int): Boolean {
         if (width == 0) return true
         // The rows may get a little lower for it, but not so low that text gets cut off.
-        val low = ((height + gap) / (cellW * 0.78f + gap)).toInt().coerceAtLeast(3)
+        val low = lowRows
         if (!arranged) {
             // Small tiles always fit in.
             if (sx * sy <= 2) return true
@@ -559,3 +562,6 @@ class BentoView(ctx: Context) : ViewGroup(ctx) {
         }
     }
 }
+
+/** How many rows to work with when [room] fit well, [low] fit at the least height and [used] are in use. */
+fun keepRows(room: Int, low: Int, used: Int) = if (used in room + 1..low) used else room
