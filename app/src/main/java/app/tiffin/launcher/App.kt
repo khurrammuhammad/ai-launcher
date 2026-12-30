@@ -49,6 +49,7 @@ class App : Application() {
         }
         Hold.start(this)
         Sync.start(this)
+        Updates.start(this)
         registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_NOT_EXPORTED)
     }
 }

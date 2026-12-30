@@ -67,6 +67,7 @@ class SettingsActivity : PageActivity() {
             Door("Setup guide", "star", 0xFF7751D8.toInt(), { "Step by step" }, act(SetupActivity::class.java)),
             Door("Permissions", "shield", 0xFF3680EA.toInt(), { Ask.offered(this).let { a -> "${a.count { it.on(this) }} of ${a.size} on" } }, act(PermissionsActivity::class.java)),
             Door("Sync & backup", "cloud", 0xFF219360.toInt(), { if (Sync.uri(this) == null) "Off" else if (Sync.error(this) != null) "Not saved" else "Sync on" }, { of(this, COPIES) }),
+            Door("Check for updates", "refresh", 0xFF159C96.toInt(), { Updates.newer(this).firstOrNull()?.let { "${it.version} is ready" } ?: if (Updates.last(this) == 0L) "" else "Up to date" }, act(UpdateActivity::class.java)),
             Door("About", "info", 0xFF66758D.toInt(), { versionOf(this) }, act(AboutActivity::class.java))))
 
     private lateinit var places: LinearLayout
@@ -110,6 +111,7 @@ class SettingsActivity : PageActivity() {
         val q = asked.trim()
         places.removeAllViews()
         if (q.isEmpty()) {
+            Updates.newer(this).firstOrNull()?.let { r -> places.addView(View(this), LinearLayout.LayoutParams(-1, dpi(10))); card(places, null) { link("AI Launcher ${r.version} is ready", "See what's new", icon = BadgeDrawable(this@SettingsActivity, "refresh", 0xFF159C96.toInt())) { startActivity(Intent(this@SettingsActivity, UpdateActivity::class.java)) } } }
             for ((name, all) in doors()) card(places, name) { for (d in all) link(d.name, d.value(), icon = BadgeDrawable(this@SettingsActivity, d.glyph, d.color)) { startActivity(d.go()) } }
         } else {
             val hits = search(q)
@@ -148,6 +150,7 @@ class SettingsActivity : PageActivity() {
         more("Ask AI", "Usage and cost", "Search the web", "AI papers and news", "Share app names when creating", "Who listens", "Tidy up what I say", "Words to know", "Save chats", "Delete all chats")
         for (s in Service.entries) out.add(Found(s.title, "Ask AI", door("Ask AI")) { Intent(this, AnswersActivity::class.java).putExtra("service", s.id) })
         more("Permissions", *Ask.offered(this).map { it.short }.toTypedArray())
+        more("Check for updates", "Look for updates every week", "All versions")
         more("About", "AI Launcher source code", "No account, no ads, no tracking")
         val looks = door("Wallpaper & icons")
         for (n in listOf("Style", "Change an app")) out.add(Found(if (n == "Style") "Icon style" else n, "Icons and names", looks) { Intent(this, IconsActivity::class.java).putExtra(SHOW, n) })
@@ -466,7 +469,7 @@ class SettingsActivity : PageActivity() {
         private val ALSO = mapOf(
             "Home screen" to "layout tiles arrange desktop fold", "Wallpaper & icons" to "theme colours colors look background appearance", "App drawer" to "apps list shelves categories folders",
             "Search bar" to "google pill", "Quick action" to "button tile torch timer", "Ask AI" to "answers claude openai chatgpt gemini grok api key models subscription assistant", "At a glance" to "weather clock rates money greeting",
-            "News" to "feed discover", "Permissions" to "access allow privacy", "Sync & backup" to "drive cloud restore export", "About" to "version licence license",
+            "News" to "feed discover", "Permissions" to "access allow privacy", "Sync & backup" to "drive cloud restore export", "About" to "version licence license", "Check for updates" to "upgrade new version release changelog download install latest", "Look for updates every week" to "automatic upgrade notify", "All versions" to "releases github history changelog",
             "Lock layout" to "freeze fixed move unlock edit", "Tiles" to "arrange order sort automatic manual", "Big tiles" to "size count number", "Medium tiles" to "size count number", "Drag to arrange" to "move resize",
             "Create with AI" to "card widget countdown list habit describe", "Two pages side by side" to "unfolded split screen beside dual fold tablet", "Side by side" to "beside split screen pair two multitask", "Clock stand" to "table dock flex fold",
             "Turn with the phone" to "rotate rotation landscape", "Turn with the tablet" to "rotate rotation landscape", "Now playing" to "music media", "Where you left off" to "recent apps", "Wallpaper studio" to "background photo generate",

@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Only for its own updates, and only when the user asks for one -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application
         android:name=".App"
@@ -128,6 +131,9 @@
         <!-- Never called: switching it on or off makes Android note the home app again, see Hold -->
         <receiver android:name=".Hold$Mark" android:exported="false" />
 
+        <!-- How the installation of an update went -->
+        <receiver android:name=".Updates$Answer" android:exported="false" />
+
         <!-- Legacy broadcast used by older apps to add a shortcut -->
         <receiver
             android:name=".InstallShortcutReceiver"
@@ -157,6 +163,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <activity android:name=".UpdateActivity" android:exported="false" android:screenOrientation="behind" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation" android:launchMode="singleTop" android:theme="@style/Theme.AiLauncher.Settings" />
         <activity android:name=".AboutActivity" android:exported="false" android:screenOrientation="behind" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation" android:theme="@style/Theme.AiLauncher.Settings" />
     </application>
 </manifest>

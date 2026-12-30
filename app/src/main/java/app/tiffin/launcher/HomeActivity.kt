@@ -531,7 +531,21 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         refreshBoard()
         if (Flavor.ASK_ON_START) ui.post { askUsageOnce() }
         Flavor.resumed(this)
+        Updates.onNews = { tellLater() }
+        Updates.weekly(this)
+        tellLater()
     }
+
+    /** A new version is only mentioned once the home screen is at rest and nothing else is on it. Otherwise it waits for the next time. */
+    private val tell = Runnable {
+        if (!resumed || isDestroyed || yields() || studio != null || drawer.isOpen || menuCard != null || curtain.isOpen || snack?.parent != null) return@Runnable
+        val (what, button) = Updates.news(this) ?: return@Runnable
+        Updates.told(this)
+        // Above the search bar when that is down there, not on top of it.
+        val low = IntArray(2).also { searchPill.getLocationInWindow(it) }[1] > root.height / 2
+        snack(what, button, if (searchPill.isShown && low) searchPill else null, 10_000) { startActivity(Intent(this, UpdateActivity::class.java)) }
+    }
+    private fun tellLater() { ui.removeCallbacks(tell); ui.postDelayed(tell, 1200) }
 
     /** Picks up what was changed in Launcher settings, touching only what depends on it. */
     private var shownSolid: Boolean? = null
@@ -566,6 +580,7 @@ open class HomeActivity : Activity(), HomeRoot.Listener, ShelfDrawer.Host {
         if (early) return
         resumed = false
         App.onReset = null
+        Updates.onNews = null; ui.removeCallbacks(tell)
         ui.removeCallbacks(tick)
         ui.removeCallbacks(handLater)
         if (desk) deskPage = pager.page

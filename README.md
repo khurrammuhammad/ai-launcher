@@ -66,6 +66,8 @@ In some countries, [Play Protect blocks apps from outside a store](https://devel
 2. Open the file. If Android asks, allow your browser to install unknown apps, then go back and tap Install.
 3. Open AI Launcher, go through the setup, and set it as your default home app when it asks. You can also do this in Android's settings under Apps › Default apps › Home app.
 
+**Updates.** From version 5.5, AI Launcher updates itself: Settings › Check for updates shows what is new and has one button to install it. It looks once a week and tells you on the home screen. An update never touches your layout or settings, and always brings the same version, normal or full, that you have. To update from an older version, open the new APK and tap Update.
+
 **On a Samsung phone,** Auto Blocker can stop apps that don't come from a store. If the install is blocked, turn it off in Settings › Security and privacy › Auto Blocker, install AI Launcher, then turn it back on.
 
 **If a switch says "Restricted setting".** Android does this for Usage access and Accessibility when an app doesn't come from a store. Open Settings › Apps › AI Launcher, tap ⋮ in the corner, choose "Allow restricted settings", then try again.
@@ -85,11 +87,12 @@ The first six are optional, and AI Launcher explains each one before Android ask
 | Accessibility service (full version only) | Double tap to sleep. It only turns the screen off, and can't read your screen |
 | Notification access (full version only) | Dots on apps that have something waiting. AI Launcher only looks at which app a notification is from and when it came. On an unfolded phone, it also shows what is playing, with buttons to control it |
 | See all apps | Listing your apps. A launcher can't work without it |
-| Internet | Weather, air quality, city search, exchange rates, news, the AI news list, and the AI services you connect |
+| Internet | Weather, air quality, city search, exchange rates, news, the AI news list, new versions of AI Launcher, and the AI services you connect |
 | Set alarms | Opening your clock app from the time |
 | Set wallpaper | Changing the wallpaper from the home screen |
 | Expand the status bar | Opening notifications with a swipe down |
 | Request to uninstall apps | Uninstall in an app's menu. Android always asks you first |
+| Install apps | Updating AI Launcher itself when you tap Update. Android asks you to allow it first |
 | Install shortcuts | Receiving shortcuts that other apps add to the home screen |
 
 ## Privacy
@@ -102,6 +105,7 @@ AI Launcher has no account, no ads and no tracking. It sends nothing anywhere ex
 | City search, only if you type a city for the weather | Open-Meteo | The letters you type |
 | Exchange rates | [Exchange Rate API](https://www.exchangerate-api.com) | Nothing about you |
 | News, when you open the news page. Unused if the swipe opens Discover | The feeds and picture servers of BBC, The Guardian, ABC News, SBS News, The Times of India, The Hindu, The Verge, 9to5Google, Ars Technica, NASA and Variety, by topic and country. [Google News](https://news.google.com/) for your own topics, for languages other than English, and when the others don't answer | Which feeds and pictures you load. Google News gets the topic, your language and country |
+| Whether there is a new version, once a week and when you open that page. You can switch the weekly look off | [GitHub](https://github.com/khurrammuhammad/ai-launcher/releases) | Nothing about you |
 | AI papers and news, when you open that list on the AI page. You can switch it off | [Hugging Face](https://huggingface.co/papers) and [Hacker News search](https://hn.algolia.com/) | Nothing about you |
 | The AI workspace, only for services you connect | The service you ask: Anthropic, OpenAI, Google, xAI, Meta, Perplexity, OpenRouter, Cursor, TypingMind, Microsoft or your own server | Your question, the chat it belongs to with its files, and your key or sign-in for that service. When you ask several models, each one gets this. A combined answer sends the other models' answers along |
 | Dictation, only while its sheet is open | Your phone's speech recogniser, on the phone itself where it can do that. If it can't, the speech service set on your phone, such as Google's. Then the AI service that tidies up the text, unless you switch that off | The speech service gets your voice. The AI service gets the words, the text already in the box, the names you asked it to know, and your key or sign-in. It never gets the recording. If you choose to let Gemini listen, Google also gets the recording and the languages your phone is set to. AI Launcher doesn't keep recordings |

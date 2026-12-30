@@ -18,7 +18,7 @@ class AboutActivity : PageActivity() {
             link("Weather and air quality data by Open-Meteo", "open-meteo.com, under CC BY 4.0") { web("https://open-meteo.com/") }
         }
         card(col, "Privacy") {
-            row("No account, no ads, no tracking", "AI Launcher only goes online for the weather, air quality, city search, exchange rates, news, the AI news list, model prices, and the AI services you connect. Everything else stays on this phone.")
+            row("No account, no ads, no tracking", "AI Launcher only goes online for the weather, air quality, city search, exchange rates, news, the AI news list, model prices, new versions of itself, and the AI services you connect. Everything else stays on this phone.")
         }
         card(col, "Open source") {
             link("AI Launcher source code", "MIT licence, on GitHub") { web("https://github.com/khurrammuhammad/ai-launcher") }
